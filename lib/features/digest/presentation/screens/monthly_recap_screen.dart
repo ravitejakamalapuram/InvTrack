@@ -149,6 +149,12 @@ class _RecapBody extends StatelessWidget {
       children: [
         heading(l10n.monthlyRecapMoneyIn),
         _MoneyInCard(digest: digest, locale: locale),
+        if (digest.payouts.isNotEmpty) ...[
+          const SizedBox(height: AppSpacing.sectionSpacing),
+          heading(l10n.monthlyRecapPayouts),
+          for (final payout in digest.payouts)
+            _PayoutRow(payout: payout, locale: locale),
+        ],
         const SizedBox(height: AppSpacing.sectionSpacing),
         heading(l10n.monthlyRecapComingUp(nextName)),
         if (digest.maturingNextMonth.isEmpty)
@@ -301,6 +307,71 @@ class _MoneyInCard extends ConsumerWidget {
           const SizedBox(height: AppSpacing.sm),
           comparison,
         ],
+      ),
+    );
+  }
+}
+
+/// One payout behind the total; opens its investment.
+class _PayoutRow extends ConsumerWidget {
+  final DigestPayout payout;
+  final String locale;
+
+  const _PayoutRow({required this.payout, required this.locale});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = AppLocalizations.of(context);
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final isPrivate = ref.watch(privacyModeProvider);
+    final format = ref.watch(currencyFormatProvider);
+    final symbol = ref.watch(currencySymbolProvider);
+    final currencyLocale = ref.watch(currencyLocaleProvider);
+    final muted = isDark
+        ? AppColors.textSecondaryDark
+        : AppColors.textSecondaryLight;
+    final date = DateFormat.yMMMd(locale).format(payout.date);
+    final spokenAmount = isPrivate
+        ? l10n.hiddenAmount
+        : AccessibilityUtils.formatCurrencyForScreenReader(
+            payout.amount,
+            symbol,
+            locale: currencyLocale,
+          );
+
+    return Padding(
+      padding: const EdgeInsets.only(bottom: AppSpacing.listItemSpacing),
+      child: GlassCard(
+        semanticLabel: l10n.monthlyRecapPayoutSemantics(
+          payout.name,
+          date,
+          spokenAmount,
+        ),
+        onTap: () => context.push('/investments/${payout.investmentId}'),
+        child: Row(
+          children: [
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    payout.name,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: AppTypography.bodyMedium,
+                  ),
+                  Text(date, style: AppTypography.small.copyWith(color: muted)),
+                ],
+              ),
+            ),
+            const SizedBox(width: AppSpacing.sm),
+            MaskedAmountText(
+              text: format.formatSmart(payout.amount),
+              style: AppTypography.bodyMedium,
+            ),
+            Icon(Icons.chevron_right, color: muted),
+          ],
+        ),
       ),
     );
   }

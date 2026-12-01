@@ -11,6 +11,18 @@ It is a screen built from existing parts (GlassCard, StatTile styles, EmptyState
 - **Needs A Value**: one card per open investment with no current value: hourglass in a `text-muted` icon on a `surface` tile (the same 8px tile as the Coming Up rows), name, "Add a current value to see its XIRR", text button "Update" (48dp target). Hidden when empty.
 - Footer: caption "Archived investments are not included."
 
+## Payouts list
+
+Under the Money In card, a `Payouts` section (`h4`, section-gap above) lists every payout of the month, newest first, `list-item-gap` apart: one flat GlassCard per payout with the investment name (`bodyMedium`, one line), the date in `small` / `text-muted`, the amount (`MaskedAmountText`) and a chevron. A row opens the investment. Rows come from the same converted flows as the total, so the rows add up to it. Hidden when there are no payouts.
+
+## Past summaries
+
+Settings > Notifications opens with a "Past summaries" row (`SettingsNavTile`, history icon). It opens a list of the last 12 months before the current one, newest first, only months with payouts: month and year, "3 payouts", the total (masked in privacy mode), chevron. A tap opens that month's recap. Nothing is stored; each recap is built from the month key. Empty: compact EmptyState "No past summaries yet".
+
+## Notifications off
+
+At the top of Settings > Notifications, when the system permission is off: a flat card with `notifications_off`, "Notifications are off for InvTrack", "Reminders and summaries cannot reach you." and a text button "Open settings". The switches below are dimmed. Every switch icon uses one neutral colour from the tokens.
+
 ## Tokens
 
 Spacing, type, radius and icon sizes come only from `AppSpacing`, `AppTypography` and `AppSizes` (tile `radius-sm` 8, tile icon 20, inline icons 16). Muted text is `text-muted` (`textSecondaryLight` / `textSecondaryDark`). In privacy mode the comparison wraps rather than forming one long row, so it does not overflow at 1.8x text on a 320dp screen.

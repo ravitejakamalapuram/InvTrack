@@ -138,4 +138,85 @@ void main() {
       expect(digest.isQuiet, isTrue);
     });
   });
+
+  group('payouts behind the total (past summaries ask)', () {
+    final october = DigestMonth.parse('2026-10');
+
+    test(
+      'lists each payout of the month, newest first, adding up to the total',
+      () {
+        final digest = MonthlyDigest.build(
+          month: october,
+          baseCurrency: 'INR',
+          convertedFlows: [
+            _cf('a', DateTime(2026, 9, 30), 1000),
+            _cf('a', DateTime(2026, 10, 3), 1500.25),
+            _cf('b', DateTime(2026, 10, 20), 2500.50),
+            _cf('a', DateTime(2026, 11, 1), 700),
+          ],
+          activeInvestments: [_inv('a'), _inv('b')],
+          statsById: {'a': _stats(), 'b': _stats()},
+        );
+
+        expect(digest.payouts.map((p) => p.investmentId), ['b', 'a']);
+        expect(digest.payouts.map((p) => p.name), [
+          'Investment b',
+          'Investment a',
+        ]);
+        expect(digest.payouts.first.date, DateTime(2026, 10, 20));
+        expect(
+          digest.payouts.fold<double>(0, (sum, p) => sum + p.amount),
+          closeTo(digest.moneyIn.total, 0.001),
+        );
+      },
+    );
+
+    test('leaves archived investments out of rows and total (rule 9)', () {
+      final digest = MonthlyDigest.build(
+        month: october,
+        baseCurrency: 'INR',
+        convertedFlows: [
+          _cf('a', DateTime(2026, 10, 3), 1000),
+          _cf('gone', DateTime(2026, 10, 4), 9000),
+        ],
+        activeInvestments: [_inv('a')],
+        statsById: {'a': _stats()},
+      );
+
+      expect(digest.payouts.single.investmentId, 'a');
+      expect(digest.moneyIn.total, 1000);
+    });
+  });
+
+  group('PastSummaries.of', () {
+    test('lists the last 12 finished months with payouts, newest first', () {
+      final summaries = PastSummaries.of(
+        now: DateTime(2026, 12, 1, 10),
+        convertedFlows: [
+          _cf('a', DateTime(2026, 12, 1), 5000), // this month: not finished
+          _cf('a', DateTime(2026, 10, 3), 1500),
+          _cf('b', DateTime(2026, 10, 20), 2500),
+          _cf('a', DateTime(2026, 7, 5), 700),
+          _cf('a', DateTime(2025, 11, 30), 300), // 13 months back: too old
+          _cf('gone', DateTime(2026, 10, 9), 9000), // archived
+        ],
+        activeInvestmentIds: {'a', 'b'},
+      );
+
+      expect(summaries.map((s) => s.month.key), ['2026-10', '2026-07']);
+      expect(summaries.first.total, 4000);
+      expect(summaries.first.count, 2);
+    });
+
+    test('is empty when nothing was paid out', () {
+      expect(
+        PastSummaries.of(
+          now: DateTime(2026, 12, 1),
+          convertedFlows: const [],
+          activeInvestmentIds: {'a'},
+        ),
+        isEmpty,
+      );
+    });
+  });
 }

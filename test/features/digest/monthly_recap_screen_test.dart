@@ -41,6 +41,7 @@ MonthlyDigest _digest({
   double previous = 14200,
   int count = 3,
   bool quiet = false,
+  List<DigestPayout> payouts = const [],
 }) => MonthlyDigest(
   month: _october,
   baseCurrency: 'INR',
@@ -48,6 +49,7 @@ MonthlyDigest _digest({
       ? PeriodInflows.empty
       : PeriodInflows(total: total, count: count, investmentCount: 2),
   previousMoneyIn: PeriodInflows(total: previous, count: 1, investmentCount: 1),
+  payouts: payouts,
   maturingNextMonth: quiet
       ? const []
       : [_inv('fd', 'Senior citizen FD', maturityDate: DateTime(2026, 11, 12))],
@@ -187,4 +189,56 @@ void main() {
       expect(tester.takeException(), isNull);
     });
   }
+
+  testWidgets('lists each payout under the total, ', (tester) async {
+    final payouts = [
+      DigestPayout(
+        investmentId: 'fd',
+        name: 'Senior citizen FD',
+        date: DateTime(2026, 10, 28),
+        amount: 12000,
+      ),
+      DigestPayout(
+        investmentId: 'p2p',
+        name: 'P2P pool',
+        date: DateTime(2026, 10, 15),
+        amount: 6400,
+      ),
+    ];
+    await tester.binding.setSurfaceSize(const Size(400, 2400));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    await _pump(tester, _digest(payouts: payouts));
+
+    expect(find.text('Payouts'), findsOneWidget);
+    expect(find.text('Senior citizen FD'), findsWidgets);
+    expect(find.text('Oct 28, 2026'), findsOneWidget);
+    expect(find.text('Oct 15, 2026'), findsOneWidget);
+    expect(find.textContaining('12,000'), findsOneWidget);
+  });
+
+  testWidgets('payout amounts are hidden in privacy mode', (tester) async {
+    await tester.binding.setSurfaceSize(const Size(400, 2400));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    await _pump(
+      tester,
+      _digest(
+        payouts: [
+          DigestPayout(
+            investmentId: 'fd',
+            name: 'Senior citizen FD',
+            date: DateTime(2026, 10, 28),
+            amount: 12000,
+          ),
+        ],
+      ),
+      privacy: true,
+    );
+    expect(find.text('Senior citizen FD'), findsWidgets);
+    expect(find.textContaining('12,000'), findsNothing);
+  });
+
+  testWidgets('no payouts section in a quiet month', (tester) async {
+    await _pump(tester, _digest(quiet: true));
+    expect(find.text('Payouts'), findsNothing);
+  });
 }

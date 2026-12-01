@@ -7132,7 +7132,39 @@
   "holdingSummaryHidden": "Weight and price hidden",
   "@holdingSummaryHidden": {
     "description": "Screen reader label for a holding's weight and price while privacy mode hides amounts"
-  }
+  },
 
-
+  "pastSummariesTileTitle": "Past summaries",
+  "@pastSummariesTileTitle": {"description": "Row in Settings > Notifications that opens the list of past monthly summaries"},
+  "pastSummariesTileSubtitle": "Reopen a monthly summary",
+  "@pastSummariesTileSubtitle": {"description": "Subtitle of the past summaries row"},
+  "pastSummariesTitle": "Past Summaries",
+  "@pastSummariesTitle": {"description": "App bar title of the list of past monthly summaries"},
+  "pastSummariesEmptyTitle": "No past summaries yet",
+  "@pastSummariesEmptyTitle": {"description": "Empty state title when no finished month has payouts"},
+  "pastSummariesEmptyHint": "Months with payouts will show here",
+  "@pastSummariesEmptyHint": {"description": "Empty state hint of the past summaries list"},
+  "pastSummaryPayoutCount": "{count, plural, =1{1 payout} other{{count} payouts}}",
+  "@pastSummaryPayoutCount": {
+    "description": "Number of payouts under a month in the past summaries list",
+    "placeholders": {"count": {"type": "int"}}
+  },
+  "pastSummaryRowSemantics": "{month}, {payouts}, {amount}. Opens the summary.",
+  "@pastSummaryRowSemantics": {
+    "description": "Screen reader label of a month in the past summaries list",
+    "placeholders": {"month": {"type": "String"}, "payouts": {"type": "String"}, "amount": {"type": "String"}}
+  },
+  "monthlyRecapPayouts": "Payouts",
+  "@monthlyRecapPayouts": {"description": "Section heading above the list of payouts in a monthly recap"},
+  "monthlyRecapPayoutSemantics": "{name}, {date}, {amount}. Opens the investment.",
+  "@monthlyRecapPayoutSemantics": {
+    "description": "Screen reader label of one payout row in a monthly recap",
+    "placeholders": {"name": {"type": "String"}, "date": {"type": "String"}, "amount": {"type": "String"}}
+  },
+  "notificationsOffTitle": "Notifications are off for InvTrack",
+  "@notificationsOffTitle": {"description": "Banner title in Settings > Notifications when the system permission is off"},
+  "notificationsOffBody": "Reminders and summaries cannot reach you.",
+  "@notificationsOffBody": {"description": "Banner text when system notifications are off"},
+  "notificationsOpenSettings": "Open settings",
+  "@notificationsOpenSettings": {"description": "Button that opens the system settings of the app"}
 }
