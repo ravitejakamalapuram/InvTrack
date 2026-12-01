@@ -4,6 +4,7 @@ library;
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:inv_tracker/core/logging/logger_service.dart';
 import 'package:inv_tracker/core/notifications/notification_service.dart';
 import 'package:inv_tracker/core/notifications/notification_settings_provider.dart';
 import 'package:go_router/go_router.dart';
@@ -17,14 +18,44 @@ import 'package:inv_tracker/features/settings/presentation/widgets/settings_tile
 import 'package:inv_tracker/l10n/generated/app_localizations.dart';
 
 /// Screen for managing all notification preferences.
-class NotificationsSettingsScreen extends ConsumerWidget {
+class NotificationsSettingsScreen extends ConsumerStatefulWidget {
   const NotificationsSettingsScreen({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<NotificationsSettingsScreen> createState() =>
+      _NotificationsSettingsScreenState();
+}
+
+class _NotificationsSettingsScreenState
+    extends ConsumerState<NotificationsSettingsScreen>
+    with WidgetsBindingObserver {
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  /// The user may have changed the system setting while away, in either
+  /// direction, so re-check whatever the current answer was.
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      ref.invalidate(notificationsAllowedProvider);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
     final settings = ref.watch(notificationSettingsProvider);
     final l10n = AppLocalizations.of(context);
-    // While the answer is unknown, assume allowed so the screen does not flash.
+    // Until the first answer arrives, assume allowed so the screen does not
+    // flash a warning.
     final allowed = ref.watch(notificationsAllowedProvider).value ?? true;
 
     return Scaffold(
@@ -248,41 +279,27 @@ class NotificationsSettingsScreen extends ConsumerWidget {
 
 /// Whether the system lets InvTrack show notifications. Without it every
 /// switch below is moot.
-final notificationsAllowedProvider = FutureProvider.autoDispose<bool>(
-  (ref) => ref.watch(notificationServiceProvider).arePermissionsGranted(),
-);
+///
+/// If the check itself fails (a platform call, not a network one), the
+/// answer is unknown: it is logged and treated as allowed, so the switches
+/// stay usable and no false "off" warning shows.
+final notificationsAllowedProvider = FutureProvider.autoDispose<bool>((
+  ref,
+) async {
+  try {
+    return await ref.watch(notificationServiceProvider).arePermissionsGranted();
+  } on Object catch (error) {
+    LoggerService.warn(
+      'Could not read the notification permission',
+      error: error,
+    );
+    return true;
+  }
+});
 
-/// Shown only while system notifications are off. Re-checks when the user
-/// comes back from the system settings.
-class _NotificationsOffBanner extends ConsumerStatefulWidget {
+/// Shown only while system notifications are off.
+class _NotificationsOffBanner extends StatelessWidget {
   const _NotificationsOffBanner();
-
-  @override
-  ConsumerState<_NotificationsOffBanner> createState() =>
-      _NotificationsOffBannerState();
-}
-
-class _NotificationsOffBannerState
-    extends ConsumerState<_NotificationsOffBanner>
-    with WidgetsBindingObserver {
-  @override
-  void initState() {
-    super.initState();
-    WidgetsBinding.instance.addObserver(this);
-  }
-
-  @override
-  void dispose() {
-    WidgetsBinding.instance.removeObserver(this);
-    super.dispose();
-  }
-
-  @override
-  void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state == AppLifecycleState.resumed) {
-      ref.invalidate(notificationsAllowedProvider);
-    }
-  }
 
   @override
   Widget build(BuildContext context) {

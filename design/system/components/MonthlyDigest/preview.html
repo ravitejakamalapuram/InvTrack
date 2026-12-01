@@ -68,16 +68,16 @@ html, body { margin: 0; }
       '<div role="group" aria-label="' + esc(sr) + '"><div class="it-cvalue__label">Payouts received</div>' +
       '<p class="md-total">' + I.amount(F.smart(o.total), { big: true }) + '</p>' +
       '<p class="md-sub">' + esc(o.caption) + '</p></div>' +
-      comparison(o.delta, 'September') + comparisonPrivate('September')) + payouts(o.payouts) + '</div>';
+      comparison(o.delta, 'September') + comparisonPrivate('September')) + payouts(o.payouts, privacy) + '</div>';
   }
 
   // Each payout behind the total, newest first; a row opens its investment.
-  function payouts(rows) {
+  function payouts(rows, privacy) {
     if (!rows || !rows.length) return '';
     return '<h3 class="it-h4" style="margin:var(--section-gap,24px) 0 var(--space-sm)">Payouts</h3><div class="md-list">' + rows.map(function (r) {
       return I.GlassCard('<div class="md-row"><div class="md-row__main"><p class="md-row__name">' + esc(r.name) + '</p><p class="md-sub">' + esc(r.date) + '</p></div>' +
         I.amount(F.smart(r.amount)) + I.icon('chevron_right', { size: 24, color: 'var(--text-muted)' }) + '</div>',
-        { tap: true, flat: true, label: r.name + ', ' + r.date + ', ' + F.srAmount(r.amount) + '. Opens the investment.' });
+        { tap: true, flat: true, label: r.name + ', ' + r.date + ', ' + (privacy ? 'Hidden amount' : F.srAmount(r.amount)) + '. Opens the investment.' });
     }).join('') + '</div>';
   }
 

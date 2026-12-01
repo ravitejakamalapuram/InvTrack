@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
+import 'package:inv_tracker/core/logging/logger_service.dart';
 import 'package:inv_tracker/core/providers/privacy_mode_provider.dart';
 import 'package:inv_tracker/core/router/navigation_extensions.dart';
 import 'package:inv_tracker/core/theme/app_colors.dart';
@@ -15,6 +16,8 @@ import 'package:inv_tracker/core/widgets/privacy_mask.dart';
 import 'package:inv_tracker/core/widgets/tonal_icon_action.dart';
 import 'package:inv_tracker/features/digest/domain/monthly_digest.dart';
 import 'package:inv_tracker/features/digest/presentation/providers/past_summaries_provider.dart';
+import 'package:inv_tracker/features/investment/presentation/providers/investment_providers.dart';
+import 'package:inv_tracker/features/investment/presentation/providers/investment_stats_provider.dart';
 import 'package:inv_tracker/l10n/generated/app_localizations.dart';
 
 /// The finished months a monthly summary can be reopened for. Mocked in
@@ -53,11 +56,20 @@ class PastSummariesScreen extends ConsumerWidget {
       ),
       body: summaries.when(
         loading: () => const Center(child: CircularProgressIndicator()),
-        error: (_, _) => EmptyStateWidget(
-          icon: Icons.cloud_off_rounded,
-          title: l10n.monthlyRecapLoadError,
-          message: l10n.pleaseTryAgain,
-        ),
+        error: (error, _) {
+          LoggerService.warn('Past summaries failed to load', error: error);
+          return EmptyStateWidget(
+            icon: Icons.cloud_off_rounded,
+            title: l10n.monthlyRecapLoadError,
+            message: l10n.pleaseTryAgain,
+            actionLabel: l10n.retry,
+            actionIcon: Icons.refresh_rounded,
+            onAction: () {
+              ref.invalidate(convertedCashFlowsSnapshotProvider);
+              ref.invalidate(activeInvestmentsProvider);
+            },
+          );
+        },
         data: (rows) => rows.isEmpty
             ? EmptyStateWidget(
                 icon: Icons.event_note_outlined,
