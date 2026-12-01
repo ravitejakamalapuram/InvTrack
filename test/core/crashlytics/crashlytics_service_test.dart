@@ -58,10 +58,10 @@ void main() {
     // the listener racing sign-out, not a crash.
     group('permission-denied from Firestore', () {
       FirebaseException denied() => FirebaseException(
-            plugin: 'cloud_firestore',
-            code: 'permission-denied',
-            message: 'The caller does not have permission',
-          );
+        plugin: 'cloud_firestore',
+        code: 'permission-denied',
+        message: 'The caller does not have permission',
+      );
 
       test('is skipped when no user is signed in', () {
         final service = CrashlyticsService(
@@ -79,6 +79,20 @@ void main() {
           isSignedIn: () => true,
         );
         expect(service.isTransientError(denied()), isFalse);
+      });
+
+      test('from another plugin is still reported when signed out', () {
+        final service = CrashlyticsService(
+          debugModeEnabled: false,
+          crashlytics: MockFirebaseCrashlytics(),
+          isSignedIn: () => false,
+        );
+        expect(
+          service.isTransientError(
+            FirebaseException(plugin: 'firebase_functions', code: 'permission-denied'),
+          ),
+          isFalse,
+        );
       });
 
       test('is reported when the sign-in state cannot be read', () {

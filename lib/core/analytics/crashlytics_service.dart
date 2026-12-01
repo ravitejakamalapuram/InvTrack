@@ -14,6 +14,8 @@ import 'dart:io';
 import 'dart:ui';
 
 import 'package:firebase_auth/firebase_auth.dart';
+// ignore: unnecessary_import, FirebaseException belongs to firebase_core.
+import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_crashlytics/firebase_crashlytics.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -342,7 +344,11 @@ class CrashlyticsService {
       // permission-denied from the server (#1173). Signed in, it is a real
       // rules bug and is still reported; if the auth state can't be read,
       // report it too.
-      if (code == 'permission-denied' && !_signedInOrUnknown()) return true;
+      if (code == 'permission-denied' &&
+          error.plugin == 'cloud_firestore' &&
+          !_signedInOrUnknown()) {
+        return true;
+      }
     }
 
     // Stream/Future cancellation errors (check runtime type)
