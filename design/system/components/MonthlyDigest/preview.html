@@ -68,7 +68,28 @@ html, body { margin: 0; }
       '<div role="group" aria-label="' + esc(sr) + '"><div class="it-cvalue__label">Payouts received</div>' +
       '<p class="md-total">' + I.amount(F.smart(o.total), { big: true }) + '</p>' +
       '<p class="md-sub">' + esc(o.caption) + '</p></div>' +
-      comparison(o.delta, 'September') + comparisonPrivate('September')) + '</div>';
+      comparison(o.delta, 'September') + comparisonPrivate('September')) + payouts(o.payouts) + '</div>';
+  }
+
+  // Each payout behind the total, newest first; a row opens its investment.
+  function payouts(rows) {
+    if (!rows || !rows.length) return '';
+    return '<h3 class="it-h4" style="margin:var(--section-gap,24px) 0 var(--space-sm)">Payouts</h3><div class="md-list">' + rows.map(function (r) {
+      return I.GlassCard('<div class="md-row"><div class="md-row__main"><p class="md-row__name">' + esc(r.name) + '</p><p class="md-sub">' + esc(r.date) + '</p></div>' +
+        I.amount(F.smart(r.amount)) + I.icon('chevron_right', { size: 24, color: 'var(--text-muted)' }) + '</div>',
+        { tap: true, flat: true, label: r.name + ', ' + r.date + ', ' + F.srAmount(r.amount) + '. Opens the investment.' });
+    }).join('') + '</div>';
+  }
+
+  function pastList(rows) {
+    return '<div class="it-phone"><div class="it-appbar"><button type="button" class="it-appbar__act it-appbar__act--tonal md-back" aria-label="Back"><span class="it-appbar__chip">' + I.icon('arrow_back', { size: 20 }) + '</span></button>' +
+      '<div style="flex:1;min-width:0"><h2 class="it-appbar__title">Past Summaries</h2></div></div><div class="it-phone__body">' +
+      (rows.length ? '<div class="md-list">' + rows.map(function (r) {
+        return I.GlassCard('<div class="md-row"><div class="md-row__main"><p class="md-row__name">' + r.month + '</p><p class="md-sub">' + r.count + '</p></div>' +
+          I.amount(F.smart(r.total)) + I.icon('chevron_right', { size: 24, color: 'var(--text-muted)' }) + '</div>',
+          { tap: true, flat: true, label: r.month + ', ' + r.count + ', ' + F.srAmount(r.total) + '. Opens the summary.' });
+      }).join('') + '</div>' : I.EmptyState({ compact: true, icon: 'event_note', title: 'No past summaries yet', message: 'Months with payouts will show here' })) +
+      '</div></div>';
   }
 
   function maturing(rows) {
@@ -106,7 +127,8 @@ html, body { margin: 0; }
   }
 
   var full = {
-    money: { total: total, delta: delta, caption: '3 payouts from 2 investments' },
+    money: { total: total, delta: delta, caption: '3 payouts from 2 investments',
+      payouts: [{ name: 'Senior citizen FD', date: '28 Oct 2026', amount: 12000 }, { name: 'P2P lending', date: '15 Oct 2026', amount: 4400 }, { name: 'Senior citizen FD', date: '3 Oct 2026', amount: 2000 }] },
     maturing: [{ name: 'Senior citizen FD', type: 'fixed-deposit', chip: 'MATURES 12 NOV', sr: '12 November' }],
     needs: [{ name: 'Plot near the highway', type: 'real-estate' }, { name: 'Seed round, food startup', type: 'angel-investing' }]
   };
@@ -131,6 +153,12 @@ html, body { margin: 0; }
       notif('Your October recap is ready', '1 investment matures in November. 2 need a current value.') +
       notif('Your October recap is ready', 'See what came in last month.') +
       cap('Counts only, never an amount, name or percentage, with or without privacy mode. The second body is used when there is no fact to state. Tapping opens October Recap.') + '</div>') +
+    pane('light', '5 · Past summaries (Settings > Notifications)', '<div class="it-stack">' +
+      pastList([{ month: 'October 2026', count: '3 payouts', total: 18400 }, { month: 'September 2026', count: '2 payouts', total: 14200 }, { month: 'July 2026', count: '1 payout', total: 5000 }]) +
+      cap('Last 12 months, newest first, only months with payouts. Built live from the month key; nothing is stored. Amounts are masked in privacy mode.') + '</div>') +
+    pane('light', '6 · Notifications off banner', '<div class="it-stack">' +
+      I.GlassCard('<div class="md-row"><span class="it-metric__icon" style="--c:var(--warning)">' + I.icon('notifications_off', { size: 20 }) + '</span><div class="md-row__main"><p class="md-row__name">Notifications are off for InvTrack</p><p class="md-sub">Reminders and summaries cannot reach you.</p></div>' + I.Button({ variant: 'text', label: 'Open settings' }) + '</div>', { flat: true }) +
+      cap('Shown at the top only when the system permission is off; the switches below are dimmed. One neutral icon colour for every switch.') + '</div>') +
     '</div>';
 
   I.wire(document);

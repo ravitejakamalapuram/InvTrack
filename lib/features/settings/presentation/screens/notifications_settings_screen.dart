@@ -6,9 +6,12 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:inv_tracker/core/notifications/notification_service.dart';
 import 'package:inv_tracker/core/notifications/notification_settings_provider.dart';
+import 'package:go_router/go_router.dart';
+import 'package:inv_tracker/core/services/permission_service.dart';
 import 'package:inv_tracker/core/theme/app_colors.dart';
 import 'package:inv_tracker/core/theme/app_spacing.dart';
 import 'package:inv_tracker/core/theme/app_typography.dart';
+import 'package:inv_tracker/core/widgets/glass_card.dart';
 import 'package:inv_tracker/features/settings/presentation/widgets/settings_section.dart';
 import 'package:inv_tracker/features/settings/presentation/widgets/settings_tile.dart';
 import 'package:inv_tracker/l10n/generated/app_localizations.dart';
@@ -21,7 +24,8 @@ class NotificationsSettingsScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final settings = ref.watch(notificationSettingsProvider);
     final l10n = AppLocalizations.of(context);
-    final isDark = Theme.of(context).brightness == Brightness.dark;
+    // While the answer is unknown, assume allowed so the screen does not flash.
+    final allowed = ref.watch(notificationsAllowedProvider).value ?? true;
 
     return Scaffold(
       appBar: AppBar(
@@ -30,123 +34,148 @@ class NotificationsSettingsScreen extends ConsumerWidget {
       body: ListView(
         children: [
           SizedBox(height: AppSpacing.sm),
+          if (!allowed) const _NotificationsOffBanner(),
 
-          // Summary notifications
           SettingsSection(
-            title: l10n.summaries,
-            footer: l10n.periodicUpdatesAboutPortfolio,
             children: [
-              SettingsToggleTile(
-                icon: Icons.summarize,
-                iconColor: Colors.teal,
-                title: l10n.monthlySummary,
-                subtitle: l10n.endOfMonthIncomeRecap,
-                value: settings.monthlySummaryEnabled,
-                onChanged: (value) => ref
-                    .read(notificationSettingsProvider.notifier)
-                    .setSetting(NotificationSettingType.monthlySummary, value),
-              ),
-              SettingsToggleTile(
-                icon: Icons.fact_check,
-                iconColor: Colors.blue,
-                title: l10n.notificationToggleWeeklyCheckIn,
-                subtitle: l10n.notificationToggleWeeklyCheckInSubtitle,
-                value: settings.weeklyCheckInEnabled,
-                onChanged: (value) => ref
-                    .read(notificationSettingsProvider.notifier)
-                    .setSetting(NotificationSettingType.weeklyCheckIn, value),
+              SettingsNavTile(
+                icon: Icons.history,
+                title: l10n.pastSummariesTileTitle,
+                subtitle: l10n.pastSummariesTileSubtitle,
+                onTap: () => context.push('/recaps'),
               ),
             ],
           ),
 
-          // Reminder notifications
-          SettingsSection(
-            title: l10n.reminders,
-            footer: l10n.stayOnTopOfUpcomingEvents,
-            children: [
-              SettingsToggleTile(
-                icon: Icons.notification_important,
-                iconColor: Colors.orange,
-                title: l10n.incomeReminders,
-                subtitle: l10n.whenIncomeIsExpected,
-                value: settings.incomeRemindersEnabled,
-                onChanged: (value) => ref
-                    .read(notificationSettingsProvider.notifier)
-                    .setSetting(NotificationSettingType.incomeReminders, value),
-              ),
-              SettingsToggleTile(
-                icon: Icons.event_available,
-                iconColor: Colors.purple,
-                title: l10n.maturityReminders,
-                subtitle: l10n.beforeInvestmentsMature,
-                value: settings.maturityRemindersEnabled,
-                onChanged: (value) => ref
-                    .read(notificationSettingsProvider.notifier)
-                    .setSetting(
-                      NotificationSettingType.maturityReminders,
-                      value,
+          Opacity(
+            opacity: allowed ? 1 : 0.5,
+            child: Column(
+              children: [
+                SettingsSection(
+                  title: l10n.summaries,
+                  footer: l10n.periodicUpdatesAboutPortfolio,
+                  children: [
+                    SettingsToggleTile(
+                      icon: Icons.summarize,
+                      title: l10n.monthlySummary,
+                      subtitle: l10n.endOfMonthIncomeRecap,
+                      value: settings.monthlySummaryEnabled,
+                      onChanged: (value) => ref
+                          .read(notificationSettingsProvider.notifier)
+                          .setSetting(
+                            NotificationSettingType.monthlySummary,
+                            value,
+                          ),
                     ),
-              ),
-              SettingsToggleTile(
-                icon: Icons.emoji_events,
-                iconColor: Colors.amber,
-                title: l10n.notificationToggleInvestmentMilestones,
-                subtitle: l10n.notificationToggleInvestmentMilestonesSubtitle,
-                value: settings.milestonesEnabled,
-                onChanged: (value) => ref
-                    .read(notificationSettingsProvider.notifier)
-                    .setSetting(NotificationSettingType.milestones, value),
-              ),
-              SettingsToggleTile(
-                icon: Icons.receipt_long,
-                iconColor: Colors.green,
-                title: l10n.notificationToggleTaxReminders,
-                subtitle: l10n.notificationToggleTaxRemindersSubtitle,
-                value: settings.taxRemindersEnabled,
-                onChanged: (value) => ref
-                    .read(notificationSettingsProvider.notifier)
-                    .setSetting(NotificationSettingType.taxReminders, value),
-              ),
-            ],
-          ),
-
-          // Goal notifications
-          SettingsSection(
-            title: l10n.goals,
-            children: [
-              SettingsToggleTile(
-                icon: Icons.flag,
-                iconColor: isDark
-                    ? AppColors.successDark
-                    : AppColors.successLight,
-                title: l10n.goalMilestones,
-                subtitle: l10n.celebrateAtMilestones,
-                value: settings.goalMilestonesEnabled,
-                onChanged: (value) => ref
-                    .read(notificationSettingsProvider.notifier)
-                    .setSetting(NotificationSettingType.goalMilestones, value),
-              ),
-              SettingsToggleTile(
-                icon: Icons.trending_down,
-                iconColor: Colors.orange,
-                title: l10n.notificationToggleGoalAtRisk,
-                subtitle: l10n.notificationToggleGoalAtRiskSubtitle,
-                value: settings.goalAtRiskEnabled,
-                onChanged: (value) => ref
-                    .read(notificationSettingsProvider.notifier)
-                    .setSetting(NotificationSettingType.goalAtRisk, value),
-              ),
-              SettingsToggleTile(
-                icon: Icons.hourglass_empty,
-                iconColor: Colors.grey,
-                title: l10n.notificationToggleGoalStale,
-                subtitle: l10n.notificationToggleGoalStaleSubtitle,
-                value: settings.goalStaleEnabled,
-                onChanged: (value) => ref
-                    .read(notificationSettingsProvider.notifier)
-                    .setSetting(NotificationSettingType.goalStale, value),
-              ),
-            ],
+                    SettingsToggleTile(
+                      icon: Icons.fact_check,
+                      title: l10n.notificationToggleWeeklyCheckIn,
+                      subtitle: l10n.notificationToggleWeeklyCheckInSubtitle,
+                      value: settings.weeklyCheckInEnabled,
+                      onChanged: (value) => ref
+                          .read(notificationSettingsProvider.notifier)
+                          .setSetting(
+                            NotificationSettingType.weeklyCheckIn,
+                            value,
+                          ),
+                    ),
+                  ],
+                ),
+                SettingsSection(
+                  title: l10n.reminders,
+                  footer: l10n.stayOnTopOfUpcomingEvents,
+                  children: [
+                    SettingsToggleTile(
+                      icon: Icons.notification_important,
+                      title: l10n.incomeReminders,
+                      subtitle: l10n.whenIncomeIsExpected,
+                      value: settings.incomeRemindersEnabled,
+                      onChanged: (value) => ref
+                          .read(notificationSettingsProvider.notifier)
+                          .setSetting(
+                            NotificationSettingType.incomeReminders,
+                            value,
+                          ),
+                    ),
+                    SettingsToggleTile(
+                      icon: Icons.event_available,
+                      title: l10n.maturityReminders,
+                      subtitle: l10n.beforeInvestmentsMature,
+                      value: settings.maturityRemindersEnabled,
+                      onChanged: (value) => ref
+                          .read(notificationSettingsProvider.notifier)
+                          .setSetting(
+                            NotificationSettingType.maturityReminders,
+                            value,
+                          ),
+                    ),
+                    SettingsToggleTile(
+                      icon: Icons.receipt_long,
+                      title: l10n.notificationToggleTaxReminders,
+                      subtitle: l10n.notificationToggleTaxRemindersSubtitle,
+                      value: settings.taxRemindersEnabled,
+                      onChanged: (value) => ref
+                          .read(notificationSettingsProvider.notifier)
+                          .setSetting(
+                            NotificationSettingType.taxReminders,
+                            value,
+                          ),
+                    ),
+                  ],
+                ),
+                SettingsSection(
+                  title: l10n.goals,
+                  children: [
+                    SettingsToggleTile(
+                      icon: Icons.emoji_events,
+                      title: l10n.notificationToggleInvestmentMilestones,
+                      subtitle:
+                          l10n.notificationToggleInvestmentMilestonesSubtitle,
+                      value: settings.milestonesEnabled,
+                      onChanged: (value) => ref
+                          .read(notificationSettingsProvider.notifier)
+                          .setSetting(
+                            NotificationSettingType.milestones,
+                            value,
+                          ),
+                    ),
+                    SettingsToggleTile(
+                      icon: Icons.flag,
+                      title: l10n.goalMilestones,
+                      subtitle: l10n.celebrateAtMilestones,
+                      value: settings.goalMilestonesEnabled,
+                      onChanged: (value) => ref
+                          .read(notificationSettingsProvider.notifier)
+                          .setSetting(
+                            NotificationSettingType.goalMilestones,
+                            value,
+                          ),
+                    ),
+                    SettingsToggleTile(
+                      icon: Icons.trending_down,
+                      title: l10n.notificationToggleGoalAtRisk,
+                      subtitle: l10n.notificationToggleGoalAtRiskSubtitle,
+                      value: settings.goalAtRiskEnabled,
+                      onChanged: (value) => ref
+                          .read(notificationSettingsProvider.notifier)
+                          .setSetting(
+                            NotificationSettingType.goalAtRisk,
+                            value,
+                          ),
+                    ),
+                    SettingsToggleTile(
+                      icon: Icons.hourglass_empty,
+                      title: l10n.notificationToggleGoalStale,
+                      subtitle: l10n.notificationToggleGoalStaleSubtitle,
+                      value: settings.goalStaleEnabled,
+                      onChanged: (value) => ref
+                          .read(notificationSettingsProvider.notifier)
+                          .setSetting(NotificationSettingType.goalStale, value),
+                    ),
+                  ],
+                ),
+              ],
+            ),
           ),
 
           // Debug options
@@ -212,6 +241,85 @@ class NotificationsSettingsScreen extends ConsumerWidget {
 
           SizedBox(height: AppSpacing.xl),
         ],
+      ),
+    );
+  }
+}
+
+/// Whether the system lets InvTrack show notifications. Without it every
+/// switch below is moot.
+final notificationsAllowedProvider = FutureProvider.autoDispose<bool>(
+  (ref) => ref.watch(notificationServiceProvider).arePermissionsGranted(),
+);
+
+/// Shown only while system notifications are off. Re-checks when the user
+/// comes back from the system settings.
+class _NotificationsOffBanner extends ConsumerStatefulWidget {
+  const _NotificationsOffBanner();
+
+  @override
+  ConsumerState<_NotificationsOffBanner> createState() =>
+      _NotificationsOffBannerState();
+}
+
+class _NotificationsOffBannerState
+    extends ConsumerState<_NotificationsOffBanner>
+    with WidgetsBindingObserver {
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      ref.invalidate(notificationsAllowedProvider);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final warning = isDark ? AppColors.warningDark : AppColors.warningTextLight;
+
+    return Padding(
+      padding: EdgeInsets.fromLTRB(
+        AppSpacing.md,
+        AppSpacing.xs,
+        AppSpacing.md,
+        AppSpacing.md,
+      ),
+      child: GlassCard(
+        child: Row(
+          children: [
+            Icon(Icons.notifications_off_outlined, color: warning),
+            SizedBox(width: AppSpacing.sm),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    l10n.notificationsOffTitle,
+                    style: AppTypography.bodyMedium,
+                  ),
+                  Text(l10n.notificationsOffBody, style: AppTypography.small),
+                ],
+              ),
+            ),
+            TextButton(
+              onPressed: () => const PermissionService().openSettings(),
+              child: Text(l10n.notificationsOpenSettings),
+            ),
+          ],
+        ),
       ),
     );
   }

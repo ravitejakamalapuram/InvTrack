@@ -22,6 +22,7 @@ class AnalyticsScreens {
   static const String fireSettings = 'fire_settings';
   static const String portfolioHealth = 'portfolio_health';
   static const String monthlyRecap = 'monthly_recap';
+  static const String pastSummaries = 'past_summaries';
 
   // Pages opened with Navigator.push on the way to a first investment. The
   // screen that adds a cash flow is [addCashFlow] however it is opened.

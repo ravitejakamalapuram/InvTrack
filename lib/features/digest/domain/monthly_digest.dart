@@ -1,3 +1,4 @@
+import 'package:inv_tracker/core/calculations/models/cash_flow_interface.dart';
 import 'package:inv_tracker/core/calculations/period_inflows.dart';
 import 'package:inv_tracker/features/investment/domain/entities/investment_entity.dart';
 import 'package:inv_tracker/features/investment/domain/entities/investment_stats.dart';
@@ -50,6 +51,71 @@ class DigestMonth {
   int get hashCode => Object.hash(year, month);
 }
 
+/// One payout (INCOME or RETURN) behind a month's total, in the base
+/// currency.
+class DigestPayout {
+  final String investmentId;
+  final String name;
+  final DateTime date;
+  final double amount;
+
+  const DigestPayout({
+    required this.investmentId,
+    required this.name,
+    required this.date,
+    required this.amount,
+  });
+}
+
+/// A finished month that had payouts, for the list of past summaries.
+class PastSummary {
+  final DigestMonth month;
+  final int count;
+  final double total;
+
+  const PastSummary({
+    required this.month,
+    required this.count,
+    required this.total,
+  });
+}
+
+/// The finished months a user can reopen a summary for. Nothing is stored:
+/// each one is rebuilt from its month key.
+class PastSummaries {
+  const PastSummaries._();
+
+  /// The last [limit] months before the one [now] falls in that had at least
+  /// one payout from an active investment (rule 9), newest first.
+  /// [convertedFlows] must already be in the base currency (rule 2).
+  static List<PastSummary> of({
+    required DateTime now,
+    required Iterable<CashFlowEntity> convertedFlows,
+    required Set<String> activeInvestmentIds,
+    int limit = 12,
+  }) {
+    final flows = convertedFlows
+        .where((f) => activeInvestmentIds.contains(f.investmentId))
+        .toList();
+    final result = <PastSummary>[];
+    var month = DigestMonth.before(now);
+    for (var i = 0; i < limit; i++) {
+      final inflows = PeriodInflows.of(
+        flows,
+        start: month.start,
+        end: month.end,
+      );
+      if (inflows.count > 0) {
+        result.add(
+          PastSummary(month: month, count: inflows.count, total: inflows.total),
+        );
+      }
+      month = month.previous;
+    }
+    return result;
+  }
+}
+
 /// What a month brought in and what the next one needs, for the monthly
 /// recap screen and its notification. Archived investments are left out
 /// (rule 9): callers pass the active ones.
@@ -62,6 +128,9 @@ class MonthlyDigest {
   final PeriodInflows moneyIn;
   final PeriodInflows previousMoneyIn;
 
+  /// Each payout behind [moneyIn], newest first.
+  final List<DigestPayout> payouts;
+
   /// Open investments maturing in the month after [month], soonest first.
   final List<InvestmentEntity> maturingNextMonth;
 
@@ -73,6 +142,7 @@ class MonthlyDigest {
     required this.baseCurrency,
     required this.moneyIn,
     required this.previousMoneyIn,
+    this.payouts = const [],
     required this.maturingNextMonth,
     required this.needingValue,
   });
@@ -86,6 +156,29 @@ class MonthlyDigest {
     required Iterable<InvestmentEntity> activeInvestments,
     required Map<String, InvestmentStats> statsById,
   }) {
+    final names = {for (final i in activeInvestments) i.id: i.name};
+    // Archived investments are left out of rows and totals alike (rule 9).
+    final flows = convertedFlows
+        .where((f) => names.containsKey(f.investmentId))
+        .toList();
+    final payouts =
+        flows
+            .where(
+              (f) =>
+                  month.contains(f.date) &&
+                  (f.calculationType == CalculationCashFlowType.income ||
+                      f.calculationType == CalculationCashFlowType.returnFlow),
+            )
+            .map(
+              (f) => DigestPayout(
+                investmentId: f.investmentId,
+                name: names[f.investmentId]!,
+                date: DateTime(f.date.year, f.date.month, f.date.day),
+                amount: f.amount,
+              ),
+            )
+            .toList()
+          ..sort((a, b) => b.date.compareTo(a.date));
     final open = activeInvestments.where((i) => i.isOpen).toList();
     final next = month.next;
     final maturing =
@@ -98,13 +191,10 @@ class MonthlyDigest {
     return MonthlyDigest(
       month: month,
       baseCurrency: baseCurrency,
-      moneyIn: PeriodInflows.of(
-        convertedFlows,
-        start: month.start,
-        end: month.end,
-      ),
+      moneyIn: PeriodInflows.of(flows, start: month.start, end: month.end),
+      payouts: payouts,
       previousMoneyIn: PeriodInflows.of(
-        convertedFlows,
+        flows,
         start: month.previous.start,
         end: month.previous.end,
       ),

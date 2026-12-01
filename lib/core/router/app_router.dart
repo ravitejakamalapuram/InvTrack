@@ -23,6 +23,7 @@ import 'package:inv_tracker/features/fire_number/presentation/screens/fire_setti
 import 'package:inv_tracker/features/portfolio_health/presentation/screens/portfolio_health_details_screen.dart';
 import 'package:inv_tracker/features/digest/domain/monthly_digest.dart';
 import 'package:inv_tracker/features/digest/presentation/screens/monthly_recap_screen.dart';
+import 'package:inv_tracker/features/digest/presentation/screens/past_summaries_screen.dart';
 import 'package:inv_tracker/features/settings/presentation/screens/settings_screen.dart';
 import 'package:inv_tracker/features/security/presentation/providers/security_provider.dart';
 import 'package:inv_tracker/features/security/presentation/screens/passcode_screen.dart';
@@ -257,7 +258,13 @@ final routerProvider = Provider<GoRouter>((ref) {
         name: AnalyticsScreens.portfolioHealth,
         builder: (context, state) => const PortfolioHealthDetailsScreen(),
       ),
-      // Monthly recap, opened from its notification
+      // Past monthly summaries, opened from Settings > Notifications
+      GoRoute(
+        path: '/recaps',
+        name: AnalyticsScreens.pastSummaries,
+        builder: (context, state) => const PastSummariesScreen(),
+      ),
+      // Monthly recap, opened from its notification or the past summaries
       GoRoute(
         path: '/recap/:month',
         name: AnalyticsScreens.monthlyRecap,

@@ -89,6 +89,7 @@ void main() {
       '/fire/settings': 'fire_settings',
       '/portfolio-health': 'portfolio_health',
       '/recap/:month': 'monthly_recap',
+      '/recaps': 'past_summaries',
     });
   });
 

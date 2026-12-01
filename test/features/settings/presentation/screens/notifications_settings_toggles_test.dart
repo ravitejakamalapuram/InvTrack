@@ -56,4 +56,45 @@ void main() {
     service.preferencesUid = 'b';
     expect(service.goalAtRiskEnabled, isTrue);
   });
+
+  Future<void> pumpScreen(WidgetTester tester, {required bool allowed}) async {
+    SharedPreferences.setMockInitialValues({});
+    final service = NotificationService(
+      FakeFlutterLocalNotificationsPlugin(),
+      await SharedPreferences.getInstance(),
+    )..preferencesUid = 'a';
+    await tester.binding.setSurfaceSize(const Size(800, 4000));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          notificationServiceProvider.overrideWithValue(service),
+          notificationsAllowedProvider.overrideWith((ref) async => allowed),
+        ],
+        child: const MaterialApp(
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: NotificationsSettingsScreen(),
+        ),
+      ),
+    );
+    await tester.pump();
+    await tester.pump();
+  }
+
+  testWidgets('warns when system notifications are off', (tester) async {
+    await pumpScreen(tester, allowed: false);
+    expect(find.text('Notifications are off for InvTrack'), findsOneWidget);
+    expect(find.text('Open settings'), findsOneWidget);
+  });
+
+  testWidgets('no warning when system notifications are on', (tester) async {
+    await pumpScreen(tester, allowed: true);
+    expect(find.text('Notifications are off for InvTrack'), findsNothing);
+  });
+
+  testWidgets('offers the past summaries list', (tester) async {
+    await pumpScreen(tester, allowed: true);
+    expect(find.text('Past summaries'), findsOneWidget);
+  });
 }
