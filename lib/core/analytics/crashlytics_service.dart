@@ -13,7 +13,7 @@ import 'dart:async';
 import 'dart:io';
 import 'dart:ui';
 
-import 'package:firebase_core/firebase_core.dart';
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_crashlytics/firebase_crashlytics.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -76,8 +76,17 @@ class CrashlyticsService {
   FirebaseCrashlytics get _crashlytics => _injectedCrashlytics ?? FirebaseCrashlytics.instance;
   final bool debugModeEnabled;
 
-  CrashlyticsService({required this.debugModeEnabled, FirebaseCrashlytics? crashlytics})
-      : _injectedCrashlytics = crashlytics;
+  /// Whether a user is signed in right now. Injected in tests.
+  final bool Function() _isSignedIn;
+
+  CrashlyticsService({
+    required this.debugModeEnabled,
+    FirebaseCrashlytics? crashlytics,
+    bool Function()? isSignedIn,
+  })  : _injectedCrashlytics = crashlytics,
+        _isSignedIn = isSignedIn ?? _firebaseUserSignedIn;
+
+  static bool _firebaseUserSignedIn() => FirebaseAuth.instance.currentUser != null;
 
   // Track whether handlers have been installed to make installation idempotent
   static bool _handlersInstalled = false;
@@ -288,6 +297,14 @@ class CrashlyticsService {
   @visibleForTesting
   bool isTransientError(dynamic error, [StackTrace? stack]) => _isTransientError(error, stack);
 
+  bool _signedInOrUnknown() {
+    try {
+      return _isSignedIn();
+    } catch (_) {
+      return true;
+    }
+  }
+
   bool _isTransientError(dynamic error, StackTrace? stack) {
     // Check if error is an AppException (or subclass)
     if (error is AppException) {
@@ -321,6 +338,11 @@ class CrashlyticsService {
           code == 'aborted') {
         return true;
       }
+      // A query listener still open after sign-out or account deletion gets
+      // permission-denied from the server (#1173). Signed in, it is a real
+      // rules bug and is still reported; if the auth state can't be read,
+      // report it too.
+      if (code == 'permission-denied' && !_signedInOrUnknown()) return true;
     }
 
     // Stream/Future cancellation errors (check runtime type)
