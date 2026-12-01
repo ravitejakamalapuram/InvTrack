@@ -1,4 +1,5 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:inv_tracker/core/utils/currency_utils.dart';
 import 'package:inv_tracker/features/digest/domain/monthly_digest.dart';
 import 'package:inv_tracker/features/investment/presentation/providers/investment_providers.dart';
 import 'package:inv_tracker/features/investment/presentation/providers/investment_stats_provider.dart';
@@ -10,6 +11,7 @@ final monthlyDigestProvider = Provider.autoDispose
       final flowsAsync = ref.watch(convertedCashFlowsSnapshotProvider);
       final investmentsAsync = ref.watch(activeInvestmentsProvider);
       final statsAsync = ref.watch(activeInvestmentBasicStatsMapProvider);
+      final baseCurrency = ref.watch(currencyCodeProvider);
 
       for (final async in [flowsAsync, investmentsAsync, statsAsync]) {
         if (async.hasError) {
@@ -19,12 +21,15 @@ final monthlyDigestProvider = Provider.autoDispose
           );
         }
       }
-      if (!flowsAsync.hasValue ||
+      // After a base-currency change the old snapshot lingers until the new
+      // conversion lands; its amounts must not show under the new symbol.
+      final snapshot = flowsAsync.value;
+      if (snapshot == null ||
+          snapshot.baseCurrency != baseCurrency ||
           !investmentsAsync.hasValue ||
           !statsAsync.hasValue) {
         return const AsyncValue.loading();
       }
-      final snapshot = flowsAsync.requireValue;
       return AsyncValue.data(
         MonthlyDigest.build(
           month: month,
