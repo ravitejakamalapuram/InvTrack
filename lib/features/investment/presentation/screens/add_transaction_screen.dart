@@ -42,6 +42,11 @@ bool isReviewPromptSuccessMoment({
     !isEditing &&
     (type == CashFlowType.returnFlow || type == CashFlowType.income);
 
+/// The latest date a payment may carry: the end of the year ten years from
+/// [now], the same limit bulk import accepts, so an imported payment can be
+/// edited. It counts from its day.
+DateTime lastPaymentDateFor(DateTime now) => DateTime(now.year + 10, 12, 31);
+
 class AddTransactionScreen extends ConsumerStatefulWidget {
   final String investmentId;
   final CashFlowEntity? cashFlowToEdit;
@@ -130,11 +135,7 @@ class _AddTransactionScreenState extends ConsumerState<AddTransactionScreen>
     super.dispose();
   }
 
-  /// A payment may be dated up to 10 years ahead (as import allows); it counts from its day.
-  DateTime get _lastDate {
-    final n = DateTime.now();
-    return DateTime(n.year + 10, n.month, n.day);
-  }
+  DateTime get _lastDate => lastPaymentDateFor(DateTime.now());
 
   Future<void> _selectDate(BuildContext context, bool isDark) async {
     HapticFeedback.selectionClick();
