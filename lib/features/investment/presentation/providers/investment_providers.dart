@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:inv_tracker/core/calculations/settled_cash_flows.dart';
 import 'package:inv_tracker/core/di/database_module.dart';
 import 'package:inv_tracker/core/utils/async_value_utils.dart';
+import 'package:inv_tracker/features/investment/presentation/providers/investment_stats_provider.dart';
 import 'package:inv_tracker/features/investment/domain/entities/investment_entity.dart';
 import 'package:inv_tracker/features/investment/domain/entities/investment_valuation_snapshot.dart';
 import 'package:inv_tracker/features/investment/domain/entities/transaction_entity.dart';
@@ -228,6 +229,8 @@ final validCashFlowsProvider = Provider<AsyncValue<List<CashFlowEntity>>>((
   // error, not as loading, or they show skeletons while the retries last.
   final investmentsAsync = errorFirst(ref.watch(activeInvestmentsProvider));
   final cashFlowsAsync = errorFirst(ref.watch(allCashFlowsStreamProvider));
+  // Moves to the new day after midnight, so a payment starts counting on its day.
+  final today = ref.watch(valuationDateProvider);
 
   return investmentsAsync.when(
     data: (investments) {
@@ -242,7 +245,7 @@ final validCashFlowsProvider = Provider<AsyncValue<List<CashFlowEntity>>>((
           // Optimization: Replace .where().toList() with standard loop
           // Payments dated after today are saved but do not count yet.
           final validFlows = <CashFlowEntity>[];
-          for (final cf in SettledCashFlows.upTo(cashFlows, DateTime.now())) {
+          for (final cf in SettledCashFlows.upTo(cashFlows, today)) {
             if (activeIds.contains(cf.investmentId)) {
               validFlows.add(cf);
             }

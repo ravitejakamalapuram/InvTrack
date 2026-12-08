@@ -130,14 +130,19 @@ class _AddTransactionScreenState extends ConsumerState<AddTransactionScreen>
     super.dispose();
   }
 
+  /// A payment may be dated up to 10 years ahead (as import allows); it counts from its day.
+  DateTime get _lastDate {
+    final n = DateTime.now();
+    return DateTime(n.year + 10, n.month, n.day);
+  }
+
   Future<void> _selectDate(BuildContext context, bool isDark) async {
     HapticFeedback.selectionClick();
     final DateTime? picked = await showDatePicker(
       context: context,
-      initialDate: _selectedDate,
+      initialDate: _selectedDate.isAfter(_lastDate) ? _lastDate : _selectedDate,
       firstDate: DateTime(2000),
-      // A payment may be dated up to 5 years ahead; it counts from its day.
-      lastDate: DateTime.now().add(const Duration(days: 365 * 5)),
+      lastDate: _lastDate,
       builder: (context, child) {
         return Theme(
           data: Theme.of(context).copyWith(
