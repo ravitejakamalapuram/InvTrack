@@ -1,3 +1,4 @@
+import 'package:inv_tracker/core/calculations/settled_cash_flows.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -82,6 +83,11 @@ class _InvestmentDetailScreenState extends ConsumerState<InvestmentDetailScreen>
     final cashFlowsAsync = isArchived
         ? ref.watch(archivedCashFlowsByInvestmentProvider(widget.investment.id))
         : ref.watch(cashFlowsByInvestmentProvider(widget.investment.id));
+    // Payments dated after today are listed but not held yet.
+    final settledFlows = SettledCashFlows.upTo(
+      cashFlowsAsync.value ?? const <CashFlowEntity>[],
+      ref.watch(valuationDateProvider),
+    );
 
     // Amounts are shown under the base-currency symbol, so archived
     // investments need converted stats too (CLAUDE.md money rule 2).
@@ -411,7 +417,7 @@ class _InvestmentDetailScreenState extends ConsumerState<InvestmentDetailScreen>
 
           if (widget.investment.type == InvestmentType.gold &&
               selectedSegment == 0 &&
-              heldGrams(cashFlowsAsync.value ?? const []) != null)
+              heldGrams(settledFlows) != null)
             SliverToBoxAdapter(
               child: ScreenEdge(
                 top: 0,
@@ -420,12 +426,12 @@ class _InvestmentDetailScreenState extends ConsumerState<InvestmentDetailScreen>
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     MetalHeldLine(
-                      grams: heldGrams(cashFlowsAsync.value ?? const [])!,
+                      grams: heldGrams(settledFlows)!,
                       metal: widget.investment.metal,
                     ),
                     MetalRateCard(
                       investment: widget.investment,
-                      grams: heldGrams(cashFlowsAsync.value ?? const [])!,
+                      grams: heldGrams(settledFlows)!,
                     ),
                   ],
                 ),

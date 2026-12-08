@@ -1,3 +1,4 @@
+import 'package:inv_tracker/core/calculations/settled_cash_flows.dart';
 import 'package:inv_tracker/core/calculations/calculation_engine_provider.dart';
 import 'package:inv_tracker/core/calculations/current_value_calculator.dart';
 import 'package:inv_tracker/core/calculations/stats_off_ui_thread.dart';
@@ -163,7 +164,11 @@ Future<InvestmentStats> multiCurrencyArchivedInvestmentStats(
       ),
     ),
   );
-  return _convertedStats(ref, cashFlows, investments: [?investment]);
+  return _convertedStats(
+    ref,
+    SettledCashFlows.upTo(cashFlows, ref.watch(valuationDateProvider)),
+    investments: [?investment],
+  );
 }
 
 /// Provider for multi-currency global stats

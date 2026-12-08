@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
+import 'package:inv_tracker/core/calculations/settled_cash_flows.dart';
 import 'package:inv_tracker/core/theme/app_colors.dart';
+import 'package:inv_tracker/l10n/generated/app_localizations.dart';
 import 'package:inv_tracker/core/theme/app_typography.dart';
 import 'package:inv_tracker/core/utils/currency_utils.dart';
 import 'package:inv_tracker/core/utils/date_utils.dart';
@@ -197,13 +199,25 @@ class CashFlowCardWidget extends ConsumerWidget {
           ),
         ),
         const SizedBox(height: 4),
-        Text(
-          AppDateUtils.formatShort(cashFlow.date),
-          style: AppTypography.small.copyWith(
-            color: isDark
-                ? AppColors.neutral400Dark
-                : AppColors.neutral500Light,
-          ),
+        Builder(
+          builder: (context) {
+            final date = AppDateUtils.formatShort(cashFlow.date);
+            // A payment dated after today is saved but not counted yet.
+            final upcoming = SettledCashFlows.isUpcoming(
+              cashFlow,
+              DateTime.now(),
+            );
+            return Text(
+              upcoming
+                  ? '$date · ${AppLocalizations.of(context).upcoming}'
+                  : date,
+              style: AppTypography.small.copyWith(
+                color: isDark
+                    ? AppColors.neutral400Dark
+                    : AppColors.neutral500Light,
+              ),
+            );
+          },
         ),
         // Show exchange rate info if currency differs from base
         if (showExchangeRate) ...[

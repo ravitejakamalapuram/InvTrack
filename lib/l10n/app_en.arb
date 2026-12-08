@@ -646,6 +646,16 @@
     "description": "FAQ answer"
   },
 
+  "canIAddFuturePayment": "Can I add a payment with a future date?",
+  "@canIAddFuturePayment": {
+    "description": "FAQ question"
+  },
+
+  "canIAddFuturePaymentAnswer": "Yes. A payment dated after today is saved and marked Upcoming, but it is not counted in your totals, returns or XIRR until its date arrives. For example, add the instalment due next month now and it starts counting on its date.",
+  "@canIAddFuturePaymentAnswer": {
+    "description": "FAQ answer"
+  },
+
   "whatInvestmentTypesSupported": "What investment types are supported?",
   "@whatInvestmentTypesSupported": {
     "description": "FAQ question"

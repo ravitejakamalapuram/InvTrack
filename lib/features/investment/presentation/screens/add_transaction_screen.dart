@@ -42,6 +42,11 @@ bool isReviewPromptSuccessMoment({
     !isEditing &&
     (type == CashFlowType.returnFlow || type == CashFlowType.income);
 
+/// The latest date a payment may carry: the end of the year ten years from
+/// [now], the same limit bulk import accepts, so an imported payment can be
+/// edited. It counts from its day.
+DateTime lastPaymentDateFor(DateTime now) => DateTime(now.year + 10, 12, 31);
+
 class AddTransactionScreen extends ConsumerStatefulWidget {
   final String investmentId;
   final CashFlowEntity? cashFlowToEdit;
@@ -130,13 +135,15 @@ class _AddTransactionScreenState extends ConsumerState<AddTransactionScreen>
     super.dispose();
   }
 
+  DateTime get _lastDate => lastPaymentDateFor(DateTime.now());
+
   Future<void> _selectDate(BuildContext context, bool isDark) async {
     HapticFeedback.selectionClick();
     final DateTime? picked = await showDatePicker(
       context: context,
-      initialDate: _selectedDate,
+      initialDate: _selectedDate.isAfter(_lastDate) ? _lastDate : _selectedDate,
       firstDate: DateTime(2000),
-      lastDate: DateTime.now(),
+      lastDate: _lastDate,
       builder: (context, child) {
         return Theme(
           data: Theme.of(context).copyWith(

@@ -5,6 +5,7 @@ library;
 import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:inv_tracker/core/calculations/settled_cash_flows.dart';
 import 'package:inv_tracker/core/analytics/analytics_service.dart';
 import 'package:inv_tracker/core/calculations/calculation_engine_provider.dart';
 import 'package:inv_tracker/core/calculations/current_value_calculator.dart';
@@ -1417,7 +1418,7 @@ class InvestmentNotifier extends Notifier<AsyncValue<void>> {
       if ((_incomeReminderCancels[investment.id] ?? 0) != cancelsBefore) return;
 
       DateTime? lastIncomeDate;
-      for (final cf in cashFlows) {
+      for (final cf in SettledCashFlows.upTo(cashFlows, DateTime.now())) {
         if (cf.type == CashFlowType.income) {
           if (lastIncomeDate == null || cf.date.isAfter(lastIncomeDate)) {
             lastIncomeDate = cf.date;
@@ -1558,9 +1559,12 @@ class InvestmentNotifier extends Notifier<AsyncValue<void>> {
           .getInvestmentById(investmentId);
       if (investment == null) return;
 
-      final cashFlows = await ref
-          .read(investmentRepositoryProvider)
-          .getCashFlowsByInvestment(investmentId);
+      final cashFlows = SettledCashFlows.upTo(
+        await ref
+            .read(investmentRepositoryProvider)
+            .getCashFlowsByInvestment(investmentId),
+        DateTime.now(),
+      );
 
       // Stats in the base currency: raw sums of mixed currencies would fire
       // false milestones and be shown under the wrong symbol. Without a
@@ -1640,7 +1644,10 @@ class InvestmentNotifier extends Notifier<AsyncValue<void>> {
       final investments = await investmentRepository
           .watchAllInvestments()
           .first;
-      final cashFlows = await investmentRepository.watchAllCashFlows().first;
+      final cashFlows = SettledCashFlows.upTo(
+        await investmentRepository.watchAllCashFlows().first,
+        DateTime.now(),
+      );
       final cashFlowsBefore = cashFlows
           .where((c) => c.id != newCashFlowId)
           .toList();

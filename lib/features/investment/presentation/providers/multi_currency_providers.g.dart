@@ -296,7 +296,7 @@ final class MultiCurrencyArchivedInvestmentStatsProvider
 }
 
 String _$multiCurrencyArchivedInvestmentStatsHash() =>
-    r'016899a762c820d1fd3dd8963e1d7f84f443fbd3';
+    r'83b7ab814ba27748863205ad7cc662c8120886b4';
 
 /// Stats for one archived investment, in the user's base currency.
 ///

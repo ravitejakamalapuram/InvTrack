@@ -13,6 +13,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:inv_tracker/core/calculations/settled_cash_flows.dart';
 import 'package:inv_tracker/core/logging/logger_service.dart';
 import 'package:inv_tracker/core/notifications/notification_service.dart';
 import 'package:inv_tracker/core/notifications/notification_settings_provider.dart';
@@ -253,7 +254,9 @@ class _NotificationSyncInitializerState
     // they failed to load, fall back to each investment's start date.
     final cashFlows = ref.read(allCashFlowsStreamProvider);
     if (cashFlows.isLoading && !cashFlows.hasValue) return;
-    final lastIncomeDates = _lastIncomeDates(cashFlows.value ?? const []);
+    final lastIncomeDates = _lastIncomeDates(
+      SettledCashFlows.upTo(cashFlows.value ?? const [], DateTime.now()),
+    );
 
     // Get notification service (might throw if not initialized yet)
     try {
@@ -389,6 +392,12 @@ class _NotificationSyncInitializerState
         }
       });
     });
+
+    // A payment settles at midnight, which moves the income reminder anchor.
+    ref.listen<DateTime>(
+      valuationDateProvider,
+      (_, _) => _scheduleNotificationsDebounced(),
+    );
 
     // Adding, editing or deleting a cash flow re-schedules too (an INCOME
     // flow moves the payout anchor), including changes from other devices.
