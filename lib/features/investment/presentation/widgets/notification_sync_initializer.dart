@@ -393,6 +393,12 @@ class _NotificationSyncInitializerState
       });
     });
 
+    // A payment settles at midnight, which moves the income reminder anchor.
+    ref.listen<DateTime>(
+      valuationDateProvider,
+      (_, _) => _scheduleNotificationsDebounced(),
+    );
+
     // Adding, editing or deleting a cash flow re-schedules too (an INCOME
     // flow moves the payout anchor), including changes from other devices.
     ref.listen<AsyncValue<List<CashFlowEntity>>>(allCashFlowsStreamProvider, (

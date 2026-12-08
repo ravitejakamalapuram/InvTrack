@@ -61,6 +61,11 @@ class HelpFaqScreen extends StatelessWidget {
               isDark,
             ),
             _buildFaqItem(
+              l10n.canIAddFuturePayment,
+              l10n.canIAddFuturePaymentAnswer,
+              isDark,
+            ),
+            _buildFaqItem(
               l10n.whatInvestmentTypesSupported,
               l10n.whatInvestmentTypesSupportedAnswer,
               isDark,
