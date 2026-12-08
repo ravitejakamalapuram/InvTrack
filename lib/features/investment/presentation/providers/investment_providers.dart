@@ -3,6 +3,7 @@
 library;
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:inv_tracker/core/calculations/settled_cash_flows.dart';
 import 'package:inv_tracker/core/di/database_module.dart';
 import 'package:inv_tracker/core/utils/async_value_utils.dart';
 import 'package:inv_tracker/features/investment/domain/entities/investment_entity.dart';
@@ -156,7 +157,9 @@ final cashFlowsInDateRangeProvider = StreamProvider.autoDispose
         return Stream.value([]);
       }
       // Let errors propagate to UI - server-side filtering by date
-      return ref.watch(investmentRepositoryProvider).watchCashFlowsInDateRange(
+      return ref
+          .watch(investmentRepositoryProvider)
+          .watchCashFlowsInDateRange(
             startDate: dateRange.start,
             endDate: dateRange.end,
           );
@@ -237,8 +240,9 @@ final validCashFlowsProvider = Provider<AsyncValue<List<CashFlowEntity>>>((
       return cashFlowsAsync.when(
         data: (cashFlows) {
           // Optimization: Replace .where().toList() with standard loop
+          // Payments dated after today are saved but do not count yet.
           final validFlows = <CashFlowEntity>[];
-          for (final cf in cashFlows) {
+          for (final cf in SettledCashFlows.upTo(cashFlows, DateTime.now())) {
             if (activeIds.contains(cf.investmentId)) {
               validFlows.add(cf);
             }

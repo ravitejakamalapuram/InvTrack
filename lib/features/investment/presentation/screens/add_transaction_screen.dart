@@ -136,7 +136,8 @@ class _AddTransactionScreenState extends ConsumerState<AddTransactionScreen>
       context: context,
       initialDate: _selectedDate,
       firstDate: DateTime(2000),
-      lastDate: DateTime.now(),
+      // A payment may be dated up to 5 years ahead; it counts from its day.
+      lastDate: DateTime.now().add(const Duration(days: 365 * 5)),
       builder: (context, child) {
         return Theme(
           data: Theme.of(context).copyWith(
