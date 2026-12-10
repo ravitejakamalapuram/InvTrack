@@ -146,6 +146,33 @@ void main() {
   });
 
   group('deleteInvestment', () {
+    test('does not leave a server cash flow behind when the cache is empty',
+        () async {
+      final query = MockQuery();
+      final cached = MockQuerySnapshot();
+      final server = MockQuerySnapshot();
+      final cashFlow = MockQueryDocumentSnapshot();
+      final cashFlowRef = MockDocumentReference();
+
+      when(() => mockCashFlowsCollection.where(
+            'investmentId',
+            isEqualTo: testInvestmentId,
+          )).thenReturn(query);
+      when(() => query.get(const GetOptions(source: Source.cache)))
+          .thenAnswer((_) async => cached);
+      when(() => query.get(const GetOptions(source: Source.server)))
+          .thenAnswer((_) async => server);
+      when(() => query.get()).thenAnswer((_) async => server);
+      when(() => cached.docs).thenReturn([]);
+      when(() => server.docs).thenReturn([cashFlow]);
+      when(() => cashFlow.reference).thenReturn(cashFlowRef);
+
+      await repository.deleteInvestment(testInvestmentId);
+
+      verify(() => mockBatch.delete(cashFlowRef)).called(1);
+      verify(() => mockBatch.delete(mockInvestmentDoc)).called(1);
+    });
+
     test('deletes the investment and every cash flow found in the cache', () async {
       final mockQuery = MockQuery();
       final mockSnapshot = MockQuerySnapshot();
