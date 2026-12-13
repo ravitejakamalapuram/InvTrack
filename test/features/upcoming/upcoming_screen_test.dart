@@ -104,6 +104,10 @@ void main() {
     expect(find.text('Payment due · Jan 5, 2027'), findsOneWidget);
     expect(find.text('Matures · Mar 1, 2027'), findsOneWidget);
     expect(find.textContaining('1,25'), findsOneWidget);
+    // Control: with privacy off the spoken label carries the amount.
+    final handle = tester.ensureSemantics();
+    expect(find.bySemanticsLabel(RegExp('1,?25')), findsOneWidget);
+    handle.dispose();
 
     await tester.tap(find.text('Old Bond'));
     await tester.pumpAndSettle();
@@ -114,6 +118,11 @@ void main() {
     await _pump(tester, _calendar(), privacy: true);
     expect(find.textContaining('1,25'), findsNothing);
     expect(find.textContaining('1250'), findsNothing);
+    // The spoken label hides the amount too.
+    final handle = tester.ensureSemantics();
+    expect(find.bySemanticsLabel(RegExp('Hidden amount')), findsOneWidget);
+    expect(find.bySemanticsLabel(RegExp('1,?25')), findsNothing);
+    handle.dispose();
   });
 
   testWidgets('empty calendar shows the empty state', (tester) async {

@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:inv_tracker/core/calculations/upcoming_events.dart';
 import 'package:inv_tracker/features/investment/presentation/providers/investment_providers.dart';
+import 'package:inv_tracker/features/investment/presentation/providers/investment_stats_provider.dart';
 
 /// The calendar plus the investments it refers to (for names).
 class UpcomingCalendar {
@@ -26,7 +27,7 @@ final upcomingCalendarProvider = Provider<AsyncValue<UpcomingCalendar>>((ref) {
       events: UpcomingEvents.build(
         investments: list,
         cashFlows: flows.requireValue,
-        today: DateTime.now(),
+        today: ref.watch(valuationDateProvider),
       ),
       investments: {for (final i in list) i.id: i},
     ),

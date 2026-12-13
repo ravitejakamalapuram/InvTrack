@@ -7179,6 +7179,8 @@
   "@notificationsOpenSettings": {"description": "Button that opens the system settings of the app"},
   "upcomingTitle": "Upcoming",
   "@upcomingTitle": {"description": "Title of the maturity and payout calendar screen"},
+  "upcomingLoadError": "Couldn''t load your upcoming dates.",
+  "@upcomingLoadError": {"description": "Error title when the maturity and payout calendar fails to load"},
   "upcomingEmptyTitle": "Nothing coming up",
   "@upcomingEmptyTitle": {"description": "Empty state title of the maturity and payout calendar"},
   "upcomingEmptyHint": "Maturity dates and future-dated payments of your open investments show up here.",

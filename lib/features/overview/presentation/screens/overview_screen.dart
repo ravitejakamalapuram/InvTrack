@@ -457,6 +457,10 @@ class _OverviewScreenState extends ConsumerState<OverviewScreen> {
 
         const SizedBox(height: 32),
 
+        // An open investment with a maturity date but no amounts yet still
+        // belongs in the calendar (the card hides itself when it is empty).
+        const UpcomingCard(),
+
         // Enhanced empty state with callbacks
         OverviewEmptyState(
           onAddManual: () {

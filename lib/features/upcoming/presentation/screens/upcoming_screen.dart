@@ -13,6 +13,7 @@ import 'package:inv_tracker/core/widgets/empty_state_widget.dart';
 import 'package:inv_tracker/core/widgets/glass_card.dart';
 import 'package:inv_tracker/core/widgets/privacy_mask.dart';
 import 'package:inv_tracker/core/widgets/tonal_icon_action.dart';
+import 'package:inv_tracker/features/investment/presentation/providers/investment_providers.dart';
 import 'package:inv_tracker/features/upcoming/presentation/providers/upcoming_provider.dart';
 import 'package:inv_tracker/l10n/generated/app_localizations.dart';
 
@@ -54,8 +55,14 @@ class UpcomingScreen extends ConsumerWidget {
         loading: () => const Center(child: CircularProgressIndicator()),
         error: (error, _) => EmptyStateWidget(
           icon: Icons.cloud_off_rounded,
-          title: l10n.monthlyRecapLoadError,
+          title: l10n.upcomingLoadError,
           message: l10n.pleaseTryAgain,
+          actionLabel: l10n.retry,
+          actionIcon: Icons.refresh_rounded,
+          onAction: () {
+            ref.invalidate(allInvestmentsProvider);
+            ref.invalidate(allCashFlowsStreamProvider);
+          },
         ),
         data: (data) {
           final events = data.events;
@@ -69,8 +76,9 @@ class UpcomingScreen extends ConsumerWidget {
           final muted = isDark
               ? AppColors.textSecondaryDark
               : AppColors.textSecondaryLight;
-          final children = <Widget>[
-            Padding(
+          // Lightweight entries; widgets are built lazily by the builder.
+          final items = <Widget Function()>[
+            () => Padding(
               padding: const EdgeInsets.only(bottom: AppSpacing.md),
               child: Text(
                 l10n.upcomingNote,
@@ -79,10 +87,10 @@ class UpcomingScreen extends ConsumerWidget {
             ),
           ];
           if (events.matured.isNotEmpty) {
-            children.add(_Heading(l10n.upcomingMaturedHeading));
+            items.add(() => _Heading(l10n.upcomingMaturedHeading));
             for (final e in events.matured) {
-              children.add(
-                _EventRow(
+              items.add(
+                () => _EventRow(
                   event: e,
                   name: data.investments[e.investmentId]?.name ?? '',
                   locale: locale,
@@ -96,24 +104,25 @@ class UpcomingScreen extends ConsumerWidget {
             final label = DateFormat.yMMMM(locale).format(e.date);
             if (label != month) {
               month = label;
-              children.add(_Heading(label));
+              items.add(() => _Heading(label));
             }
-            children.add(
-              _EventRow(
+            items.add(
+              () => _EventRow(
                 event: e,
                 name: data.investments[e.investmentId]?.name ?? '',
                 locale: locale,
               ),
             );
           }
-          return ListView(
+          return ListView.builder(
             padding: const EdgeInsetsDirectional.fromSTEB(
               AppSpacing.screenEdge,
               AppSpacing.md,
               AppSpacing.screenEdge,
               AppSpacing.xxl,
             ),
-            children: children,
+            itemCount: items.length,
+            itemBuilder: (context, i) => items[i](),
           );
         },
       ),
@@ -163,7 +172,7 @@ class _EventRow extends ConsumerWidget {
     final subtitle = matured ? label : '$label · $date';
     // A payout keeps its own currency: never summed or converted here.
     final amountText = isPayout
-        ? formatSmartCurrency(
+        ? formatCompactCurrency(
             event.amount!,
             symbol: getCurrencySymbol(event.currency!),
             locale: getCurrencyLocale(event.currency!),
