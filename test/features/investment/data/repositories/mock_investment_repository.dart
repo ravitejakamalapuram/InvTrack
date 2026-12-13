@@ -405,6 +405,30 @@ class FakeInvestmentRepository implements InvestmentRepository {
     return true;
   }
 
+  /// Like the batch: the term fields and both flows, replacing same ids.
+  @override
+  Future<bool> renewInvestment(
+    InvestmentEntity renewed,
+    CashFlowEntity payout,
+    CashFlowEntity reinvest,
+  ) async {
+    final index = _investments.indexWhere((i) => i.id == renewed.id);
+    if (index < 0) throw StateError('No such investment');
+    _investments[index] = _investments[index].copyWith(
+      startDate: renewed.startDate,
+      tenureMonths: renewed.tenureMonths,
+      maturityDate: renewed.maturityDate,
+      expectedRate: renewed.expectedRate,
+      updatedAt: renewed.updatedAt,
+    );
+    for (final flow in [payout, reinvest]) {
+      _cashFlows
+        ..removeWhere((cf) => cf.id == flow.id)
+        ..add(flow);
+    }
+    return true;
+  }
+
   @override
   Future<int> bulkDelete(List<String> investmentIds) async {
     final count = investmentIds.length;

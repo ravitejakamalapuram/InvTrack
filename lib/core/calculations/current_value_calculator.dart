@@ -344,15 +344,17 @@ class CurrentValueCalculator {
     return _estimatedValuation(investment, flows, today, lastFlow);
   }
 
-  /// The estimate for [investment] from its [flows] (not empty) and rate, or
-  /// null for a type or terms that cannot be estimated.
+  /// The estimate for [investment] from its [allFlows] (not empty) and rate,
+  /// or null for a type or terms that cannot be estimated. A renewed deposit
+  /// is estimated from its current term only (see [_currentTerm]).
   static InvestmentValuation? _estimatedValuation(
     InvestmentEntity investment,
-    List<CashFlowEntity> flows,
+    List<CashFlowEntity> allFlows,
     DateTime today,
     DateTime lastFlow,
   ) {
     if (!estimableTypes.contains(investment.type)) return null;
+    final flows = _currentTerm(investment, allFlows);
     final currency = _sharedCurrency(flows.where(_isPrincipal));
     if (currency == null) return null;
 
@@ -730,6 +732,33 @@ class CurrentValueCalculator {
       source: ValuationSource.manual,
       provenance: ValuationProvenance.manual,
     );
+  }
+
+  /// The flows of the current term of a renewed deposit. A renewal ends one
+  /// term and starts the next on the same day, the new start date: a RETURN
+  /// of what matured and an INVEST of what was renewed. Everything before it,
+  /// and that RETURN, belongs to the earlier term, which the RETURN paid out
+  /// in full, so the estimate restarts from the renewed amount at the new
+  /// rate. With no such pair on the start date, all [flows] are returned.
+  static List<CashFlowEntity> _currentTerm(
+    InvestmentEntity investment,
+    List<CashFlowEntity> flows,
+  ) {
+    final start = investment.startDate;
+    if (start == null) return flows;
+    final day = _dateOnly(start);
+    bool on(CashFlowEntity cf, CashFlowType type) =>
+        cf.type == type && _dateOnly(cf.date) == day;
+    final renewed =
+        flows.any((cf) => on(cf, CashFlowType.returnFlow)) &&
+        flows.any((cf) => on(cf, CashFlowType.invest));
+    if (!renewed) return flows;
+    return [
+      for (final cf in flows)
+        if (!_dateOnly(cf.date).isBefore(day) &&
+            !on(cf, CashFlowType.returnFlow))
+          cf,
+    ];
   }
 
   static bool _isPrincipal(CashFlowEntity cf) =>

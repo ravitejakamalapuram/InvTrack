@@ -188,6 +188,21 @@ abstract class InvestmentRepository {
     CashFlowEntity? firstFlow,
   );
 
+  /// Saves a renewal (see InvestmentRenewal) in ONE batch: the new term of
+  /// [renewed] (start date, tenure, maturity date, rate) and its [payout] and
+  /// [reinvest] flows land together or not at all, and a retry with the same
+  /// ids leaves exactly one of each. Nothing else on the investment is
+  /// written, so a current value saved meanwhile is kept.
+  ///
+  /// Returns true when the server confirmed within the write timeout, and
+  /// false when the write is pending in the local cache. Throws when the write
+  /// is rejected, or when a flow belongs to another investment.
+  Future<bool> renewInvestment(
+    InvestmentEntity renewed,
+    CashFlowEntity payout,
+    CashFlowEntity reinvest,
+  );
+
   /// Bulk delete multiple investments and their cash flows.
   /// This is optimized for deleting multiple items efficiently using batches.
   /// Returns the number of successfully deleted investments.

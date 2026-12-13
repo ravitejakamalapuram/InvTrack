@@ -1,0 +1,114 @@
+// A renewed FD keeps one investment: a RETURN of what matured and an INVEST
+// of what was renewed, both on the renewal day, which is the new start date.
+// The estimate of its current value restarts there, from the renewed amount
+// at the new rate. Before, it regrew the first deposit from its own start at
+// the new rate and ignored what the bank actually paid at maturity.
+//
+// Expected values computed independently in Python (actual/365):
+//   107,186 x (1 + 0.065/4)^(4 x 182/365) = 110,688.071805
+//   112,186 x (1 + 0.065/4)^(4 x 182/365) = 115,851.436042
+//   old result, 100,000 x (1 + 0.065/4)^(4 x 547/365) = 110,145.052023
+import 'package:flutter_test/flutter_test.dart';
+import 'package:inv_tracker/core/calculations/current_value_calculator.dart';
+import 'package:inv_tracker/features/investment/domain/entities/investment_entity.dart';
+import 'package:inv_tracker/features/investment/domain/entities/transaction_entity.dart';
+
+final _today = DateTime(2027, 6, 13);
+final _firstStart = DateTime(2025, 12, 13);
+final _renewal = DateTime(2026, 12, 13);
+
+InvestmentEntity _fd({
+  DateTime? startDate,
+  InterestPayoutMode payout = InterestPayoutMode.cumulative,
+}) => InvestmentEntity(
+  id: 'fd',
+  name: 'fd',
+  type: InvestmentType.fixedDeposit,
+  status: InvestmentStatus.open,
+  createdAt: DateTime(2025),
+  updatedAt: DateTime(2026),
+  startDate: startDate,
+  expectedRate: 6.5,
+  tenureMonths: 12,
+  maturityDate: DateTime(2027, 12, 13),
+  compoundingFrequency: CompoundingFrequency.quarterly,
+  interestPayoutMode: payout,
+  currency: 'INR',
+);
+
+CashFlowEntity _flow(CashFlowType type, double amount, DateTime date) =>
+    CashFlowEntity(
+      id: '${type.name}-${date.toIso8601String()}-$amount',
+      investmentId: 'fd',
+      date: date,
+      type: type,
+      amount: amount,
+      createdAt: date,
+      currency: 'INR',
+    );
+
+double? _value(InvestmentEntity fd, List<CashFlowEntity> flows) =>
+    CurrentValueCalculator.valuationOf(fd, flows, asOf: _today)?.amount;
+
+void main() {
+  group('estimate after a renewal', () {
+    test('a cumulative FD restarts from the renewed amount at the new rate', () {
+      final flows = [
+        _flow(CashFlowType.invest, 100000, _firstStart),
+        _flow(CashFlowType.returnFlow, 107186, _renewal),
+        _flow(CashFlowType.invest, 107186, _renewal),
+      ];
+      expect(
+        _value(_fd(startDate: _renewal), flows),
+        closeTo(110688.071805, 0.005),
+      );
+    });
+
+    test('money added at renewal grows with it', () {
+      final flows = [
+        _flow(CashFlowType.invest, 100000, _firstStart),
+        _flow(CashFlowType.returnFlow, 107186, _renewal),
+        _flow(CashFlowType.invest, 112186, _renewal),
+      ];
+      expect(
+        _value(_fd(startDate: _renewal), flows),
+        closeTo(115851.436042, 0.005),
+      );
+    });
+
+    test('a payout FD keeps only the renewed principal outstanding', () {
+      final flows = [
+        _flow(CashFlowType.invest, 100000, _firstStart),
+        _flow(CashFlowType.income, 1875, DateTime(2026, 3, 13)),
+        _flow(CashFlowType.returnFlow, 101875, _renewal),
+        _flow(CashFlowType.invest, 100000, _renewal),
+      ];
+      expect(
+        _value(_fd(startDate: _renewal, payout: InterestPayoutMode.periodic),
+            flows),
+        100000.0,
+      );
+    });
+
+    test('a same-day pair that is not on the start date changes nothing', () {
+      // Recorded by hand before this feature, start date left as it was.
+      final flows = [
+        _flow(CashFlowType.invest, 100000, _firstStart),
+        _flow(CashFlowType.returnFlow, 107186, _renewal),
+        _flow(CashFlowType.invest, 107186, _renewal),
+      ];
+      expect(
+        _value(_fd(startDate: _firstStart), flows),
+        closeTo(110145.052023, 0.005),
+      );
+    });
+
+    test('a start date with only an INVEST on it changes nothing', () {
+      final flows = [_flow(CashFlowType.invest, 107186, _renewal)];
+      expect(
+        _value(_fd(startDate: _renewal), flows),
+        closeTo(110688.071805, 0.005),
+      );
+    });
+  });
+}
