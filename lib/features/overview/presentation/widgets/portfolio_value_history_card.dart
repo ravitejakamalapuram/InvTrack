@@ -140,7 +140,7 @@ class _PortfolioValueHistoryCardState
           if (unconverted > 0)
             _note(l10n.portfolioValueUnconverted(unconverted), secondary),
           if (hasEstimate) _note(l10n.portfolioValueEstimates, secondary),
-          if (series.convertedAtTodaysRates)
+          if (points.any((p) => p.converted))
             _note(l10n.portfolioValueTodaysRates, secondary),
           if (hasArchived) _note(l10n.portfolioValueArchivedNote, secondary),
         ],

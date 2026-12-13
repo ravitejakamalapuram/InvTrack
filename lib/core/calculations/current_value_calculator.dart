@@ -314,9 +314,11 @@ class CurrentValueCalculator {
   /// value chart); the current value itself comes from [valuationOf].
   ///
   /// An investment holds nothing before its first cash flow or dated value.
-  /// A closed one holds nothing from the earlier of the day it was closed
-  /// ([closedAt]) and its last INVEST or RETURN: the money is back by then,
-  /// even when the user marked it closed later. Until then a closed
+  /// A closed one holds nothing from the day it was closed ([closedAt], or
+  /// its last cash flow when that is missing), or from the day it was sold
+  /// when that is earlier: a last principal flow that is a RETURN, even when
+  /// the user marked it closed later. A pair cleared by an older app reads
+  /// as no value on every day, as it does for [valuationOf]. Until then a closed
   /// investment is valued as an open one. A held investment with no value
   /// that day is [DayValuationState.missing], never zero (money rule 4).
   /// [cashFlows] and [snapshots] may include other investments'; only this
@@ -329,15 +331,20 @@ class CurrentValueCalculator {
   }) {
     final day = _dateOnly(on);
     DateTime? lastFlow;
-    DateTime? lastPrincipal;
+    DateTime? lastInvest;
+    DateTime? lastReturn;
     final flows = <CashFlowEntity>[];
     for (final cf in cashFlows) {
       if (cf.investmentId != investment.id) continue;
       final d = _dateOnly(cf.date);
       if (lastFlow == null || d.isAfter(lastFlow)) lastFlow = d;
-      if (_isPrincipal(cf) &&
-          (lastPrincipal == null || d.isAfter(lastPrincipal))) {
-        lastPrincipal = d;
+      if (cf.type == CashFlowType.invest &&
+          (lastInvest == null || d.isAfter(lastInvest))) {
+        lastInvest = d;
+      }
+      if (cf.type == CashFlowType.returnFlow &&
+          (lastReturn == null || d.isAfter(lastReturn))) {
+        lastReturn = d;
       }
       if (!d.isAfter(day)) flows.add(cf);
     }
@@ -356,11 +363,17 @@ class CurrentValueCalculator {
     if (flows.isEmpty && !datedByThen) return DayValuation.notHeld;
     if (investment.isClosed) {
       final closedAt = investment.closedAt;
-      DateTime? closeDay = closedAt == null ? null : _dateOnly(closedAt);
-      final moneyBack = lastPrincipal ?? lastFlow;
-      if (moneyBack != null &&
-          (closeDay == null || moneyBack.isBefore(closeDay))) {
-        closeDay = moneyBack;
+      var closeDay = closedAt == null ? lastFlow : _dateOnly(closedAt);
+      // Sold or repaid: the last principal flow is a RETURN, so the money
+      // was back on that day. When it is an INVEST (a written-off loan), the
+      // holding lasts until the investment was closed.
+      final soldOn =
+          lastReturn != null &&
+              (lastInvest == null || !lastReturn.isBefore(lastInvest))
+          ? lastReturn
+          : null;
+      if (soldOn != null && (closeDay == null || soldOn.isBefore(closeDay))) {
+        closeDay = soldOn;
       }
       if (closeDay == null || !day.isBefore(closeDay)) {
         return DayValuation.notHeld;

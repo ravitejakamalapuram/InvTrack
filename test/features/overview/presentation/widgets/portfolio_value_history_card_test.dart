@@ -102,9 +102,14 @@ void main() {
           _p(DateTime(2026, 1, 31), null),
           _p(DateTime(2026, 2, 28), null),
           _p(DateTime(2026, 3, 31), 400000, isEstimate: true),
-          _p(DateTime(2026, 4, 20), 1240000, isToday: true),
+          PortfolioValueChartPoint(
+            date: DateTime(2026, 4, 20),
+            isToday: true,
+            value: 1240000,
+            isEstimate: false,
+            converted: true,
+          ),
         ],
-        convertedAtTodaysRates: true,
       ),
       archived: true,
     );
@@ -155,7 +160,6 @@ void main() {
           ),
           _p(DateTime(2026, 4, 20), null, isToday: true),
         ],
-        convertedAtTodaysRates: false,
       ),
     );
     expect(
@@ -182,17 +186,13 @@ void main() {
           _p(DateTime(2026, 3, 31), 0),
           _p(DateTime(2026, 4, 20), 0, isToday: true),
         ],
-        convertedAtTodaysRates: false,
       ),
     );
     expect(find.textContaining('₹'), findsNothing);
   });
 
   testWidgets('leaves out the notes that do not apply', (tester) async {
-    await _pump(
-      tester,
-      PortfolioValueSeries(points: _points(3), convertedAtTodaysRates: false),
-    );
+    await _pump(tester, PortfolioValueSeries(points: _points(3)));
     expect(find.textContaining('no value'), findsNothing);
     expect(find.textContaining('estimates'), findsNothing);
     expect(find.textContaining('rates'), findsNothing);
@@ -203,7 +203,7 @@ void main() {
     final handle = tester.ensureSemantics();
     await _pump(
       tester,
-      PortfolioValueSeries(points: _points(3), convertedAtTodaysRates: false),
+      PortfolioValueSeries(points: _points(3)),
       privacy: true,
     );
     expect(
@@ -217,10 +217,7 @@ void main() {
   });
 
   testWidgets('shows amounts on the axis outside privacy mode', (tester) async {
-    await _pump(
-      tester,
-      PortfolioValueSeries(points: _points(3), convertedAtTodaysRates: false),
-    );
+    await _pump(tester, PortfolioValueSeries(points: _points(3)));
     expect(find.textContaining('₹'), findsWidgets);
   });
 
@@ -228,10 +225,7 @@ void main() {
     tester,
   ) async {
     final handle = tester.ensureSemantics();
-    await _pump(
-      tester,
-      PortfolioValueSeries(points: _points(15), convertedAtTodaysRates: false),
-    );
+    await _pump(tester, PortfolioValueSeries(points: _points(15)));
     final latest = _spoken(500000);
     expect(
       find.bySemanticsLabel(
@@ -248,5 +242,22 @@ void main() {
       findsOneWidget,
     );
     handle.dispose();
+  });
+
+  testWidgets('the rates note follows the points on show', (tester) async {
+    final points = _points(15);
+    // Only the oldest month (outside 1Y) held another currency.
+    points[0] = PortfolioValueChartPoint(
+      date: points[0].date,
+      isToday: false,
+      value: points[0].value,
+      isEstimate: false,
+      converted: true,
+    );
+    await _pump(tester, PortfolioValueSeries(points: points));
+    expect(find.text('Other currencies at today’s rates.'), findsNothing);
+    await tester.tap(find.text('All'));
+    await tester.pumpAndSettle();
+    expect(find.text('Other currencies at today’s rates.'), findsOneWidget);
   });
 }

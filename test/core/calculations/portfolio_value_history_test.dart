@@ -287,6 +287,28 @@ void main() {
     expect(points.map(_inr), [null, 0.0, 0.0, 0.0]);
   });
 
+  test('a written-off loan is held until it was closed (#1286 review)', () {
+    final closed = InvestmentEntity(
+      id: 'i1',
+      name: 'i1',
+      type: InvestmentType.p2pLending,
+      status: InvestmentStatus.closed,
+      createdAt: DateTime(2024),
+      updatedAt: DateTime.utc(2026, 4, 15),
+      closedAt: DateTime(2026, 4, 15),
+      currency: 'INR',
+    );
+    final points = _build(
+      [closed],
+      [
+        testFlow('i1', CashFlowType.invest, 100000, DateTime(2026, 1, 15)),
+        testFlow('i1', CashFlowType.income, 1000, DateTime(2026, 2, 15)),
+      ],
+    );
+    expect(points.map((p) => p.heldCount), [1, 1, 1, 0]);
+    expect(points.map(_inr), [100000.0, 100000.0, 100000.0, 0.0]);
+  });
+
   test('archived investments are left out (money rule 9)', () {
     final archived = testInvestment(
       'i1',

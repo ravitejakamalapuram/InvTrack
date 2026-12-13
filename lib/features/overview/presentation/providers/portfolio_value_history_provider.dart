@@ -29,12 +29,16 @@ class PortfolioValueChartPoint {
   /// Whether [value] is unknown only because a currency had no rate.
   final bool unconverted;
 
+  /// Whether [value] includes amounts converted at today's rates.
+  final bool converted;
+
   const PortfolioValueChartPoint({
     required this.date,
     required this.isToday,
     required this.value,
     required this.isEstimate,
     this.unconverted = false,
+    this.converted = false,
   });
 }
 
@@ -42,18 +46,12 @@ class PortfolioValueChartPoint {
 class PortfolioValueSeries {
   final List<PortfolioValueChartPoint> points;
 
-  /// Whether values in another currency were converted at today's rates.
-  final bool convertedAtTodaysRates;
+  const PortfolioValueSeries({required this.points});
 
-  const PortfolioValueSeries({
-    required this.points,
-    required this.convertedAtTodaysRates,
-  });
+  static const empty = PortfolioValueSeries(points: []);
 
-  static const empty = PortfolioValueSeries(
-    points: [],
-    convertedAtTodaysRates: false,
-  );
+  /// Whether any value includes another currency converted at today's rate.
+  bool get convertedAtTodaysRates => points.any((p) => p.converted);
 
   /// Points with no known value, whatever the reason.
   int get gapCount => points.where((p) => p.value == null).length;
@@ -164,11 +162,11 @@ final portfolioValueHistoryProvider = FutureProvider<PortfolioValueSeries>((
         value: value,
         isEstimate: point.isEstimate,
         unconverted: point.isComplete && value == null,
+        converted:
+            value != null &&
+            point.totalsByCurrency.keys.any((c) => c != baseCurrency),
       ),
     );
   }
-  return PortfolioValueSeries(
-    points: points,
-    convertedAtTodaysRates: rates.values.any((r) => r != null),
-  );
+  return PortfolioValueSeries(points: points);
 });
