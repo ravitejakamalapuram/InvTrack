@@ -135,6 +135,8 @@ flutter:
   assets:
     - assets/icons/app_icon_mark.png
     - assets/tips/tips.json
+    # Fallback fonts for Indian scripts in the family handover PDF.
+    - assets/fonts/noto/
 
   # Custom fonts for consistent rendering in tests (golden tests)
   fonts:

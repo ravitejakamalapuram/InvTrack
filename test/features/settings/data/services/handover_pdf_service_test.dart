@@ -133,4 +133,67 @@ void main() {
       expect(text == null, t == InvestmentType.other, reason: t.name);
     }
   });
+
+  test(
+    'names in Indian scripts print with the bundled fallback fonts',
+    () async {
+      final l10n = await AppLocalizations.delegate.load(const Locale('en'));
+      const names = [
+        'मीरा',
+        'தமிழ்',
+        'বাংলা',
+        'ગુજરાત',
+        'ಕನ್ನಡ',
+        'മല',
+        'తెలుగు',
+      ];
+      final sheet = HandoverSheet(
+        generatedOn: DateTime(2026, 12, 13),
+        includesAmounts: false,
+        closedCount: 0,
+        groups: [
+          HandoverGroup(
+            platform: null,
+            holdings: [
+              for (final n in names)
+                HandoverHolding(name: n, typeLabel: 'FD', currency: 'INR'),
+            ],
+          ),
+        ],
+      );
+      final bytes = await const HandoverPdfService().build(
+        sheet,
+        l10n,
+        regularFont: _font('Inter-Regular.ttf'),
+        boldFont: _font('Inter-SemiBold.ttf'),
+        fallbackFonts: [
+          for (final a in HandoverPdfService.fallbackFontAssets)
+            ByteData.sublistView(File(a).readAsBytesSync()),
+        ],
+      );
+      final dir = Directory.systemTemp.createTempSync('handover_');
+      addTearDown(() => dir.deleteSync(recursive: true));
+      final pdf = File('${dir.path}/h.pdf')..writeAsBytesSync(bytes);
+      final fonts = Process.runSync('pdffonts', [pdf.path]).stdout as String;
+      for (final script in [
+        'Devanagari',
+        'Tamil',
+        'Bengali',
+        'Gujarati',
+        'Kannada',
+        'Malayalam',
+        'Telugu',
+      ]) {
+        expect(fonts, contains('NotoSans$script'), reason: script);
+      }
+    },
+  );
+
+  test('every fallback font asset is bundled', () {
+    final pubspec = File('pubspec.yaml').readAsStringSync();
+    expect(pubspec, contains('- assets/fonts/noto/'));
+    for (final a in HandoverPdfService.fallbackFontAssets) {
+      expect(File(a).existsSync(), isTrue, reason: a);
+    }
+  });
 }

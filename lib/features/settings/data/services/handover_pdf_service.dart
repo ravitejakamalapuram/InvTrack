@@ -13,13 +13,28 @@ import 'package:pdf/widgets.dart' as pw;
 class HandoverPdfService {
   const HandoverPdfService();
 
+  /// Noto Sans fonts for the main Indian scripts, used as fallbacks.
+  static const fallbackFontAssets = [
+    'assets/fonts/noto/NotoSansDevanagari-Regular.ttf',
+    'assets/fonts/noto/NotoSansBengali-Regular.ttf',
+    'assets/fonts/noto/NotoSansGujarati-Regular.ttf',
+    'assets/fonts/noto/NotoSansKannada-Regular.ttf',
+    'assets/fonts/noto/NotoSansMalayalam-Regular.ttf',
+    'assets/fonts/noto/NotoSansTamil-Regular.ttf',
+    'assets/fonts/noto/NotoSansTelugu-Regular.ttf',
+  ];
+
   /// [regularFont] and [boldFont] are TrueType fonts with the rupee sign
   /// (the app's Inter files); the built-in PDF fonts cannot draw it.
+  /// [fallbackFonts] draw what Inter cannot, such as names in Indian
+  /// scripts ([HandoverPdfService.fallbackFontAssets]). The pdf package does
+  /// not shape complex scripts, so some conjuncts print as separate letters.
   Future<Uint8List> build(
     HandoverSheet sheet,
     AppLocalizations l10n, {
     required ByteData regularFont,
     required ByteData boldFont,
+    List<ByteData> fallbackFonts = const [],
     String locale = 'en',
   }) async {
     final regular = pw.Font.ttf(regularFont);
@@ -27,7 +42,11 @@ class HandoverPdfService {
     final doc = pw.Document(
       title: l10n.handoverPdfTitle,
       creator: 'InvTrack',
-      theme: pw.ThemeData.withFont(base: regular, bold: bold),
+      theme: pw.ThemeData.withFont(
+        base: regular,
+        bold: bold,
+        fontFallback: [for (final f in fallbackFonts) pw.Font.ttf(f)],
+      ),
     );
     final dateFormat = DateFormat.yMMMd(locale);
     String date(DateTime d) => dateFormat.format(d);
