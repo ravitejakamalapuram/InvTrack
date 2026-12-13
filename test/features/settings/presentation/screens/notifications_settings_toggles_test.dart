@@ -17,6 +17,7 @@ void main() {
     'Maturity Reminders',
     'Investment Milestones',
     'Tax Reminders',
+    'Seasonal Nudges',
     'Weekly Check-In',
     'Goal Milestones',
     'Goals At Risk',
@@ -55,6 +56,40 @@ void main() {
     expect(service.goalAtRiskEnabled, isFalse);
     service.preferencesUid = 'b';
     expect(service.goalAtRiskEnabled, isTrue);
+  });
+
+  testWidgets('seasonal nudges switch shows its subtitle and persists', (
+    tester,
+  ) async {
+    SharedPreferences.setMockInitialValues({});
+    final service = NotificationService(
+      FakeFlutterLocalNotificationsPlugin(),
+      await SharedPreferences.getInstance(),
+    )..preferencesUid = 'a';
+    await tester.binding.setSurfaceSize(const Size(800, 4000));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [notificationServiceProvider.overrideWithValue(service)],
+        child: const MaterialApp(
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: NotificationsSettingsScreen(),
+        ),
+      ),
+    );
+
+    expect(
+      find.text(
+        'At most one calm note a month: the financial year end and RBI '
+        'rate-decision days',
+      ),
+      findsOneWidget,
+    );
+    expect(service.seasonalNudgesEnabled, isTrue);
+    await tester.tap(find.text('Seasonal Nudges'));
+    await tester.pump();
+    expect(service.seasonalNudgesEnabled, isFalse);
   });
 
   Future<void> pumpScreen(WidgetTester tester, {required bool allowed}) async {

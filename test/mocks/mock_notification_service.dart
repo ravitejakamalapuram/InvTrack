@@ -137,6 +137,9 @@ class FakeNotificationService implements NotificationService {
   bool get taxRemindersEnabled => true;
 
   @override
+  bool get seasonalNudgesEnabled => true;
+
+  @override
   bool get weeklyCheckInEnabled => true;
 
   @override
