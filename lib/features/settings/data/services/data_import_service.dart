@@ -1105,6 +1105,7 @@ class DataImportService {
     final today = DateTime(now.year, now.month, now.day);
     final result = <(bool, String), List<_ImportedValuation>>{};
     final rowWarnings = <String>[];
+    final orderWarnings = <String>[];
     // One reader for the whole Date column, so a file re-saved by Excel or
     // Sheets (13/12/2026, 13-Dec-26, serial numbers) is read one consistent way.
     final valuationDates = FlexibleDateReader.readColumn(
@@ -1212,7 +1213,9 @@ class DataImportService {
           );
     }
     if (result.isEmpty && rowWarnings.isNotEmpty) return null;
-    warnings.addAll(rowWarnings);
+    warnings
+      ..addAll(rowWarnings)
+      ..addAll(orderWarnings);
     return result;
   }
 

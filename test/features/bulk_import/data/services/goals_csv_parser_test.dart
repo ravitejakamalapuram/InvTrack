@@ -231,6 +231,25 @@ void _goalDateTests() {
       expect(date('31/12/45'), DateTime(2045, 12, 31));
     });
 
+    test(
+      'a date the column order cannot read is an error, not a silent drop',
+      () {
+        final result = GoalsCsvParser.parseString(
+          'Name,Type,Target Amount,Target Date\n'
+          'A,targetAmount,100,03/25/2030\n'
+          'B,targetAmount,100,25/03/2030',
+        );
+        expect(result.rows.single.name, 'A');
+        expect(result.errors.single, contains('Invalid target date'));
+      },
+    );
+
+    test('a year before 1950 is rejected on import', () {
+      final csv =
+          'Name,Type,Target Amount,Target Date\nG,targetAmount,100,Dec-203';
+      expect(GoalsCsvParser.parseString(csv).validRows, 0);
+    });
+
     test('one column is read one way: a 25/03 row makes 05/03 day-first', () {
       final result = GoalsCsvParser.parseString(
         'Name,Type,Target Amount,Target Date\n'

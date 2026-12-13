@@ -890,8 +890,22 @@ class GoalsCsvParser {
         continue;
       }
       final targetDate = targetDates.isEmpty ? null : targetDates[i];
-      // A bulk import rejects a target date far in the future (a typo); a
-      // restore keeps what the app stored.
+      // A bulk import rejects a target date that is written but cannot be
+      // read in the file's order, or is before 1950 or far in the future (a typo);
+      // a restore keeps what the app stored.
+      if (!fromBackup &&
+          targetDate == null &&
+          columnMap.containsKey('targetDate') &&
+          _getValue(record.values, columnMap['targetDate']!).isNotEmpty) {
+        errors.add('Row ${record.rowNumber}: Invalid target date');
+        continue;
+      }
+      if (!fromBackup && targetDate != null && targetDate.year < 1950) {
+        errors.add(
+          'Row ${record.rowNumber}: Target date out of range (before 1950)',
+        );
+        continue;
+      }
       if (!fromBackup &&
           targetDate != null &&
           targetDate.year > DateTime.now().year + maxYearsAhead) {

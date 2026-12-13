@@ -69,7 +69,7 @@ class FlexibleDateReader {
   static final _monthNameDayYear = RegExp(
     r'^([A-Za-z]+)\.?[-/\s.]+(\d{1,2}),?[-/\s.]+(\d{4})$',
   );
-  static final _monthNameYear = RegExp(r'^([A-Za-z]+)[-/\s](\d{2,4})$');
+  static final _monthNameYear = RegExp(r'^([A-Za-z]+)[-/\s](\d{2}|\d{4})$');
   static final _monthYear = RegExp(r'^(\d{1,2})[-/](\d{2}|\d{4})$');
   static final _excelSerial = RegExp(r'^\d{5}(\.\d+)?$');
 
