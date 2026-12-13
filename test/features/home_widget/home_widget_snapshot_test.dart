@@ -69,7 +69,7 @@ void main() {
     );
     expect(s.state, HomeWidgetState.ready);
     expect(s.netWorth, '₹12,45,300');
-    expect(s.next, isNull);
+    expect(s.upcoming, isEmpty);
   });
 
   test('an open investment without a value shows no figure, not a partial', () {
@@ -99,15 +99,31 @@ void main() {
     expect(s.netWorth, '₹500');
   });
 
-  test('next is the earliest upcoming event: name and date, no amount', () {
+  test('upcoming lists the next three events: names and dates, no amount', () {
     final s = _build(
       investments: [
         _inv('a', maturity: DateTime(2027, 3, 1)),
         _inv('b'),
+        _inv('c', maturity: DateTime(2026, 12, 20)),
+        _inv('d', maturity: DateTime(2027, 6, 1)),
       ],
       flows: [_payout('b', DateTime(2027, 1, 14))],
     );
-    expect(s.next, 'Inv b · 14 Jan');
+    expect(s.upcoming.map((e) => '${e.name} ${e.isoDate}'), [
+      'Inv c 2026-12-20',
+      'Inv b 2027-01-14',
+      'Inv a 2027-03-01',
+    ]);
+    expect(s.toMap(), {
+      'state': 'ready',
+      'netWorth': '₹4,00,000',
+      'name1': 'Inv c',
+      'date1': '2026-12-20',
+      'name2': 'Inv b',
+      'date2': '2027-01-14',
+      'name3': 'Inv a',
+      'date3': '2027-03-01',
+    });
     expect(s.toMap().values.join(), isNot(contains('999')));
   });
 
@@ -118,7 +134,7 @@ void main() {
     );
     expect(s.state, HomeWidgetState.hidden);
     expect(s.netWorth, isNull);
-    expect(s.next, isNull);
+    expect(s.upcoming, isEmpty);
     expect(s.toMap(), {'state': 'hidden'});
   });
 

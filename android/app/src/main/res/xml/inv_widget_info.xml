@@ -6,6 +6,8 @@
     android:minHeight="40dp"
     android:targetCellWidth="2"
     android:targetCellHeight="1"
-    android:resizeMode="none"
+    android:minResizeHeight="40dp"
+    android:maxResizeHeight="250dp"
+    android:resizeMode="vertical"
     android:updatePeriodMillis="0"
     android:widgetCategory="home_screen" />

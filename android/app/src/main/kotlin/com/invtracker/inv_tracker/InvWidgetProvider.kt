@@ -6,7 +6,10 @@ import android.appwidget.AppWidgetProvider
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
+import android.os.Bundle
 import android.view.View
+import java.util.Calendar
+import java.util.TimeZone
 import android.widget.RemoteViews
 
 /**
@@ -14,11 +17,18 @@ import android.widget.RemoteViews
  *
  * It draws only the few strings the app last stored (see [store]). In privacy
  * mode, or when signed out, the app stores no figures at all, so there is
- * nothing here to hide by mistake.
+ * nothing here to hide by mistake. A small widget shows the next event with a
+ * countdown; stretched to 2+ rows it lists the next three.
  */
 class InvWidgetProvider : AppWidgetProvider() {
     override fun onUpdate(context: Context, manager: AppWidgetManager, ids: IntArray) {
-        for (id in ids) manager.updateAppWidget(id, render(context))
+        for (id in ids) manager.updateAppWidget(id, render(context, manager, id))
+    }
+
+    override fun onAppWidgetOptionsChanged(
+        context: Context, manager: AppWidgetManager, id: Int, options: Bundle
+    ) {
+        manager.updateAppWidget(id, render(context, manager, id))
     }
 
     companion object {
@@ -34,23 +44,58 @@ class InvWidgetProvider : AppWidgetProvider() {
                 .apply()
             val manager = AppWidgetManager.getInstance(context)
             val ids = manager.getAppWidgetIds(ComponentName(context, InvWidgetProvider::class.java))
-            for (id in ids) manager.updateAppWidget(id, render(context))
+            for (id in ids) manager.updateAppWidget(id, render(context, manager, id))
         }
 
-        private fun render(context: Context): RemoteViews {
+        private const val LIST_MIN_HEIGHT_DP = 110
+        private val ROWS = listOf(R.id.widget_row1, R.id.widget_row2, R.id.widget_row3)
+
+        /** Whole days from today (phone's date) to [iso] (yyyy-MM-dd), or null. */
+        private fun daysUntil(iso: String): Int? {
+            val p = iso.split("-").mapNotNull { it.toIntOrNull() }
+            if (p.size != 3) return null
+            val now = Calendar.getInstance()
+            val today = Calendar.getInstance(TimeZone.getTimeZone("UTC")).apply {
+                clear(); set(now.get(Calendar.YEAR), now.get(Calendar.MONTH), now.get(Calendar.DAY_OF_MONTH))
+            }
+            val day = Calendar.getInstance(TimeZone.getTimeZone("UTC")).apply {
+                clear(); set(p[0], p[1] - 1, p[2])
+            }
+            return ((day.timeInMillis - today.timeInMillis) / 86_400_000L).toInt()
+        }
+
+        private fun countdown(context: Context, iso: String): String {
+            val d = daysUntil(iso) ?: return iso
+            return when {
+                d <= 0 -> context.getString(R.string.widget_today)
+                d == 1 -> context.getString(R.string.widget_tomorrow)
+                else -> context.resources.getQuantityString(R.plurals.widget_in_days, d, d)
+            }
+        }
+
+        private fun render(context: Context, manager: AppWidgetManager, id: Int): RemoteViews {
+            val minHeight = manager.getAppWidgetOptions(id)
+                .getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT, 0)
+            val list = minHeight >= LIST_MIN_HEIGHT_DP
             val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-            val views = RemoteViews(context.packageName, R.layout.widget_inv)
+            val views = RemoteViews(
+                context.packageName,
+                if (list) R.layout.widget_inv_list else R.layout.widget_inv
+            )
             val state = prefs.getString("state", "signedOut")
             val title: String
             val line1: String
-            var line2: String? = null
+            val lines = mutableListOf<String>()
             when (state) {
                 "ready" -> {
                     title = context.getString(R.string.widget_net_worth)
                     line1 = prefs.getString("netWorth", null)
                         ?: context.getString(R.string.widget_no_value)
-                    line2 = prefs.getString("next", null)
-                        ?.let { context.getString(R.string.widget_next, it) }
+                    for (n in 1..3) {
+                        val name = prefs.getString("name$n", null) ?: break
+                        val date = prefs.getString("date$n", null) ?: break
+                        lines += context.getString(R.string.widget_event, name, countdown(context, date))
+                    }
                 }
                 "hidden" -> {
                     title = context.getString(R.string.widget_hidden_title)
@@ -63,11 +108,20 @@ class InvWidgetProvider : AppWidgetProvider() {
             }
             views.setTextViewText(R.id.widget_title, title)
             views.setTextViewText(R.id.widget_line1, line1)
-            views.setTextViewText(R.id.widget_line2, line2 ?: "")
-            views.setViewVisibility(R.id.widget_line2, if (line2 == null) View.GONE else View.VISIBLE)
+            if (list) {
+                for ((index, rowId) in ROWS.withIndex()) {
+                    val text = lines.getOrNull(index)
+                    views.setTextViewText(rowId, text ?: "")
+                    views.setViewVisibility(rowId, if (text == null) View.GONE else View.VISIBLE)
+                }
+            } else {
+                val first = lines.firstOrNull()
+                views.setTextViewText(R.id.widget_line2, first ?: "")
+                views.setViewVisibility(R.id.widget_line2, if (first == null) View.GONE else View.VISIBLE)
+            }
             views.setContentDescription(
                 R.id.widget_root,
-                listOfNotNull(title, line1, line2).joinToString(". ")
+                (listOf(title, line1) + lines).joinToString(". ")
             )
             val open = Intent(context, MainActivity::class.java)
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)

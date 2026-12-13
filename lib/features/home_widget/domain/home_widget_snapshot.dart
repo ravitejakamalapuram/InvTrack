@@ -29,25 +29,31 @@ class HomeWidgetSnapshot {
   /// when it cannot be stated honestly (money rule 4).
   final String? netWorth;
 
-  /// "Name · 14 Jan" for the next payout or maturity, or null. Never an
-  /// amount.
-  final String? next;
+  /// The next payouts and maturities, earliest first, at most [maxUpcoming].
+  /// Names and dates only, never an amount.
+  final List<HomeWidgetEvent> upcoming;
 
-  const HomeWidgetSnapshot._(this.state, {this.netWorth, this.next});
+  const HomeWidgetSnapshot._(
+    this.state, {
+    this.netWorth,
+    this.upcoming = const [],
+  });
+
+  static const maxUpcoming = 3;
 
   static const signedOut = HomeWidgetSnapshot._(HomeWidgetState.signedOut);
   static const hidden = HomeWidgetSnapshot._(HomeWidgetState.hidden);
-
-  static const _months = [
-    'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', //
-    'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec',
-  ];
 
   /// The map sent to the Android side; keys with no value are left out.
   Map<String, String> toMap() => {
     'state': state.name,
     'netWorth': ?netWorth,
-    'next': ?next,
+    // The date is sent as yyyy-MM-dd: the Android side words the countdown
+    // ("in 32 days") and the day-month in the phone's language.
+    for (var i = 0; i < upcoming.length; i++) ...{
+      'name${i + 1}': upcoming[i].name,
+      'date${i + 1}': upcoming[i].isoDate,
+    },
   };
 
   factory HomeWidgetSnapshot.build({
@@ -91,23 +97,37 @@ class HomeWidgetSnapshot {
       total += v.amount;
     }
 
-    final event = UpcomingEvents.build(
+    final names = {for (final i in open) i.id: i.name};
+    final events = UpcomingEvents.build(
       investments: open,
       cashFlows: flows,
       today: today,
-    ).next;
-    String? next;
-    if (event != null) {
-      final name = open.firstWhere((i) => i.id == event.investmentId).name;
-      next = '$name · ${event.date.day} ${_months[event.date.month - 1]}';
-    }
+    ).upcoming.take(maxUpcoming);
 
     return HomeWidgetSnapshot._(
       HomeWidgetState.ready,
       netWorth: known
           ? formatCurrencyForCode(total, baseCurrency, decimalDigits: 0)
           : null,
-      next: next,
+      upcoming: [
+        for (final e in events)
+          HomeWidgetEvent(name: names[e.investmentId] ?? '', date: e.date),
+      ],
     );
   }
+}
+
+/// One dated line of the widget: an investment name and a date.
+class HomeWidgetEvent {
+  final String name;
+
+  /// Date only.
+  final DateTime date;
+
+  const HomeWidgetEvent({required this.name, required this.date});
+
+  String get isoDate =>
+      '${date.year.toString().padLeft(4, '0')}-'
+      '${date.month.toString().padLeft(2, '0')}-'
+      '${date.day.toString().padLeft(2, '0')}';
 }
