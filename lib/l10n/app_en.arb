@@ -7230,5 +7230,11 @@
   "handoverPdfNotesHeading": "Notes for the family",
   "@handoverPdfNotesHeading": {"description": "PDF heading of the family note"},
   "handoverPdfFooter": "Made with InvTrack from your own records. It is not a statement from any bank or platform, so check balances with the institution.",
-  "@handoverPdfFooter": {"description": "PDF footer"}
+  "@handoverPdfFooter": {"description": "PDF footer"},
+  "handoverPdfStatHoldings": "Holdings",
+  "@handoverPdfStatHoldings": {"description": "PDF summary label: number of investments"},
+  "handoverPdfStatPlatforms": "Platforms",
+  "@handoverPdfStatPlatforms": {"description": "PDF summary label: number of banks or platforms"},
+  "handoverPdfStatNextMaturity": "Next maturity",
+  "@handoverPdfStatNextMaturity": {"description": "PDF summary label: nearest upcoming maturity date"}
 }

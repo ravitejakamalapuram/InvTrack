@@ -75,7 +75,9 @@ void main() {
       expect(text, contains('HDFC Bank'));
       expect(text, contains('Platform not recorded'));
       expect(text, contains('Tax saver FD'));
-      expect(text, contains('Matures: Mar 1, 2027'));
+      expect(text, contains('Matures'));
+      expect(text, contains('Mar 1, 2027'));
+      expect(text, contains('Next maturity'));
       expect(text, contains('₹1,50,000.50'));
       expect(text, contains('₹1,61,234.25'));
       expect(text, contains('Awaiting current value'));
