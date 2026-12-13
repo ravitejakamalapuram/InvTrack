@@ -277,6 +277,7 @@ class HeroCardContent extends ConsumerWidget {
                       fontSize: 14,
                     ),
                     iconColor: AppColors.heroSecondaryText,
+                    largeTapTarget: true,
                   ),
                 )
               : Text(

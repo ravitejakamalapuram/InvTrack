@@ -28,12 +28,17 @@ class MetricWithTooltip extends StatelessWidget {
   /// Optional icon color
   final Color? iconColor;
 
+  /// Grow the icon's tap area to 48dp. Off by default, because the label then
+  /// gets taller: use it where the label has a line of its own and room.
+  final bool largeTapTarget;
+
   const MetricWithTooltip({
     required this.label,
     required this.tooltip,
     this.labelStyle,
     this.iconSize = 16,
     this.iconColor,
+    this.largeTapTarget = false,
     super.key,
   });
 

@@ -131,6 +131,12 @@ void main() {
       );
       final semantics = tester.getSemantics(find.byType(HeroCardContent));
       expect(semantics.label, contains('Realized Net Position'));
+      // The icon's tap area is at least 48dp high.
+      final tip = find.byWidgetPredicate(
+        (w) => w is Tooltip && w.message == l10n.netPositionTooltip,
+      );
+      final box = find.ancestor(of: tip, matching: find.byType(Padding)).first;
+      expect(tester.getSize(box).height, greaterThanOrEqualTo(48));
     },
   );
 
