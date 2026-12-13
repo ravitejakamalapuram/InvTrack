@@ -34,11 +34,14 @@ void main() {
     });
 
     test('the WhatsApp intent keeps the whole text, links included', () {
-      const text = 'Hi & bye\nhttps://x.y/z?a=1&b=2';
+      const text = 'Hi & bye +9.4%\nhttps://x.y/z?a=1&b=2';
       final uri = AppShareLinks.whatsAppShare(text);
       expect(uri.scheme, 'whatsapp');
       expect(uri.host, 'send');
       expect(uri.queryParameters['text'], text);
+      // Spaces are %20, never form-encoded '+'.
+      expect(uri.toString(), contains('%20'));
+      expect(uri.toString().contains('+'), isFalse); // a real + is %2B
     });
 
     test('the rating link is the market listing without a referrer', () {

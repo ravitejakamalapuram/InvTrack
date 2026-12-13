@@ -30,7 +30,19 @@ final _display = ReturnDisplay.resolve(
   openStats: null,
 );
 
+class _XirrSource extends Notifier<ReturnDisplay?> {
+  @override
+  ReturnDisplay? build() => null;
+  void set(ReturnDisplay? v) => state = v;
+}
+
+final _xirrSourceProvider = NotifierProvider<_XirrSource, ReturnDisplay?>(
+  _XirrSource.new,
+);
+
 class _Harness {
+  late ProviderContainer container;
+  bool shareSheetThrows = false;
   final launched = <Uri>[];
   final systemShared = <String>[];
   final analytics = FakeAnalyticsService();
@@ -53,7 +65,9 @@ Future<_Harness> _pump(
       sharedPreferencesProvider.overrideWithValue(sp),
       analyticsServiceProvider.overrideWithValue(h.analytics),
       // The real provider returns null in privacy mode; mirror that here.
-      shareableXirrProvider.overrideWithValue(privacy ? null : xirr),
+      shareableXirrProvider.overrideWith(
+        (ref) => privacy ? null : ref.watch(_xirrSourceProvider),
+      ),
       appShareLauncherProvider.overrideWithValue((uri) async {
         h.launched.add(uri);
         if (uri.scheme == 'whatsapp') return whatsappInstalled;
@@ -61,11 +75,14 @@ Future<_Harness> _pump(
         return true;
       }),
       systemShareProvider.overrideWithValue((text) async {
+        if (h.shareSheetThrows) throw Exception('no share sheet');
         h.systemShared.add(text);
       }),
     ],
   );
   addTearDown(container.dispose);
+  h.container = container;
+  container.read(_xirrSourceProvider.notifier).set(xirr);
   await tester.binding.setSurfaceSize(const Size(800, 1600));
   addTearDown(() => tester.binding.setSurfaceSize(null));
   await tester.pumpWidget(
@@ -189,6 +206,55 @@ void main() {
     expect(h.systemShared, hasLength(1));
     expect(_referrer(h.systemShared.single)['utm_medium'], 'share_sheet');
     expect(find.byType(ShareInvTrackSheet), findsNothing);
+    // The event names what was really used, matching the link's medium.
+    expect(
+      h.analytics.loggedEvents.single.parameters!['channel'],
+      'share_sheet',
+    );
+  });
+
+  testWidgets('the preview shows the exact text, XIRR line included', (
+    tester,
+  ) async {
+    await _pump(tester, xirr: _display);
+    await _openSheet(tester);
+    expect(find.textContaining('My XIRR'), findsNothing);
+    await tester.tap(find.byType(SwitchListTile));
+    await tester.pump();
+    expect(find.textContaining('My XIRR: +9.4%'), findsOneWidget);
+  });
+
+  testWidgets('privacy turning on mid-sheet drops the figure and resets the '
+      'switch', (tester) async {
+    final h = await _pump(tester, xirr: _display);
+    await _openSheet(tester);
+    await tester.tap(find.byType(SwitchListTile));
+    await tester.pump();
+
+    h.container.read(_xirrSourceProvider.notifier).set(null);
+    await tester.pump();
+    expect(find.byType(SwitchListTile), findsNothing);
+    // The figure comes back: the switch must be off again.
+    h.container.read(_xirrSourceProvider.notifier).set(_display);
+    await tester.pump();
+    expect(
+      tester.widget<SwitchListTile>(find.byType(SwitchListTile)).value,
+      isFalse,
+    );
+    expect(find.textContaining('My XIRR'), findsNothing);
+  });
+
+  testWidgets('when nothing can open, the sheet stays with an inline error', (
+    tester,
+  ) async {
+    final h = await _pump(tester, whatsappInstalled: false);
+    h.shareSheetThrows = true;
+    await _openSheet(tester);
+    await tester.tap(find.text('Share on WhatsApp'));
+    await tester.pumpAndSettle();
+    expect(find.text('Could not open sharing. Try again.'), findsOneWidget);
+    expect(find.byType(ShareInvTrackSheet), findsOneWidget);
+    expect(h.analytics.loggedEvents, isEmpty);
   });
 
   testWidgets('Rate opens the Play app, else the web listing', (tester) async {

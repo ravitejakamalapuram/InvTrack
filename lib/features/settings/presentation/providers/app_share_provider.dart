@@ -40,8 +40,9 @@ final shareableXirrProvider = Provider<ReturnDisplay?>((ref) {
   return AppShareMessage.canShareXirr(display) ? display : null;
 });
 
-/// Shares InvTrack through [channel]. Returns whether something opened.
-/// WhatsApp not installed falls back to the system share sheet.
+/// Shares InvTrack through [channel]. Returns whether something opened; the
+/// caller tells the user when not. WhatsApp not installed falls back to the
+/// system share sheet, and the event and the link then both say so.
 Future<bool> shareInvTrack(
   BuildContext context,
   WidgetRef ref, {
@@ -49,14 +50,14 @@ Future<bool> shareInvTrack(
   required bool includeXirr,
 }) async {
   final l10n = AppLocalizations.of(context);
-  final messenger = ScaffoldMessenger.of(context);
   // The figure is read now, never carried over from when the sheet opened.
   final xirr = includeXirr ? ref.read(shareableXirrProvider) : null;
-  ref
-      .read(analyticsServiceProvider)
-      .logShareAppTapped(channel: channel.medium, includeXirr: xirr != null);
 
-  var opened = false;
+  Future<bool> log(ShareChannel used) => ref
+      .read(analyticsServiceProvider)
+      .logShareAppTapped(channel: used.medium, includeXirr: xirr != null)
+      .then((_) => true);
+
   try {
     if (channel == ShareChannel.whatsapp) {
       final text = AppShareMessage.build(
@@ -64,25 +65,24 @@ Future<bool> shareInvTrack(
         channel: ShareChannel.whatsapp,
         xirr: xirr,
       );
-      opened = await ref.read(appShareLauncherProvider)(
+      if (await ref.read(appShareLauncherProvider)(
         AppShareLinks.whatsAppShare(text),
-      );
-      if (opened) return true;
+      )) {
+        await log(ShareChannel.whatsapp);
+        return true;
+      }
     }
-    // System share sheet; also the fallback when WhatsApp is missing, with
-    // its own channel tag so installs are attributed to what was used.
     final text = AppShareMessage.build(
       l10n,
       channel: ShareChannel.shareSheet,
       xirr: xirr,
     );
     await ref.read(systemShareProvider)(text);
-    opened = true;
-  } catch (_) {}
-  if (!opened) {
-    messenger.showSnackBar(SnackBar(content: Text(l10n.shareOpenFailed)));
+    await log(ShareChannel.shareSheet);
+    return true;
+  } catch (_) {
+    return false;
   }
-  return opened;
 }
 
 /// Opens InvTrack's rating screen on Google Play (the Play app, else the web

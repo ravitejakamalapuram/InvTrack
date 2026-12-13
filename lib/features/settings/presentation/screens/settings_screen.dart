@@ -181,14 +181,11 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
             children: [
               SettingsNavTile(
                 icon: Icons.star_outline,
-                iconColor: Colors.amber.shade800,
-                iconTint: Colors.amber,
                 title: l10n.rateInvTrack,
                 onTap: () => rateInvTrack(context, ref),
               ),
               SettingsNavTile(
                 icon: Icons.ios_share,
-                iconColor: Colors.green,
                 title: l10n.shareInvTrack,
                 onTap: () => showShareInvTrackSheet(context),
               ),

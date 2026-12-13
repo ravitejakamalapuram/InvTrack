@@ -35,7 +35,9 @@ class AppShareLinks {
   static Uri marketListing() =>
       Uri.parse('market://details?id=$invTrackPlayPackage');
 
-  /// WhatsApp's own share intent for [text].
+  /// WhatsApp's own share intent for [text]. Built with percent-encoding
+  /// (`%20`), not form-encoding (`+`), so a reader that does not turn `+`
+  /// into a space still shows the message correctly.
   static Uri whatsAppShare(String text) =>
-      Uri(scheme: 'whatsapp', host: 'send', queryParameters: {'text': text});
+      Uri.parse('whatsapp://send?text=${Uri.encodeComponent(text)}');
 }
