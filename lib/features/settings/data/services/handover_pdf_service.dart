@@ -1,5 +1,7 @@
 import 'dart:typed_data';
 
+import 'package:flutter/foundation.dart' show visibleForTesting;
+
 import 'package:intl/intl.dart';
 import 'package:inv_tracker/core/utils/currency_utils.dart';
 import 'package:inv_tracker/features/investment/domain/entities/investment_entity.dart';
@@ -28,7 +30,10 @@ class HandoverPdfService {
   /// (the app's Inter files); the built-in PDF fonts cannot draw it.
   /// [fallbackFonts] draw what Inter cannot, such as names in Indian
   /// scripts ([HandoverPdfService.fallbackFontAssets]). The pdf package does
-  /// not shape complex scripts, so some conjuncts print as separate letters.
+  /// not shape complex scripts: each letter is drawn on its own, so conjuncts
+  /// print as separate letters and vowel signs written before a consonant
+  /// (Devanagari ि, Tamil ெ, Bengali ে and the like) print after it. Names
+  /// stay recognisable but can look misspelled.
   Future<Uint8List> build(
     HandoverSheet sheet,
     AppLocalizations l10n, {
@@ -48,16 +53,6 @@ class HandoverPdfService {
         fontFallback: [for (final f in fallbackFonts) pw.Font.ttf(f)],
       ),
     );
-    final dateFormat = DateFormat.yMMMd(locale);
-    String date(DateTime d) => dateFormat.format(d);
-
-    final holdings = sheet.holdings;
-    final nextMaturity = holdings
-        .map((h) => h.maturityDate)
-        .whereType<DateTime>()
-        .where((d) => !d.isBefore(sheet.generatedOn))
-        .fold<DateTime?>(null, (a, d) => a == null || d.isBefore(a) ? d : a);
-
     doc.addPage(
       pw.MultiPage(
         pageTheme: pw.PageTheme(
@@ -86,242 +81,254 @@ class HandoverPdfService {
             ],
           ),
         ),
-        build: (context) => [
-          pw.Container(
-            width: double.infinity,
-            padding: const pw.EdgeInsets.fromLTRB(20, 18, 20, 18),
-            decoration: const pw.BoxDecoration(
-              color: _brand,
-              borderRadius: pw.BorderRadius.all(pw.Radius.circular(10)),
-            ),
-            child: pw.Column(
-              crossAxisAlignment: pw.CrossAxisAlignment.start,
-              children: [
-                pw.Text(
-                  l10n.handoverPdfTitle,
-                  style: pw.TextStyle(
-                    font: bold,
-                    fontSize: 24,
-                    color: PdfColors.white,
-                  ),
-                ),
-                pw.SizedBox(height: 3),
-                pw.Text(
-                  l10n.handoverPdfSubtitle,
-                  style: const pw.TextStyle(
-                    fontSize: 12,
-                    color: PdfColor.fromInt(0xFFDAD6FA),
-                  ),
-                ),
-                pw.SizedBox(height: 8),
-                pw.Text(
-                  l10n.handoverPdfGeneratedOn(date(sheet.generatedOn)),
-                  style: const pw.TextStyle(
-                    fontSize: 9,
-                    color: PdfColor.fromInt(0xFFDAD6FA),
-                  ),
-                ),
-                pw.Text(
-                  l10n.handoverPdfStale,
-                  style: const pw.TextStyle(
-                    fontSize: 8.5,
-                    color: PdfColor.fromInt(0xFFDAD6FA),
-                  ),
-                ),
-              ],
-            ),
-          ),
-          pw.SizedBox(height: 12),
-          pw.Row(
-            children: [
-              _stat(l10n.handoverPdfStatHoldings, '${holdings.length}', bold),
-              pw.SizedBox(width: 8),
-              _stat(
-                l10n.handoverPdfStatPlatforms,
-                '${sheet.groups.length}',
-                bold,
-              ),
-              pw.SizedBox(width: 8),
-              _stat(
-                l10n.handoverPdfStatNextMaturity,
-                nextMaturity == null ? '—' : date(nextMaturity),
-                bold,
-              ),
-            ],
-          ),
-          if (!sheet.includesAmounts) ...[
-            pw.SizedBox(height: 8),
-            pw.Container(
-              width: double.infinity,
-              padding: const pw.EdgeInsets.all(8),
-              decoration: const pw.BoxDecoration(
-                color: _soft,
-                borderRadius: pw.BorderRadius.all(pw.Radius.circular(6)),
-              ),
-              child: pw.Text(
-                l10n.handoverPdfAmountsLeftOut,
-                style: const pw.TextStyle(fontSize: 9, color: _muted),
-              ),
-            ),
-          ],
-          pw.SizedBox(height: 14),
-          _box(
-            l10n.handoverPdfFirstTitle,
-            bold,
-            pw.Column(
-              crossAxisAlignment: pw.CrossAxisAlignment.start,
-              children: [
-                for (final (i, step) in [
-                  l10n.handoverPdfFirst1,
-                  l10n.handoverPdfFirst2,
-                  l10n.handoverPdfFirst3,
-                  l10n.handoverPdfFirst4,
-                  l10n.handoverPdfFirst5,
-                ].indexed)
-                  pw.Padding(
-                    padding: const pw.EdgeInsets.only(bottom: 3),
-                    child: pw.Row(
-                      crossAxisAlignment: pw.CrossAxisAlignment.start,
-                      children: [
-                        pw.SizedBox(
-                          width: 14,
-                          child: pw.Text(
-                            '${i + 1}.',
-                            style: pw.TextStyle(font: bold, fontSize: 9.5),
-                          ),
-                        ),
-                        pw.Expanded(
-                          child: pw.Text(
-                            step,
-                            style: const pw.TextStyle(
-                              fontSize: 9.5,
-                              color: _ink,
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-              ],
-            ),
-          ),
-          if (sheet.datesToActOn.isNotEmpty) ...[
-            pw.SizedBox(height: 10),
-            _box(
-              l10n.handoverPdfDatesTitle,
-              bold,
-              pw.Column(
-                children: [
-                  for (final h in sheet.datesToActOn)
-                    pw.Padding(
-                      padding: const pw.EdgeInsets.only(bottom: 3),
-                      child: pw.Row(
-                        children: [
-                          pw.SizedBox(
-                            width: 78,
-                            child: pw.Text(
-                              date(h.maturityDate!),
-                              style: pw.TextStyle(font: bold, fontSize: 9.5),
-                            ),
-                          ),
-                          pw.Expanded(
-                            child: pw.Text(
-                              '${h.name}'
-                              '${h.platform == null ? '' : ' · ${h.platform}'}'
-                              '${h.maturityDate!.isBefore(sheet.generatedOn) ? ' · ${l10n.handoverPdfOverdue}' : ''}'
-                              '${h.autoRenews ? ' · ${l10n.handoverPdfAutoRenews}' : ''}',
-                              style: const pw.TextStyle(
-                                fontSize: 9.5,
-                                color: _ink,
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                ],
-              ),
-            ),
-          ],
-          pw.SizedBox(height: 16),
-          for (final group in sheet.groups) ...[
-            pw.Container(
-              margin: const pw.EdgeInsets.only(bottom: 6),
-              padding: const pw.EdgeInsets.only(left: 8),
-              decoration: const pw.BoxDecoration(
-                border: pw.Border(left: pw.BorderSide(color: _brand, width: 3)),
-              ),
-              child: pw.Text(
-                group.platform ?? l10n.handoverPdfNoPlatform,
-                style: pw.TextStyle(font: bold, fontSize: 13, color: _ink),
-              ),
-            ),
-            for (final h in group.holdings)
-              _holding(h, l10n, sheet.includesAmounts, bold, date),
-            pw.SizedBox(height: 8),
-          ],
-          if (sheet.claimTypes.isNotEmpty) ...[
-            pw.SizedBox(height: 6),
-            _box(
-              l10n.handoverPdfClaimTitle,
-              bold,
-              pw.Column(
-                crossAxisAlignment: pw.CrossAxisAlignment.start,
-                children: [
-                  for (final t in sheet.claimTypes)
-                    if (claimGuidance(t, l10n) case final text?)
-                      pw.Padding(
-                        padding: const pw.EdgeInsets.only(bottom: 4),
-                        child: pw.Text(
-                          text,
-                          style: const pw.TextStyle(fontSize: 9.5, color: _ink),
-                        ),
-                      ),
-                  pw.SizedBox(height: 2),
-                  pw.Text(
-                    l10n.handoverPdfClaimFooter,
-                    style: const pw.TextStyle(fontSize: 8, color: _muted),
-                  ),
-                ],
-              ),
-            ),
-            pw.SizedBox(height: 10),
-          ],
-          if (sheet.closedCount > 0)
-            pw.Text(
-              l10n.handoverPdfClosedLeftOut(sheet.closedCount),
-              style: const pw.TextStyle(fontSize: 9, color: _muted),
-            ),
-          if (sheet.familyNote != null) ...[
-            pw.SizedBox(height: 14),
-            pw.Container(
-              width: double.infinity,
-              padding: const pw.EdgeInsets.all(12),
-              decoration: pw.BoxDecoration(
-                color: _soft,
-                border: pw.Border.all(color: _line, width: 0.5),
-                borderRadius: const pw.BorderRadius.all(pw.Radius.circular(8)),
-              ),
-              child: pw.Column(
-                crossAxisAlignment: pw.CrossAxisAlignment.start,
-                children: [
-                  pw.Text(
-                    l10n.handoverPdfNotesHeading,
-                    style: pw.TextStyle(font: bold, fontSize: 12, color: _ink),
-                  ),
-                  pw.SizedBox(height: 4),
-                  pw.Text(
-                    sheet.familyNote!,
-                    style: const pw.TextStyle(fontSize: 10.5, color: _ink),
-                  ),
-                ],
-              ),
-            ),
-          ],
-        ],
+        build: (context) => content(sheet, l10n, bold: bold, locale: locale),
       ),
     );
     return doc.save();
+  }
+
+  /// The page body, without the page frame. Tests read its text directly,
+  /// so they need no PDF tools.
+  @visibleForTesting
+  List<pw.Widget> content(
+    HandoverSheet sheet,
+    AppLocalizations l10n, {
+    required pw.Font bold,
+    String locale = 'en',
+  }) {
+    final dateFormat = DateFormat.yMMMd(locale);
+    String date(DateTime d) => dateFormat.format(d);
+
+    final holdings = sheet.holdings;
+    final nextMaturity = holdings
+        .map((h) => h.maturityDate)
+        .whereType<DateTime>()
+        .where((d) => !d.isBefore(sheet.generatedOn))
+        .fold<DateTime?>(null, (a, d) => a == null || d.isBefore(a) ? d : a);
+
+    return [
+      pw.Container(
+        width: double.infinity,
+        padding: const pw.EdgeInsets.fromLTRB(20, 18, 20, 18),
+        decoration: const pw.BoxDecoration(
+          color: _brand,
+          borderRadius: pw.BorderRadius.all(pw.Radius.circular(10)),
+        ),
+        child: pw.Column(
+          crossAxisAlignment: pw.CrossAxisAlignment.start,
+          children: [
+            pw.Text(
+              l10n.handoverPdfTitle,
+              style: pw.TextStyle(
+                font: bold,
+                fontSize: 24,
+                color: PdfColors.white,
+              ),
+            ),
+            pw.SizedBox(height: 3),
+            pw.Text(
+              l10n.handoverPdfSubtitle,
+              style: const pw.TextStyle(
+                fontSize: 12,
+                color: PdfColor.fromInt(0xFFDAD6FA),
+              ),
+            ),
+            pw.SizedBox(height: 8),
+            pw.Text(
+              l10n.handoverPdfGeneratedOn(date(sheet.generatedOn)),
+              style: const pw.TextStyle(
+                fontSize: 9,
+                color: PdfColor.fromInt(0xFFDAD6FA),
+              ),
+            ),
+            pw.Text(
+              l10n.handoverPdfStale,
+              style: const pw.TextStyle(
+                fontSize: 8.5,
+                color: PdfColor.fromInt(0xFFDAD6FA),
+              ),
+            ),
+          ],
+        ),
+      ),
+      pw.SizedBox(height: 12),
+      pw.Row(
+        children: [
+          _stat(l10n.handoverPdfStatHoldings, '${holdings.length}', bold),
+          pw.SizedBox(width: 8),
+          _stat(l10n.handoverPdfStatPlatforms, '${sheet.groups.length}', bold),
+          pw.SizedBox(width: 8),
+          _stat(
+            l10n.handoverPdfStatNextMaturity,
+            nextMaturity == null ? '—' : date(nextMaturity),
+            bold,
+          ),
+        ],
+      ),
+      if (!sheet.includesAmounts) ...[
+        pw.SizedBox(height: 8),
+        pw.Container(
+          width: double.infinity,
+          padding: const pw.EdgeInsets.all(8),
+          decoration: const pw.BoxDecoration(
+            color: _soft,
+            borderRadius: pw.BorderRadius.all(pw.Radius.circular(6)),
+          ),
+          child: pw.Text(
+            l10n.handoverPdfAmountsLeftOut,
+            style: const pw.TextStyle(fontSize: 9, color: _muted),
+          ),
+        ),
+      ],
+      pw.SizedBox(height: 14),
+      _box(
+        l10n.handoverPdfFirstTitle,
+        bold,
+        pw.Column(
+          crossAxisAlignment: pw.CrossAxisAlignment.start,
+          children: [
+            for (final (i, step) in [
+              l10n.handoverPdfFirst1,
+              l10n.handoverPdfFirst2,
+              l10n.handoverPdfFirst3,
+              l10n.handoverPdfFirst4,
+              l10n.handoverPdfFirst5,
+            ].indexed)
+              pw.Padding(
+                padding: const pw.EdgeInsets.only(bottom: 3),
+                child: pw.Row(
+                  crossAxisAlignment: pw.CrossAxisAlignment.start,
+                  children: [
+                    pw.SizedBox(
+                      width: 14,
+                      child: pw.Text(
+                        '${i + 1}.',
+                        style: pw.TextStyle(font: bold, fontSize: 9.5),
+                      ),
+                    ),
+                    pw.Expanded(
+                      child: pw.Text(
+                        step,
+                        style: const pw.TextStyle(fontSize: 9.5, color: _ink),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+          ],
+        ),
+      ),
+      if (sheet.datesToActOn.isNotEmpty) ...[
+        pw.SizedBox(height: 10),
+        _box(
+          l10n.handoverPdfDatesTitle,
+          bold,
+          pw.Column(
+            children: [
+              for (final h in sheet.datesToActOn)
+                pw.Padding(
+                  padding: const pw.EdgeInsets.only(bottom: 3),
+                  child: pw.Row(
+                    children: [
+                      pw.SizedBox(
+                        width: 78,
+                        child: pw.Text(
+                          date(h.maturityDate!),
+                          style: pw.TextStyle(font: bold, fontSize: 9.5),
+                        ),
+                      ),
+                      pw.Expanded(
+                        child: pw.Text(
+                          '${h.name}'
+                          '${h.platform == null ? '' : ' · ${h.platform}'}'
+                          '${h.maturityDate!.isBefore(sheet.generatedOn) ? ' · ${l10n.handoverPdfOverdue}' : ''}'
+                          '${h.autoRenews ? ' · ${l10n.handoverPdfAutoRenews}' : ''}',
+                          style: const pw.TextStyle(fontSize: 9.5, color: _ink),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+            ],
+          ),
+        ),
+      ],
+      pw.SizedBox(height: 16),
+      for (final group in sheet.groups) ...[
+        pw.Container(
+          margin: const pw.EdgeInsets.only(bottom: 6),
+          padding: const pw.EdgeInsets.only(left: 8),
+          decoration: const pw.BoxDecoration(
+            border: pw.Border(left: pw.BorderSide(color: _brand, width: 3)),
+          ),
+          child: pw.Text(
+            group.platform ?? l10n.handoverPdfNoPlatform,
+            style: pw.TextStyle(font: bold, fontSize: 13, color: _ink),
+          ),
+        ),
+        for (final h in group.holdings)
+          _holding(h, l10n, sheet.includesAmounts, bold, date),
+        pw.SizedBox(height: 8),
+      ],
+      if (sheet.claimTypes.isNotEmpty) ...[
+        pw.SizedBox(height: 6),
+        _box(
+          l10n.handoverPdfClaimTitle,
+          bold,
+          pw.Column(
+            crossAxisAlignment: pw.CrossAxisAlignment.start,
+            children: [
+              for (final t in sheet.claimTypes)
+                if (claimGuidance(t, l10n) case final text?)
+                  pw.Padding(
+                    padding: const pw.EdgeInsets.only(bottom: 4),
+                    child: pw.Text(
+                      text,
+                      style: const pw.TextStyle(fontSize: 9.5, color: _ink),
+                    ),
+                  ),
+              pw.SizedBox(height: 2),
+              pw.Text(
+                l10n.handoverPdfClaimFooter,
+                style: const pw.TextStyle(fontSize: 8, color: _muted),
+              ),
+            ],
+          ),
+        ),
+        pw.SizedBox(height: 10),
+      ],
+      if (sheet.closedCount > 0)
+        pw.Text(
+          l10n.handoverPdfClosedLeftOut(sheet.closedCount),
+          style: const pw.TextStyle(fontSize: 9, color: _muted),
+        ),
+      if (sheet.familyNote != null) ...[
+        pw.SizedBox(height: 14),
+        pw.Container(
+          width: double.infinity,
+          padding: const pw.EdgeInsets.all(12),
+          decoration: pw.BoxDecoration(
+            color: _soft,
+            border: pw.Border.all(color: _line, width: 0.5),
+            borderRadius: const pw.BorderRadius.all(pw.Radius.circular(8)),
+          ),
+          child: pw.Column(
+            crossAxisAlignment: pw.CrossAxisAlignment.start,
+            children: [
+              pw.Text(
+                l10n.handoverPdfNotesHeading,
+                style: pw.TextStyle(font: bold, fontSize: 12, color: _ink),
+              ),
+              pw.SizedBox(height: 4),
+              pw.Text(
+                sheet.familyNote!,
+                style: const pw.TextStyle(fontSize: 10.5, color: _ink),
+              ),
+            ],
+          ),
+        ),
+      ],
+    ];
   }
 
   static const _brand = PdfColor.fromInt(0xFF5B4CDB);

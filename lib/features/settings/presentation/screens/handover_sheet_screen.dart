@@ -93,10 +93,9 @@ class _HandoverSheetScreenState extends ConsumerState<HandoverSheetScreen> {
       );
       final regular = await rootBundle.load('assets/fonts/Inter-Regular.ttf');
       final bold = await rootBundle.load('assets/fonts/Inter-SemiBold.ttf');
-      final fallbacks = [
-        for (final asset in HandoverPdfService.fallbackFontAssets)
-          await rootBundle.load(asset),
-      ];
+      final fallbacks = await Future.wait(
+        HandoverPdfService.fallbackFontAssets.map(rootBundle.load),
+      );
       if (!mounted) return;
       final bytes = await const HandoverPdfService().build(
         sheet,

@@ -1,4 +1,10 @@
-Copyright 2012 Google Inc. All Rights Reserved. (Noto fonts)
+Copyright 2017 Google Inc. All Rights Reserved. (Noto Sans Bengali)
+Copyright 2015 Google Inc. All Rights Reserved. (Noto Sans Devanagari)
+Copyright 2019 Google Inc. All Rights Reserved. (Noto Sans Gujarati)
+Copyright 2018 Google Inc. All Rights Reserved. (Noto Sans Kannada)
+Copyright 2018 Google Inc. All Rights Reserved. (Noto Sans Malayalam)
+Copyright 2017 Google Inc. All Rights Reserved. (Noto Sans Tamil)
+Copyright 2019 Google LLC. All Rights Reserved. (Noto Sans Telugu)
 
 This Font Software is licensed under the SIL Open Font License, Version 1.1.
 This license is copied below, and is also available with a FAQ at:

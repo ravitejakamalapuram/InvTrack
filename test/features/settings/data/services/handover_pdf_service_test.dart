@@ -10,6 +10,31 @@ import 'package:inv_tracker/features/investment/domain/entities/investment_entit
 import 'package:inv_tracker/features/settings/data/services/handover_pdf_service.dart';
 import 'package:inv_tracker/features/settings/domain/handover_sheet_builder.dart';
 import 'package:inv_tracker/l10n/generated/app_localizations.dart';
+import 'package:pdf/pdf.dart' show TtfParser;
+import 'package:pdf/widgets.dart' as pw;
+
+/// Every text in [w] and its descendants, one string per text widget.
+Iterable<String> _texts(pw.Widget w) sync* {
+  if (w is pw.RichText) {
+    yield _spanText(w.text);
+  } else if (w is pw.SingleChildWidget) {
+    if (w.child != null) yield* _texts(w.child!);
+  } else if (w is pw.MultiChildWidget) {
+    for (final c in w.children) {
+      yield* _texts(c);
+    }
+  } else if (w is pw.Container) {
+    if (w.child != null) yield* _texts(w.child!);
+  } else if (w is pw.SizedBox) {
+    if (w.child != null) yield* _texts(w.child!);
+  }
+}
+
+String _spanText(pw.InlineSpan span) => switch (span) {
+  pw.TextSpan(:final text, :final children) =>
+    '${text ?? ''}${children?.map(_spanText).join() ?? ''}',
+  _ => '',
+};
 
 ByteData _font(String name) {
   final bytes = File('assets/fonts/$name').readAsBytesSync();
@@ -62,20 +87,20 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   setUpAll(() => initializeDateFormatting('en'));
 
+  /// Builds the PDF (so it must render) and returns the text of its body,
+  /// read from the widgets: no PDF tools are needed on the machine.
   Future<String> render(HandoverSheet sheet) async {
     final l10n = await AppLocalizations.delegate.load(const Locale('en'));
-    final bytes = await const HandoverPdfService().build(
+    const service = HandoverPdfService();
+    final bytes = await service.build(
       sheet,
       l10n,
       regularFont: _font('Inter-Regular.ttf'),
       boldFont: _font('Inter-SemiBold.ttf'),
     );
     expect(String.fromCharCodes(bytes.take(5)), '%PDF-');
-    final dir = Directory.systemTemp.createTempSync('handover_');
-    addTearDown(() => dir.deleteSync(recursive: true));
-    final pdf = File('${dir.path}/h.pdf')..writeAsBytesSync(bytes);
-    return Process.runSync('pdftotext', ['-layout', pdf.path, '-']).stdout
-        as String;
+    final bold = pw.Font.ttf(_font('Inter-SemiBold.ttf'));
+    return service.content(sheet, l10n, bold: bold).expand(_texts).join('\n');
   }
 
   test(
@@ -135,18 +160,36 @@ void main() {
   });
 
   test(
-    'names in Indian scripts print with the bundled fallback fonts',
+    'each fallback font draws its script, and names reach the page',
     () async {
-      final l10n = await AppLocalizations.delegate.load(const Locale('en'));
-      const names = [
-        'मीरा',
-        'தமிழ்',
-        'বাংলা',
-        'ગુજરાત',
-        'ಕನ್ನಡ',
-        'മല',
-        'తెలుగు',
-      ];
+      const samples = {
+        'Devanagari': 'मीरा',
+        'Bengali': 'বাংলা',
+        'Gujarati': 'ગુજરાત',
+        'Kannada': 'ಕನ್ನಡ',
+        'Malayalam': 'മലയാളം',
+        'Tamil': 'தமிழ்',
+        'Telugu': 'తెలుగు',
+      };
+      for (final MapEntry(key: script, value: word) in samples.entries) {
+        final asset = HandoverPdfService.fallbackFontAssets.singleWhere(
+          (a) => a.contains('NotoSans$script'),
+        );
+        final cmap = TtfParser(
+          ByteData.sublistView(File(asset).readAsBytesSync()),
+        ).charToGlyphIndexMap;
+        for (final rune in word.runes) {
+          expect(
+            cmap[rune],
+            isNotNull,
+            reason: '$script lacks U+${rune.toRadixString(16)}',
+          );
+        }
+      }
+      // Inter itself has none of them, so the fallbacks are what draws them.
+      final inter = TtfParser(_font('Inter-Regular.ttf')).charToGlyphIndexMap;
+      expect(inter['म'.runes.single], isNull);
+
       final sheet = HandoverSheet(
         generatedOn: DateTime(2026, 12, 13),
         includesAmounts: false,
@@ -155,12 +198,13 @@ void main() {
           HandoverGroup(
             platform: null,
             holdings: [
-              for (final n in names)
+              for (final n in samples.values)
                 HandoverHolding(name: n, typeLabel: 'FD', currency: 'INR'),
             ],
           ),
         ],
       );
+      final l10n = await AppLocalizations.delegate.load(const Locale('en'));
       final bytes = await const HandoverPdfService().build(
         sheet,
         l10n,
@@ -171,21 +215,8 @@ void main() {
             ByteData.sublistView(File(a).readAsBytesSync()),
         ],
       );
-      final dir = Directory.systemTemp.createTempSync('handover_');
-      addTearDown(() => dir.deleteSync(recursive: true));
-      final pdf = File('${dir.path}/h.pdf')..writeAsBytesSync(bytes);
-      final fonts = Process.runSync('pdffonts', [pdf.path]).stdout as String;
-      for (final script in [
-        'Devanagari',
-        'Tamil',
-        'Bengali',
-        'Gujarati',
-        'Kannada',
-        'Malayalam',
-        'Telugu',
-      ]) {
-        expect(fonts, contains('NotoSans$script'), reason: script);
-      }
+      expect(String.fromCharCodes(bytes.take(5)), '%PDF-');
+      expect(await render(sheet), contains('मीरा'));
     },
   );
 
