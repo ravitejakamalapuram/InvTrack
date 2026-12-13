@@ -6,8 +6,8 @@ Text mock. It extends the maturity card of the investment page (`matured-still-o
 
 ```
 Maturity Date                               Matured today
-13 Dec 2026
-Matured on 13 Dec 2026. Still open?
+Dec 13, 2026
+Matured on Dec 13, 2026. Still open?
 [ Renew ]  [ Record the payout ]  [ Mark it closed ]
 ```
 
@@ -19,14 +19,13 @@ Matured on 13 Dec 2026. Still open?
 
 ```
 Renew this FD
-Renews on 13 Dec 2026, the maturity date.
+Renews on Dec 13, 2026, the maturity date.
 
 Paid out at maturity        [ 1,07,186.00 ]   prefilled with the estimate, if there is one
 Amount renewed              [ 1,07,186.00 ]   prefilled with the amount paid out
-                            ₹0 paid to you    (or "₹5,000 added" when renewed > paid out)
 New rate (% p.a.)           [ 7.10 ]          prefilled with the current rate
 New tenure (months)         [ 12 ]            prefilled with the current tenure
-New maturity: 13 Dec 2027
+New maturity: Dec 13, 2027
 
 [ Cancel ]                              [ Renew ]
 ```
@@ -34,5 +33,6 @@ New maturity: 13 Dec 2027
 - Saving keeps the same investment. It records the payout as a RETURN and the renewed amount as an INVEST, both dated the maturity date, and moves the start date, tenure, maturity date and rate to the new term. All of it is one write.
 - The same-day RETURN and INVEST net out in XIRR and in paid-in capital (CALC-07), so the renewal does not inflate "invested" or lower the multiple.
 - The estimate of the current value restarts from the renewed amount at the new rate.
-- In privacy mode the prefilled amounts are left empty and the "paid to you" line is hidden.
+- In privacy mode the prefilled amounts are left empty.
+- After saving, the investment page closes (it holds the old term) and the list shows the new maturity.
 - Amounts are in the investment's currency, shown as its symbol next to each field.

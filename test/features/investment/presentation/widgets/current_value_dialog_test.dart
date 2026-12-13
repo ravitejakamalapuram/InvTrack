@@ -72,9 +72,7 @@ class _RejectingNotifier extends InvestmentNotifier {
 }
 
 void main() {
-  testWidgets('a start date in the future is clamped to today', (
-    tester,
-  ) async {
+  testWidgets('a start date in the future is clamped to today', (tester) async {
     await _open(
       tester,
       initialDate: DateTime(2027, 3, 31),

@@ -101,7 +101,11 @@ class _Batch extends Fake implements WriteBatch {
   @override
   void set<T>(DocumentReference<T> document, T data, [SetOptions? options]) {
     store.sets++;
-    _writes.add((document as _Doc, Map.of(data as Map<String, dynamic>), false));
+    _writes.add((
+      document as _Doc,
+      Map.of(data as Map<String, dynamic>),
+      false,
+    ));
   }
 
   @override

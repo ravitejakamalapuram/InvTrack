@@ -91,9 +91,10 @@ void main() {
     );
     container.listen(allInvestmentsProvider, (_, _) {});
 
-    await container
-        .read(investmentNotifierProvider.notifier)
-        .mergeInvestments(['a', 'b'], 'Both');
+    await container.read(investmentNotifierProvider.notifier).mergeInvestments([
+      'a',
+      'b',
+    ], 'Both');
 
     final merged = repo.investments.single;
     final flows = await repo.getCashFlowsByInvestment(merged.id);

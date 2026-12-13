@@ -52,17 +52,20 @@ double? _value(InvestmentEntity fd, List<CashFlowEntity> flows) =>
 
 void main() {
   group('estimate after a renewal', () {
-    test('a cumulative FD restarts from the renewed amount at the new rate', () {
-      final flows = [
-        _flow(CashFlowType.invest, 100000, _firstStart),
-        _flow(CashFlowType.returnFlow, 107186, _renewal),
-        _flow(CashFlowType.invest, 107186, _renewal),
-      ];
-      expect(
-        _value(_fd(startDate: _renewal), flows),
-        closeTo(110688.071805, 0.005),
-      );
-    });
+    test(
+      'a cumulative FD restarts from the renewed amount at the new rate',
+      () {
+        final flows = [
+          _flow(CashFlowType.invest, 100000, _firstStart),
+          _flow(CashFlowType.returnFlow, 107186, _renewal),
+          _flow(CashFlowType.invest, 107186, _renewal),
+        ];
+        expect(
+          _value(_fd(startDate: _renewal), flows),
+          closeTo(110688.071805, 0.005),
+        );
+      },
+    );
 
     test('money added at renewal grows with it', () {
       final flows = [
@@ -84,8 +87,10 @@ void main() {
         _flow(CashFlowType.invest, 100000, _renewal),
       ];
       expect(
-        _value(_fd(startDate: _renewal, payout: InterestPayoutMode.periodic),
-            flows),
+        _value(
+          _fd(startDate: _renewal, payout: InterestPayoutMode.periodic),
+          flows,
+        ),
         100000.0,
       );
     });

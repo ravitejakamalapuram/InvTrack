@@ -78,31 +78,33 @@ void main() {
       );
     });
 
-    test('not when closed, archived, without a maturity date, or not an FD',
-        () {
-      expect(
-        InvestmentRenewal.canRenew(
-          _fd(status: InvestmentStatus.closed),
-          today: today,
-        ),
-        isFalse,
-      );
-      expect(
-        InvestmentRenewal.canRenew(_fd(isArchived: true), today: today),
-        isFalse,
-      );
-      expect(
-        InvestmentRenewal.canRenew(_fd(noMaturity: true), today: today),
-        isFalse,
-      );
-      expect(
-        InvestmentRenewal.canRenew(
-          _fd(type: InvestmentType.bonds),
-          today: today,
-        ),
-        isFalse,
-      );
-    });
+    test(
+      'not when closed, archived, without a maturity date, or not an FD',
+      () {
+        expect(
+          InvestmentRenewal.canRenew(
+            _fd(status: InvestmentStatus.closed),
+            today: today,
+          ),
+          isFalse,
+        );
+        expect(
+          InvestmentRenewal.canRenew(_fd(isArchived: true), today: today),
+          isFalse,
+        );
+        expect(
+          InvestmentRenewal.canRenew(_fd(noMaturity: true), today: today),
+          isFalse,
+        );
+        expect(
+          InvestmentRenewal.canRenew(
+            _fd(type: InvestmentType.bonds),
+            today: today,
+          ),
+          isFalse,
+        );
+      },
+    );
   });
 
   group('plan', () {
