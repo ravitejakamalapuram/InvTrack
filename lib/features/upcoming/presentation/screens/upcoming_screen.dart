@@ -3,11 +3,13 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 import 'package:inv_tracker/core/calculations/upcoming_events.dart';
+import 'package:inv_tracker/core/logging/logger_service.dart';
 import 'package:inv_tracker/core/providers/privacy_mode_provider.dart';
 import 'package:inv_tracker/core/router/navigation_extensions.dart';
 import 'package:inv_tracker/core/theme/app_colors.dart';
 import 'package:inv_tracker/core/theme/app_spacing.dart';
 import 'package:inv_tracker/core/theme/app_typography.dart';
+import 'package:inv_tracker/core/utils/accessibility_utils.dart';
 import 'package:inv_tracker/core/utils/currency_utils.dart';
 import 'package:inv_tracker/core/widgets/empty_state_widget.dart';
 import 'package:inv_tracker/core/widgets/glass_card.dart';
@@ -53,17 +55,20 @@ class UpcomingScreen extends ConsumerWidget {
       ),
       body: calendar.when(
         loading: () => const Center(child: CircularProgressIndicator()),
-        error: (error, _) => EmptyStateWidget(
-          icon: Icons.cloud_off_rounded,
-          title: l10n.upcomingLoadError,
-          message: l10n.pleaseTryAgain,
-          actionLabel: l10n.retry,
-          actionIcon: Icons.refresh_rounded,
-          onAction: () {
-            ref.invalidate(allInvestmentsProvider);
-            ref.invalidate(allCashFlowsStreamProvider);
-          },
-        ),
+        error: (error, _) {
+          LoggerService.warn('Upcoming calendar failed to load', error: error);
+          return EmptyStateWidget(
+            icon: Icons.cloud_off_rounded,
+            title: l10n.upcomingLoadError,
+            message: l10n.pleaseTryAgain,
+            actionLabel: l10n.retry,
+            actionIcon: Icons.refresh_rounded,
+            onAction: () {
+              ref.invalidate(allInvestmentsProvider);
+              ref.invalidate(allCashFlowsStreamProvider);
+            },
+          );
+        },
         data: (data) {
           final events = data.events;
           if (events.upcoming.isEmpty && events.matured.isEmpty) {
@@ -141,6 +146,13 @@ class _Heading extends StatelessWidget {
   );
 }
 
+/// The symbol for [code]; an unsupported code is shown as itself, never as
+/// another currency's symbol (getCurrencySymbol falls back to INR).
+String _symbolFor(String code) {
+  final symbol = getCurrencySymbol(code);
+  return code != 'INR' && symbol == getCurrencySymbol('INR') ? code : symbol;
+}
+
 class _EventRow extends ConsumerWidget {
   final UpcomingEvent event;
   final String name;
@@ -171,10 +183,11 @@ class _EventRow extends ConsumerWidget {
         : l10n.upcomingMatures;
     final subtitle = matured ? label : '$label · $date';
     // A payout keeps its own currency: never summed or converted here.
+    final symbol = isPayout ? _symbolFor(event.currency!) : '';
     final amountText = isPayout
         ? formatCompactCurrency(
             event.amount!,
-            symbol: getCurrencySymbol(event.currency!),
+            symbol: symbol,
             locale: getCurrencyLocale(event.currency!),
           )
         : null;
@@ -184,7 +197,13 @@ class _EventRow extends ConsumerWidget {
             name,
             label,
             date,
-            isPrivate ? l10n.hiddenAmount : amountText,
+            isPrivate
+                ? l10n.hiddenAmount
+                : AccessibilityUtils.formatCurrencyForScreenReader(
+                    event.amount!,
+                    symbol,
+                    locale: getCurrencyLocale(event.currency!),
+                  ),
           );
 
     return Padding(
@@ -207,7 +226,12 @@ class _EventRow extends ConsumerWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(name, style: AppTypography.bodyMedium),
+                  Text(
+                    name,
+                    style: AppTypography.bodyMedium,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
                   Text(
                     subtitle,
                     style: AppTypography.small.copyWith(color: muted),

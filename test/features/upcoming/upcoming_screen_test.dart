@@ -125,6 +125,54 @@ void main() {
     handle.dispose();
   });
 
+  testWidgets('an unsupported currency code is shown as itself, not as INR', (
+    tester,
+  ) async {
+    final calendar = UpcomingCalendar(
+      events: UpcomingEvents(
+        upcoming: [
+          UpcomingEvent(
+            id: 'f',
+            kind: UpcomingEventKind.payout,
+            investmentId: 'a',
+            date: DateTime(2027, 1, 5),
+            amount: 500,
+            currency: 'ZZZ',
+          ),
+        ],
+        matured: const [],
+      ),
+      investments: {'a': _inv('a', 'Odd FD')},
+    );
+    await _pump(tester, calendar);
+    expect(find.textContaining('₹'), findsNothing);
+    expect(find.textContaining('ZZZ'), findsOneWidget);
+  });
+
+  testWidgets('a failed load shows the error with a retry', (tester) async {
+    final router = GoRouter(
+      routes: [GoRoute(path: '/', builder: (_, _) => const UpcomingScreen())],
+    );
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          privacyModeProvider.overrideWith(() => _Privacy(false)),
+          upcomingCalendarProvider.overrideWithValue(
+            AsyncError(StateError('x'), StackTrace.empty),
+          ),
+        ],
+        child: MaterialApp.router(
+          routerConfig: router,
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+        ),
+      ),
+    );
+    await tester.pump();
+    expect(find.text("Couldn't load your upcoming dates."), findsOneWidget);
+    expect(find.text('Retry'), findsOneWidget);
+  });
+
   testWidgets('empty calendar shows the empty state', (tester) async {
     await _pump(
       tester,

@@ -1,7 +1,6 @@
 import 'package:fake_async/fake_async.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:inv_tracker/features/investment/domain/entities/investment_entity.dart';
 import 'package:inv_tracker/features/investment/presentation/providers/investment_providers.dart';
 import 'package:inv_tracker/features/investment/presentation/providers/investment_stats_provider.dart';
 import 'package:inv_tracker/features/upcoming/presentation/providers/upcoming_provider.dart';
@@ -26,7 +25,7 @@ void main() {
         type: CashFlowType.income,
         amount: 100,
         currency: 'INR',
-        date: DateTime(2026, 12, 13),
+        date: DateTime(2026, 12, 14),
         createdAt: DateTime(2026, 1, 1),
       );
       final container = ProviderContainer(
@@ -45,7 +44,7 @@ void main() {
       async.elapse(const Duration(milliseconds: 10));
 
       var events = container.read(upcomingCalendarProvider).requireValue.events;
-      expect(events.upcoming.map((e) => e.kind.name), ['payout', 'maturity']);
+      expect(events.upcoming.map((e) => e.kind.name), ['maturity', 'payout']);
       expect(events.matured, isEmpty);
 
       // Midnight passes; the minute check notices the new day.

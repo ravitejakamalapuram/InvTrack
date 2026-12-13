@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 import 'package:inv_tracker/core/calculations/upcoming_events.dart';
 import 'package:inv_tracker/core/theme/app_colors.dart';
+import 'package:inv_tracker/core/theme/app_spacing.dart';
 import 'package:inv_tracker/core/theme/app_typography.dart';
 import 'package:inv_tracker/core/widgets/glass_card.dart';
 import 'package:inv_tracker/features/upcoming/presentation/providers/upcoming_provider.dart';
@@ -16,6 +17,8 @@ class UpcomingCard extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    // Loading and error both show nothing: the card is only a shortcut. The
+    // calendar screen itself shows the error with a retry.
     final data = ref.watch(upcomingCalendarProvider).asData?.value;
     if (data == null) return const SizedBox.shrink();
     final next = data.events.next;
@@ -29,33 +32,38 @@ class UpcomingCard extends ConsumerWidget {
         : AppColors.textSecondaryLight;
     final locale = Localizations.localeOf(context).toString();
     final line = next != null
-        ? l10n.upcomingCardNext(
-            data.investments[next.investmentId]?.name ?? '',
-            next.kind == UpcomingEventKind.maturity
-                ? l10n.upcomingMatures.toLowerCase()
-                : l10n.upcomingPaymentDue.toLowerCase(),
-            DateFormat.yMMMd(locale).format(next.date),
-          )
+        ? (next.kind == UpcomingEventKind.maturity
+              ? l10n.upcomingCardNextMaturity(
+                  data.investments[next.investmentId]?.name ?? '',
+                  DateFormat.yMMMd(locale).format(next.date),
+                )
+              : l10n.upcomingCardNextPayment(
+                  data.investments[next.investmentId]?.name ?? '',
+                  DateFormat.yMMMd(locale).format(next.date),
+                ))
         : l10n.upcomingCardMaturedOnly(matured);
 
-    return GlassCard(
-      semanticLabel: '${l10n.upcomingTitle}. $line',
-      onTap: () => context.push('/upcoming'),
-      child: Row(
-        children: [
-          Icon(Icons.event_outlined, color: muted),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(l10n.upcomingTitle, style: AppTypography.bodyMedium),
-                Text(line, style: AppTypography.small.copyWith(color: muted)),
-              ],
+    return Padding(
+      padding: const EdgeInsets.only(bottom: AppSpacing.xl),
+      child: GlassCard(
+        semanticLabel: l10n.upcomingCardSemantics(line),
+        onTap: () => context.push('/upcoming'),
+        child: Row(
+          children: [
+            Icon(Icons.event_outlined, color: muted),
+            const SizedBox(width: AppSpacing.sm),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(l10n.upcomingTitle, style: AppTypography.bodyMedium),
+                  Text(line, style: AppTypography.small.copyWith(color: muted)),
+                ],
+              ),
             ),
-          ),
-          Icon(Icons.chevron_right, color: muted),
-        ],
+            Icon(Icons.chevron_right, color: muted),
+          ],
+        ),
       ),
     );
   }

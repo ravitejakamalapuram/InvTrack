@@ -129,7 +129,22 @@ void main() {
       ],
       today: today,
     );
-    expect(events.upcoming.map((e) => e.id), ['today', 'ret', 'inc']);
+    // 'today' already counts in the returns, so it is not upcoming.
+    expect(events.upcoming.map((e) => e.id), ['ret', 'inc']);
+  });
+
+  test('same-day payout sorts before its maturity; ties break by id', () {
+    final events = UpcomingEvents.build(
+      investments: [
+        _inv('a', maturity: DateTime(2027, 1, 5)),
+        _inv('x', maturity: DateTime(2026, 12, 1)),
+        _inv('y', maturity: DateTime(2026, 12, 1)),
+      ],
+      cashFlows: [_flow('f', 'a', DateTime(2027, 1, 5))],
+      today: today,
+    );
+    expect(events.upcoming.map((e) => e.id), ['f', 'a']);
+    expect(events.matured.map((e) => e.id), ['x', 'y']);
   });
 
   test('horizon drops events beyond it; null keeps all', () {
