@@ -1,6 +1,7 @@
 import 'package:inv_tracker/core/calculations/current_value_calculator.dart';
 import 'package:inv_tracker/core/calculations/financial_calculator.dart';
 import 'package:inv_tracker/features/investment/domain/entities/investment_entity.dart';
+import 'package:inv_tracker/features/investment/domain/entities/investment_valuation_snapshot.dart';
 import 'package:inv_tracker/features/investment/domain/entities/transaction_entity.dart';
 
 /// One open investment as it appears on the family handover sheet.
@@ -89,6 +90,7 @@ abstract final class HandoverSheetBuilder {
     required List<CashFlowEntity> cashFlows,
     required DateTime asOf,
     required bool includeAmounts,
+    Map<String, List<InvestmentValuationSnapshot>>? snapshots,
     String? familyNote,
   }) {
     final byInvestment = <String, List<CashFlowEntity>>{};
@@ -104,6 +106,7 @@ abstract final class HandoverSheetBuilder {
           byInvestment[i.id] ?? const [],
           asOf: asOf,
           includeAmounts: includeAmounts,
+          snapshots: snapshots,
         ),
     ]..sort(_byMaturity);
 
@@ -144,6 +147,7 @@ abstract final class HandoverSheetBuilder {
     List<CashFlowEntity> flows, {
     required DateTime asOf,
     required bool includeAmounts,
+    Map<String, List<InvestmentValuationSnapshot>>? snapshots,
   }) {
     final platform = i.platform?.trim();
     final notes = i.notes?.trim();
@@ -165,7 +169,12 @@ abstract final class HandoverSheetBuilder {
         final back = FinancialCalculator.calculateTotalReturned(principal);
         invested = FinancialCalculator.roundMoney(put - back);
       }
-      final v = CurrentValueCalculator.valuationOf(i, flows, asOf: asOf);
+      final v = CurrentValueCalculator.valuationOf(
+        i,
+        flows,
+        asOf: asOf,
+        snapshots: snapshots,
+      );
       if (v != null && v.currency == i.currency) {
         value = v.amount;
         valueDate = v.date;
@@ -182,7 +191,7 @@ abstract final class HandoverSheetBuilder {
       currentValue: value,
       valueDate: valueDate,
       valueIsEstimate: estimate,
-      notes: notes == null || notes.isEmpty ? null : notes,
+      notes: !includeAmounts || notes == null || notes.isEmpty ? null : notes,
     );
   }
 }

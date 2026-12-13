@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:inv_tracker/features/investment/domain/entities/investment_entity.dart';
+import 'package:inv_tracker/features/investment/domain/entities/investment_valuation_snapshot.dart';
 import 'package:inv_tracker/features/investment/domain/entities/transaction_entity.dart';
 import 'package:inv_tracker/features/settings/domain/handover_sheet_builder.dart';
 
@@ -147,5 +148,47 @@ void main() {
       includeAmounts: true,
     );
     expect(sheet.holdings.map((h) => h.name), ['Soon', 'Late', 'None']);
+  });
+
+  test('privacy mode leaves out investment notes, which can hold amounts', () {
+    final on = HandoverSheetBuilder.build(
+      investments: [inv('a', 'FD', notes: 'topped up 5L')],
+      cashFlows: const [],
+      asOf: asOf,
+      includeAmounts: true,
+    );
+    final off = HandoverSheetBuilder.build(
+      investments: [inv('a', 'FD', notes: 'topped up 5L')],
+      cashFlows: const [],
+      asOf: asOf,
+      includeAmounts: false,
+    );
+    expect(on.holdings.single.notes, 'topped up 5L');
+    expect(off.holdings.single.notes, isNull);
+  });
+
+  test('uses a valuation snapshot for a market-value holding', () {
+    final sheet = HandoverSheetBuilder.build(
+      investments: [inv('g', 'Gold', type: InvestmentType.gold)],
+      cashFlows: [cf('g', CashFlowType.invest, 100000)],
+      snapshots: {
+        'g': [
+          InvestmentValuationSnapshot(
+            id: 's1',
+            investmentId: 'g',
+            amount: 130000,
+            currency: 'INR',
+            effectiveDate: DateTime(2026, 12, 1),
+            kind: ValuationKind.marketValue,
+            provenance: ValuationProvenance.manual,
+            createdAt: DateTime(2026, 12, 1),
+          ),
+        ],
+      },
+      asOf: asOf,
+      includeAmounts: true,
+    );
+    expect(sheet.holdings.single.currentValue, 130000);
+    expect(sheet.holdings.single.valueIsEstimate, isFalse);
   });
 }

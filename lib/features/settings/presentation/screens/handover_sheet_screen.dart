@@ -9,6 +9,7 @@ import 'package:inv_tracker/core/theme/app_spacing.dart';
 import 'package:inv_tracker/core/theme/app_typography.dart';
 import 'package:inv_tracker/core/utils/app_feedback.dart';
 import 'package:inv_tracker/features/investment/domain/entities/investment_entity.dart';
+import 'package:inv_tracker/features/investment/domain/entities/investment_valuation_snapshot.dart';
 import 'package:inv_tracker/features/settings/data/services/handover_pdf_service.dart';
 import 'package:inv_tracker/features/settings/domain/handover_sheet_builder.dart';
 import 'package:inv_tracker/l10n/generated/app_localizations.dart';
@@ -45,11 +46,17 @@ class _HandoverSheetScreenState extends ConsumerState<HandoverSheetScreen> {
       final privacy = ref.read(privacyModeProvider);
       final investments = await repo.getAllInvestments();
       final flows = await repo.getAllCashFlows();
+      final snaps = await ref.read(valuationRepositoryProvider).getAll();
+      final snapshots = <String, List<InvestmentValuationSnapshot>>{};
+      for (final snap in snaps) {
+        snapshots.putIfAbsent(snap.investmentId, () => []).add(snap);
+      }
       final sheet = HandoverSheetBuilder.build(
         investments: investments,
         cashFlows: flows,
         asOf: DateTime.now(),
         includeAmounts: !privacy,
+        snapshots: snapshots,
         familyNote: _note.text,
       );
       final regular = await rootBundle.load('assets/fonts/Inter-Regular.ttf');
@@ -63,14 +70,21 @@ class _HandoverSheetScreenState extends ConsumerState<HandoverSheetScreen> {
         locale: Localizations.localeOf(context).toLanguageTag(),
       );
       final dir = await getTemporaryDirectory();
-      final file = File('${dir.path}/family_handover_sheet.pdf');
-      await file.writeAsBytes(bytes, flush: true);
-      await SharePlus.instance.share(
-        ShareParams(
-          files: [XFile(file.path, mimeType: 'application/pdf')],
-          subject: l10n.handoverPdfTitle,
-        ),
+      final file = File(
+        '${dir.path}/family_handover_sheet_${DateTime.now().millisecondsSinceEpoch}.pdf',
       );
+      await file.writeAsBytes(bytes, flush: true);
+      try {
+        await SharePlus.instance.share(
+          ShareParams(
+            files: [XFile(file.path, mimeType: 'application/pdf')],
+            subject: l10n.handoverPdfTitle,
+          ),
+        );
+      } finally {
+        // The app keeps no copy of a sheet that holds the user's holdings.
+        if (file.existsSync()) await file.delete();
+      }
     } catch (_) {
       // No details: the message would otherwise carry names or amounts.
       if (mounted) AppFeedback.showError(context, l10n.handoverFailed);
