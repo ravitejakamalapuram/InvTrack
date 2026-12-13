@@ -345,7 +345,7 @@ void main() {
             id,
             'u2',
             CashFlowType.income,
-            0.0125,
+            0.01255,
             DateTime(2025, 6, 1),
             currency: 'USD',
           ),
