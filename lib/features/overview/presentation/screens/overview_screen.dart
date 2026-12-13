@@ -26,6 +26,7 @@ import 'package:inv_tracker/features/investment/presentation/screens/add_investm
 import 'package:inv_tracker/features/investment/presentation/widgets/investment_list_enums.dart';
 import 'package:inv_tracker/features/tips/presentation/widgets/daily_tip_card.dart';
 import 'package:inv_tracker/features/tips/presentation/widgets/tips_bell_button.dart';
+import 'package:inv_tracker/features/overview/presentation/widgets/portfolio_value_history_card.dart';
 import 'package:inv_tracker/features/overview/presentation/widgets/hero_card.dart';
 import 'package:inv_tracker/features/portfolio_health/presentation/widgets/portfolio_health_dashboard_card.dart';
 import 'package:inv_tracker/features/overview/presentation/widgets/overview_analytics.dart';
@@ -327,6 +328,11 @@ class _OverviewScreenState extends ConsumerState<OverviewScreen> {
           currencyFormat,
           isDark,
         ),
+
+        SizedBox(height: AppSpacing.xl),
+
+        // Portfolio value at each month end (gaps where a value is missing)
+        PortfolioValueHistoryCard(currencyFormat: currencyFormat),
 
         SizedBox(height: AppSpacing.xl),
 

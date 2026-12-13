@@ -19,6 +19,23 @@ enum ValuationSource {
   outstandingPrincipal,
 }
 
+/// Whether an investment held anything on a day, and if so whether its value
+/// is known. See [CurrentValueCalculator.valuationOnDay].
+enum DayValuationState { notHeld, missing, valued }
+
+/// The value of one investment at the end of a day.
+class DayValuation {
+  final DayValuationState state;
+
+  /// Set only when [state] is [DayValuationState.valued].
+  final InvestmentValuation? valuation;
+
+  const DayValuation._(this.state, this.valuation);
+
+  static const notHeld = DayValuation._(DayValuationState.notHeld, null);
+  static const missing = DayValuation._(DayValuationState.missing, null);
+}
+
 /// A dated current value of one investment, in [currency].
 class InvestmentValuation {
   /// Not rounded: it is an input to XIRR, MOIC and return %. Round to the
@@ -287,6 +304,73 @@ class CurrentValueCalculator {
       snapshots: snapshots,
     );
     return valuation != null && valuation.needsNewerValue ? null : valuation;
+  }
+
+  /// What [investment] was worth at the end of the day [on], as
+  /// [valuationOf] would have said on that day: only cash flows and
+  /// snapshots dated on or before it count, and the investment's
+  /// current-value pair only once it is dated. For history (the portfolio
+  /// value chart); the current value itself comes from [valuationOf].
+  ///
+  /// An investment holds nothing before its first cash flow or dated value,
+  /// and a closed one holds nothing from the day it closed ([closedAt], or
+  /// its last cash flow when that is missing). Until then a closed
+  /// investment is valued as an open one. A held investment with no value
+  /// that day is [DayValuationState.missing], never zero (money rule 4).
+  /// [cashFlows] and [snapshots] may include other investments'; only this
+  /// investment's are used.
+  static DayValuation valuationOnDay(
+    InvestmentEntity investment,
+    List<CashFlowEntity> cashFlows, {
+    required DateTime on,
+    List<InvestmentValuationSnapshot> snapshots = const [],
+  }) {
+    final day = _dateOnly(on);
+    DateTime? lastFlow;
+    final flows = <CashFlowEntity>[];
+    for (final cf in cashFlows) {
+      if (cf.investmentId != investment.id) continue;
+      final d = _dateOnly(cf.date);
+      if (lastFlow == null || d.isAfter(lastFlow)) lastFlow = d;
+      if (!d.isAfter(day)) flows.add(cf);
+    }
+    final own = [
+      for (final s in snapshots)
+        if (ValuationSnapshotSelector.applies(
+              s,
+              investment.id,
+              investment.currency,
+            ) &&
+            !_dateOnly(s.effectiveDate).isAfter(day))
+          s,
+    ];
+    if (flows.isEmpty && own.isEmpty) return DayValuation.notHeld;
+    if (investment.isClosed) {
+      final closedAt = investment.closedAt;
+      final closeDay = closedAt != null ? _dateOnly(closedAt) : lastFlow;
+      if (closeDay == null || !day.isBefore(closeDay)) {
+        return DayValuation.notHeld;
+      }
+    }
+
+    final compatDate = investment.currentValueDate;
+    final compatApplies =
+        compatDate != null && !_dateOnly(compatDate).isAfter(day);
+    final asOpen = _withCurrentValue(
+      investment,
+      compatApplies ? investment.currentValue : null,
+      compatApplies ? compatDate : null,
+      status: InvestmentStatus.open,
+    );
+    final valuation = valuationOf(
+      asOpen,
+      flows,
+      asOf: day,
+      snapshots: {investment.id: own},
+    );
+    return valuation == null
+        ? DayValuation.missing
+        : DayValuation._(DayValuationState.valued, valuation);
   }
 
   /// The market value of [investment] that a buy or a sale has made out of
@@ -582,12 +666,13 @@ class CurrentValueCalculator {
   static InvestmentEntity _withCurrentValue(
     InvestmentEntity investment,
     double? value,
-    DateTime? date,
-  ) => InvestmentEntity(
+    DateTime? date, {
+    InvestmentStatus? status,
+  }) => InvestmentEntity(
     id: investment.id,
     name: investment.name,
     type: investment.type,
-    status: investment.status,
+    status: status ?? investment.status,
     createdAt: investment.createdAt,
     closedAt: investment.closedAt,
     updatedAt: investment.updatedAt,

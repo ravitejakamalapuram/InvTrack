@@ -1,0 +1,202 @@
+// The "Portfolio value over time" card: gaps are explained, not drawn as
+// zero; notes appear only when they apply; privacy mode hides every amount,
+// including the screen reader label (money rule 8).
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:intl/intl.dart';
+import 'package:inv_tracker/core/providers/privacy_mode_provider.dart';
+import 'package:inv_tracker/core/utils/accessibility_utils.dart';
+import 'package:inv_tracker/features/investment/presentation/providers/investment_providers.dart';
+import 'package:inv_tracker/features/overview/presentation/providers/portfolio_value_history_provider.dart';
+import 'package:inv_tracker/features/overview/presentation/widgets/portfolio_value_history_card.dart';
+import 'package:inv_tracker/l10n/generated/app_localizations.dart';
+
+import '../../../investment/valuation/valuation_fixtures.dart';
+
+class _PrivacyOff extends PrivacyModeNotifier {
+  @override
+  bool build() => false;
+}
+
+class _PrivacyOn extends PrivacyModeNotifier {
+  @override
+  bool build() => true;
+}
+
+PortfolioValueChartPoint _p(
+  DateTime date,
+  double? value, {
+  bool isToday = false,
+  bool isEstimate = false,
+}) => PortfolioValueChartPoint(
+  date: date,
+  isToday: isToday,
+  value: value,
+  isEstimate: isEstimate,
+);
+
+/// [months] month ends from Jan 2025 with values, then today.
+List<PortfolioValueChartPoint> _points(int months, {double today = 500000}) => [
+  for (var i = 0; i < months; i++)
+    _p(DateTime(2025, i + 2, 0), 100000.0 + i * 1000),
+  _p(DateTime(2026, 4, 20), today, isToday: true),
+];
+
+Future<void> _pump(
+  WidgetTester tester,
+  PortfolioValueSeries series, {
+  bool privacy = false,
+  bool archived = false,
+}) async {
+  await tester.pumpWidget(
+    ProviderScope(
+      overrides: [
+        privacyModeProvider.overrideWith(
+          privacy ? _PrivacyOn.new : _PrivacyOff.new,
+        ),
+        portfolioValueHistoryProvider.overrideWith((ref) async => series),
+        archivedInvestmentsProvider.overrideWith(
+          (ref) => Stream.value(archived ? [testInvestment('x')] : []),
+        ),
+      ],
+      child: MaterialApp(
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: Scaffold(
+          body: SingleChildScrollView(
+            child: PortfolioValueHistoryCard(
+              currencyFormat: NumberFormat.currency(
+                locale: 'en_IN',
+                symbol: '₹',
+                decimalDigits: 0,
+              ),
+            ),
+          ),
+        ),
+      ),
+    ),
+  );
+  await tester.pumpAndSettle();
+}
+
+String _spoken(double amount) =>
+    AccessibilityUtils.formatCurrencyForScreenReader(
+      amount,
+      '₹',
+      locale: 'en_IN',
+    ).trim();
+
+void main() {
+  testWidgets('is hidden while nothing has been held', (tester) async {
+    await _pump(tester, PortfolioValueSeries.empty);
+    expect(find.text('Portfolio value over time'), findsNothing);
+  });
+
+  testWidgets('shows the chart with the notes that apply', (tester) async {
+    final handle = tester.ensureSemantics();
+    await _pump(
+      tester,
+      PortfolioValueSeries(
+        points: [
+          _p(DateTime(2026, 1, 31), null),
+          _p(DateTime(2026, 2, 28), null),
+          _p(DateTime(2026, 3, 31), 400000, isEstimate: true),
+          _p(DateTime(2026, 4, 20), 1240000, isToday: true),
+        ],
+        convertedAtTodaysRates: true,
+      ),
+      archived: true,
+    );
+    expect(find.text('Portfolio value over time'), findsOneWidget);
+    expect(
+      find.text('Value at each month end. It includes money you added.'),
+      findsOneWidget,
+    );
+    expect(
+      find.text(
+        '2 months have no value: an investment had no dated value then. '
+        'Add one from its value history to fill the gaps.',
+      ),
+      findsOneWidget,
+    );
+    expect(
+      find.text('Includes estimates for deposits and lending.'),
+      findsOneWidget,
+    );
+    expect(find.text('Other currencies at today’s rates.'), findsOneWidget);
+    expect(find.text('Archived investments are not included.'), findsOneWidget);
+    expect(find.text('Today'), findsOneWidget);
+    expect(
+      find.bySemanticsLabel(
+        'Portfolio value over time. 4 points. Latest: ${_spoken(1240000)}.',
+      ),
+      findsOneWidget,
+    );
+    // Four months: no range chips.
+    expect(find.byType(ChoiceChip), findsNothing);
+    handle.dispose();
+  });
+
+  testWidgets('leaves out the notes that do not apply', (tester) async {
+    await _pump(
+      tester,
+      PortfolioValueSeries(points: _points(3), convertedAtTodaysRates: false),
+    );
+    expect(find.textContaining('no value'), findsNothing);
+    expect(find.textContaining('estimates'), findsNothing);
+    expect(find.textContaining('rates'), findsNothing);
+    expect(find.textContaining('Archived'), findsNothing);
+  });
+
+  testWidgets('privacy mode hides every amount', (tester) async {
+    final handle = tester.ensureSemantics();
+    await _pump(
+      tester,
+      PortfolioValueSeries(points: _points(3), convertedAtTodaysRates: false),
+      privacy: true,
+    );
+    expect(
+      find.bySemanticsLabel(
+        'Portfolio value over time. 4 points. Latest: Hidden amount.',
+      ),
+      findsOneWidget,
+    );
+    expect(find.textContaining('₹'), findsNothing);
+    handle.dispose();
+  });
+
+  testWidgets('shows amounts on the axis outside privacy mode', (tester) async {
+    await _pump(
+      tester,
+      PortfolioValueSeries(points: _points(3), convertedAtTodaysRates: false),
+    );
+    expect(find.textContaining('₹'), findsWidgets);
+  });
+
+  testWidgets('1Y shows the last 13 points; All shows every one', (
+    tester,
+  ) async {
+    final handle = tester.ensureSemantics();
+    await _pump(
+      tester,
+      PortfolioValueSeries(points: _points(15), convertedAtTodaysRates: false),
+    );
+    final latest = _spoken(500000);
+    expect(
+      find.bySemanticsLabel(
+        'Portfolio value over time. 13 points. Latest: $latest.',
+      ),
+      findsOneWidget,
+    );
+    await tester.tap(find.text('All'));
+    await tester.pumpAndSettle();
+    expect(
+      find.bySemanticsLabel(
+        'Portfolio value over time. 16 points. Latest: $latest.',
+      ),
+      findsOneWidget,
+    );
+    handle.dispose();
+  });
+}
