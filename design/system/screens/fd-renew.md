@@ -31,8 +31,8 @@ New maturity: Dec 13, 2027
 ```
 
 - Saving keeps the same investment. It records the payout as a RETURN and the renewed amount as an INVEST, both dated the maturity date, and moves the start date, tenure, maturity date and rate to the new term. All of it is one write.
-- The same-day RETURN and INVEST net out in XIRR and in paid-in capital (CALC-07), so the renewal does not inflate "invested" or lower the multiple.
-- The estimate of the current value restarts from the renewed amount at the new rate.
+- The same-day RETURN and INVEST net out in XIRR and in paid-in capital (MOIC, absolute return; CALC-07). The gross "Invested" total still counts the renewed amount again (pre-existing CALC-07 behaviour, follow-up).
+- A manual current value is cleared (it is of the old term). The estimate restarts from the renewed amount at the new rate.
 - In privacy mode the prefilled amounts are left empty.
 - After saving, the investment page closes (it holds the old term) and the list shows the new maturity.
 - Amounts are in the investment's currency, shown as its symbol next to each field.

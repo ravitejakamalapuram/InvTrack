@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:inv_tracker/core/calculations/investment_projector.dart';
+import 'package:inv_tracker/core/utils/amount_input.dart';
 import 'package:inv_tracker/core/utils/date_utils.dart';
 import 'package:inv_tracker/features/investment/domain/services/investment_renewal.dart';
 import 'package:inv_tracker/l10n/generated/app_localizations.dart';
@@ -21,6 +22,7 @@ Future<RenewalInput?> showRenewFdSheet(
   BuildContext context, {
   required DateTime maturityDate,
   required String currencySymbol,
+  required String locale,
   required double? paidOutGuess,
   required double? currentRate,
   required int? currentTenureMonths,
@@ -32,6 +34,7 @@ Future<RenewalInput?> showRenewFdSheet(
     builder: (context) => _RenewFdSheet(
       maturityDate: maturityDate,
       currencySymbol: currencySymbol,
+      locale: locale,
       paidOutGuess: hideGuess ? null : paidOutGuess,
       currentRate: currentRate,
       currentTenureMonths: currentTenureMonths,
@@ -42,6 +45,7 @@ Future<RenewalInput?> showRenewFdSheet(
 class _RenewFdSheet extends StatefulWidget {
   final DateTime maturityDate;
   final String currencySymbol;
+  final String locale;
   final double? paidOutGuess;
   final double? currentRate;
   final int? currentTenureMonths;
@@ -49,6 +53,7 @@ class _RenewFdSheet extends StatefulWidget {
   const _RenewFdSheet({
     required this.maturityDate,
     required this.currencySymbol,
+    required this.locale,
     required this.paidOutGuess,
     required this.currentRate,
     required this.currentTenureMonths,
@@ -65,19 +70,18 @@ class _RenewFdSheetState extends State<_RenewFdSheet> {
   late final TextEditingController _tenure;
   bool _invalid = false;
 
-  static String _plain(double v) =>
-      v == v.roundToDouble() ? v.toStringAsFixed(0) : v.toStringAsFixed(2);
-
   @override
   void initState() {
     super.initState();
     final guess = widget.paidOutGuess == null
         ? ''
-        : _plain(widget.paidOutGuess!);
+        : amountInputText(widget.paidOutGuess!, widget.locale);
     _paidOut = TextEditingController(text: guess);
     _renewed = TextEditingController(text: guess);
     _rate = TextEditingController(
-      text: widget.currentRate == null ? '' : _plain(widget.currentRate!),
+      text: widget.currentRate == null
+          ? ''
+          : amountInputText(widget.currentRate!, widget.locale),
     );
     _tenure = TextEditingController(
       text: widget.currentTenureMonths?.toString() ?? '',
@@ -95,8 +99,10 @@ class _RenewFdSheetState extends State<_RenewFdSheet> {
     super.dispose();
   }
 
+  // Locale-aware: "7,1" is 7.1, and an ambiguous "75,000" is refused rather
+  // than saved 100 or 1000 times off.
   double? _number(TextEditingController c) =>
-      double.tryParse(c.text.trim().replaceAll(',', ''));
+      parseAmountInput(c.text, widget.locale);
 
   void _submit() {
     final paid = _number(_paidOut);

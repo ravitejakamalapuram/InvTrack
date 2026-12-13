@@ -11,6 +11,7 @@ void main() {
     WidgetTester tester, {
     double? guess = 107186,
     bool hide = false,
+    String locale = 'en_IN',
   }) async {
     result = null;
     closed = false;
@@ -26,6 +27,7 @@ void main() {
                   context,
                   maturityDate: DateTime(2026, 12, 13),
                   currencySymbol: '₹',
+                  locale: locale,
                   paidOutGuess: guess,
                   currentRate: 7,
                   currentTenureMonths: 12,
@@ -105,5 +107,43 @@ void main() {
     await tester.pumpAndSettle();
     expect(closed, isTrue);
     expect(result, isNull);
+  });
+
+  testWidgets('a comma keyboard: 7,1 is 7.1 and 1500,50 is 1500.50, not 71 '
+      'or 150050', (tester) async {
+    await open(tester, guess: null, locale: 'de_DE');
+    await tester.enterText(
+      find.widgetWithText(TextField, 'Paid out at maturity'),
+      '1500,50',
+    );
+    await tester.enterText(
+      find.widgetWithText(TextField, 'Amount renewed'),
+      '1500,50',
+    );
+    await tester.enterText(
+      find.widgetWithText(TextField, 'New rate (% p.a.)'),
+      '7,1',
+    );
+    await tester.tap(find.widgetWithText(FilledButton, 'Renew'));
+    await tester.pumpAndSettle();
+    expect(result, (
+      maturityAmount: 1500.5,
+      renewedAmount: 1500.5,
+      ratePercent: 7.1,
+      tenureMonths: 12,
+    ));
+  });
+
+  testWidgets('an ambiguous 75,000 in de_DE is refused, not saved as 75', (
+    tester,
+  ) async {
+    await open(tester, guess: null, locale: 'de_DE');
+    for (final label in ['Paid out at maturity', 'Amount renewed']) {
+      await tester.enterText(find.widgetWithText(TextField, label), '75,000');
+    }
+    await tester.tap(find.widgetWithText(FilledButton, 'Renew'));
+    await tester.pumpAndSettle();
+    expect(closed, isFalse);
+    expect(find.textContaining('Enter both amounts'), findsOneWidget);
   });
 }

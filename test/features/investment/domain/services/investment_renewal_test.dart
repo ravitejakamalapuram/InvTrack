@@ -13,6 +13,7 @@ InvestmentEntity _fd({
   DateTime? maturityDate,
   bool noMaturity = false,
   String currency = 'INR',
+  bool currencyAssumed = false,
 }) => InvestmentEntity(
   id: 'fd-1',
   name: 'SBI FD',
@@ -30,6 +31,9 @@ InvestmentEntity _fd({
   autoRenewal: false,
   platform: 'SBI',
   currency: currency,
+  currencyAssumed: currencyAssumed,
+  currentValue: 107000,
+  currentValueDate: DateTime(2026, 12, 1),
 );
 
 InvestmentRenewal _plan(
@@ -75,6 +79,13 @@ void main() {
           today: DateTime(2026, 12, 13, 0, 1),
         ),
         isTrue,
+      );
+    });
+
+    test('not for a record whose currency is only assumed (A03-F1)', () {
+      expect(
+        InvestmentRenewal.canRenew(_fd(currencyAssumed: true), today: today),
+        isFalse,
       );
     });
 
@@ -131,6 +142,12 @@ void main() {
       expect(renewed.maturityDate, DateTime(2028, 12, 13));
       expect(renewed.expectedRate, 6.5);
       expect(renewed.updatedAt, _now);
+    });
+
+    test('clears the old term\'s manual current value', () {
+      final renewed = _plan(_fd()).renewed;
+      expect(renewed.currentValue, isNull);
+      expect(renewed.currentValueDate, isNull);
     });
 
     test('keeps everything else, the same investment', () {

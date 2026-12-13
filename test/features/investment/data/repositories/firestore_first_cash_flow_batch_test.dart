@@ -455,7 +455,7 @@ void main() {
         investment(),
         firstFlow(),
       );
-      // A current value the user saved; the renewal must not touch it.
+      // A current value of the old term; the renewal clears it.
       firestore.data['investments']!['inv-1']!['currentValue'] = 107000.0;
     }
 
@@ -484,7 +484,8 @@ void main() {
       expect(stored['tenureMonths'], 12);
       expect(stored['expectedRate'], 6.5);
       expect(stored['name'], 'HDFC FD');
-      expect(stored['currentValue'], 107000.0);
+      expect(stored['currentValue'], isNull, reason: 'cleared with the term');
+      expect(stored['currentValueDate'], isNull);
       final flows = firestore.of('cashflows');
       expect(flows['cf-ret']!['type'], 'RETURN');
       expect(flows['cf-ret']!['amount'], 107186);

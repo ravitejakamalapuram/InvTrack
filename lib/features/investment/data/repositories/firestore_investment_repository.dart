@@ -896,8 +896,8 @@ class FirestoreInvestmentRepository implements InvestmentRepository {
         throw ArgumentError('A renewal flow belongs to another investment');
       }
     }
-    // Only the term moves: the rest of the record, a current value included,
-    // stays as stored. Same mappers as every other write.
+    // Only the term moves and the old term's current value goes: the rest of
+    // the record stays as stored. Same mappers as every other write.
     final fields = investmentToFirestore(renewed);
     final batch = _firestore.batch()
       ..update(_investmentsRef.doc(renewed.id), {
@@ -909,6 +909,9 @@ class FirestoreInvestmentRepository implements InvestmentRepository {
           'updatedAt',
         ])
           key: fields[key],
+        // The value is of the old term (see InvestmentRenewal).
+        'currentValue': null,
+        'currentValueDate': null,
       })
       ..set(_cashFlowsRef.doc(payout.id), _cashFlowToFirestore(payout))
       ..set(_cashFlowsRef.doc(reinvest.id), _cashFlowToFirestore(reinvest));

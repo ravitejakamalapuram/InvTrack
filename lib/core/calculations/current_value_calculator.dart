@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:inv_tracker/core/calculations/financial_calculator.dart';
 import 'package:inv_tracker/core/calculations/valuation_snapshot_selector.dart';
 import 'package:inv_tracker/features/investment/domain/entities/investment_entity.dart';
+import 'package:inv_tracker/features/investment/domain/models/investment_form_config.dart';
 import 'package:inv_tracker/features/investment/domain/entities/investment_valuation_snapshot.dart';
 import 'package:inv_tracker/features/investment/domain/entities/transaction_entity.dart';
 
@@ -744,6 +745,11 @@ class CurrentValueCalculator {
     InvestmentEntity investment,
     List<CashFlowEntity> flows,
   ) {
+    // Only deposits renew, and a same-day RETURN and INVEST on a P2P or bond
+    // start (a refund of unallocated funds) is not a renewal.
+    if (!InvestmentFormConfig.forType(investment.type).showAutoRenewal) {
+      return flows;
+    }
     final start = investment.startDate;
     if (start == null) return flows;
     final day = _dateOnly(start);

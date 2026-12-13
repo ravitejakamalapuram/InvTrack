@@ -373,6 +373,7 @@ class FakeInvestmentRepository implements InvestmentRepository {
       maturityDate: renewed.maturityDate,
       expectedRate: renewed.expectedRate,
       updatedAt: renewed.updatedAt,
+      clearCurrentValue: true,
     );
     for (final flow in [payout, reinvest]) {
       _cashFlows

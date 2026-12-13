@@ -18,12 +18,13 @@ final _firstStart = DateTime(2025, 12, 13);
 final _renewal = DateTime(2026, 12, 13);
 
 InvestmentEntity _fd({
+  InvestmentType type = InvestmentType.fixedDeposit,
   DateTime? startDate,
   InterestPayoutMode payout = InterestPayoutMode.cumulative,
 }) => InvestmentEntity(
   id: 'fd',
   name: 'fd',
-  type: InvestmentType.fixedDeposit,
+  type: type,
   status: InvestmentStatus.open,
   createdAt: DateTime(2025),
   updatedAt: DateTime(2026),
@@ -113,6 +114,26 @@ void main() {
       expect(
         _value(_fd(startDate: _renewal), flows),
         closeTo(110688.071805, 0.005),
+      );
+    });
+
+    test('a P2P refund on its start date is not a renewal', () {
+      // INVEST 1,00,000 and a same-day RETURN of 10,000 (unallocated funds
+      // refunded): 90,000 stays outstanding, as before.
+      final flows = [
+        _flow(CashFlowType.invest, 100000, _renewal),
+        _flow(CashFlowType.returnFlow, 10000, _renewal),
+      ];
+      expect(
+        _value(
+          _fd(
+            type: InvestmentType.p2pLending,
+            startDate: _renewal,
+            payout: InterestPayoutMode.periodic,
+          ),
+          flows,
+        ),
+        90000.0,
       );
     });
   });

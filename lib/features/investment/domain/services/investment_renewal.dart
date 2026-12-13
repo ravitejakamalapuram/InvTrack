@@ -10,12 +10,13 @@ import 'package:inv_tracker/features/investment/domain/models/investment_form_co
 ///
 /// The renewal is recorded on the maturity day as a RETURN of what matured
 /// and an INVEST of what was renewed, and that day becomes the new start
-/// date. XIRR and paid-in capital net the same-day pair (CALC-07), so a
-/// renewal neither inflates "invested" nor lowers the multiple, and the
-/// current-value estimate restarts from the renewed amount at the new rate.
+/// date. XIRR and paid-in capital (MOIC, absolute return) net the same-day
+/// pair (CALC-07). The gross "Invested" total (hero, cards, Cash Out) does
+/// not, so it grows by the renewed amount. A manual current value is cleared,
+/// and the estimate restarts from the renewed amount at the new rate.
 class InvestmentRenewal {
   /// The investment with the new term: start date, tenure, maturity date and
-  /// rate. Everything else is kept.
+  /// rate, and no manual current value. Everything else is kept.
   final InvestmentEntity renewed;
 
   /// RETURN of what the deposit paid at maturity.
@@ -38,8 +39,11 @@ class InvestmentRenewal {
   /// maturity day. Dates compare as dates (money rule 5).
   static bool canRenew(InvestmentEntity investment, {required DateTime today}) {
     final maturity = investment.maturityDate;
+    // A record whose currency was assumed is stamped only after the user
+    // confirms it (A03-F1), so new flows are not written to it yet.
     return investment.isOpen &&
         !investment.isArchived &&
+        !investment.currencyAssumed &&
         InvestmentFormConfig.forType(investment.type).showAutoRenewal &&
         maturity != null &&
         !_dateOnly(maturity).isAfter(_dateOnly(today));
@@ -109,6 +113,9 @@ class InvestmentRenewal {
         ),
         expectedRate: ratePercent,
         updatedAt: now,
+        // The user's value is of the old term; it would count what the
+        // payout already returned a second time. The estimate takes over.
+        clearCurrentValue: true,
       ),
       payout: flow(CashFlowType.returnFlow, paid),
       reinvest: flow(CashFlowType.invest, again),

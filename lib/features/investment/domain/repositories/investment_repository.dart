@@ -191,8 +191,8 @@ abstract class InvestmentRepository {
   /// Saves a renewal (see InvestmentRenewal) in ONE batch: the new term of
   /// [renewed] (start date, tenure, maturity date, rate) and its [payout] and
   /// [reinvest] flows land together or not at all, and a retry with the same
-  /// ids leaves exactly one of each. Nothing else on the investment is
-  /// written, so a current value saved meanwhile is kept.
+  /// ids leaves exactly one of each. The investment's manual current value is
+  /// cleared (it was of the old term); nothing else on it is written.
   ///
   /// Returns true when the server confirmed within the write timeout, and
   /// false when the write is pending in the local cache. Throws when the write

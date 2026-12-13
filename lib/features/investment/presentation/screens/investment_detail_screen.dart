@@ -781,10 +781,13 @@ class _InvestmentDetailScreenState extends ConsumerState<InvestmentDetailScreen>
 
   /// Asks for the new term and renews the matured deposit in one write. The
   /// screen then closes, like closing does: it holds the old term.
+  bool _renewing = false;
+
   Future<void> _renewInvestment(
     List<CashFlowEntity> cashFlows,
     bool isPrivacyMode,
   ) async {
+    if (_renewing) return;
     final investment = widget.investment;
     final maturity = investment.maturityDate;
     if (maturity == null) return;
@@ -802,6 +805,7 @@ class _InvestmentDetailScreenState extends ConsumerState<InvestmentDetailScreen>
       context,
       maturityDate: maturity,
       currencySymbol: getCurrencySymbol(investment.currency),
+      locale: getCurrencyLocale(investment.currency),
       paidOutGuess: guess != null && guess.currency == investment.currency
           ? MoneyPrecision.round(
               guess.amount,
@@ -813,6 +817,7 @@ class _InvestmentDetailScreenState extends ConsumerState<InvestmentDetailScreen>
       hideGuess: isPrivacyMode,
     );
     if (input == null || !mounted) return;
+    _renewing = true;
     try {
       await ref
           .read(investmentNotifierProvider.notifier)
@@ -830,6 +835,8 @@ class _InvestmentDetailScreenState extends ConsumerState<InvestmentDetailScreen>
       if (mounted) {
         messenger.showSnackBar(SnackBar(content: Text(l10n.renewFailed)));
       }
+    } finally {
+      _renewing = false;
     }
   }
 

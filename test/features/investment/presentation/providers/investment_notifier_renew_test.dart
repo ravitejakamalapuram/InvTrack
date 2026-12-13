@@ -137,7 +137,8 @@ void main() {
     expect(fd.maturityDate, DateTime(2027, 12, 13));
     expect(fd.expectedRate, 6.5);
     expect(fd.isOpen, isTrue);
-    expect(fd.currentValue, 107000, reason: 'kept, not cleared');
+    expect(fd.currentValue, isNull, reason: 'the old term\'s value is cleared');
+    expect(fd.currentValueDate, isNull);
     final flows = repo.cashFlows.where((cf) => cf.id != 'cf-0').toList()
       ..sort((a, b) => a.type.index.compareTo(b.type.index));
     expect(
