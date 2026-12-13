@@ -289,5 +289,110 @@ void main() {
         DateTime(2022, 4, 1),
       ]);
     });
+
+    test('the money decides the year, not when close was tapped', () {
+      // Matured 28 Mar 2026, marked closed on 5 Apr 2026.
+      final fd = _inv(
+        'fd',
+        status: InvestmentStatus.closed,
+        closedAt: DateTime(2026, 4, 5),
+      );
+      final flows = [
+        _cf('fd', CashFlowType.invest, 100000, DateTime(2025, 3, 28)),
+        _cf('fd', CashFlowType.returnFlow, 107000, DateTime(2026, 3, 28)),
+      ];
+      TaxYearStatement fy(int year) => TaxYearStatement.build(
+        fyStart: DateTime(year, 4, 1),
+        investments: [fd],
+        cashFlows: flows,
+        today: _today,
+      );
+      expect(fy(2025).interestOnClosing, 7000.0);
+      expect(fy(2025).rows.single.closedOn, DateTime(2026, 3, 28));
+      expect(fy(2026).rows, isEmpty);
+    });
+
+    test('a back-filled bond that ended in 2023 lands in FY 2023-24', () {
+      final bond = _inv(
+        'b',
+        type: InvestmentType.bonds,
+        status: InvestmentStatus.closed,
+        closedAt: DateTime(2026, 12, 1),
+      );
+      final flows = [
+        _cf('b', CashFlowType.invest, 10000, DateTime(2021, 6, 1)),
+        _cf('b', CashFlowType.returnFlow, 12000, DateTime(2023, 6, 1)),
+      ];
+      expect(
+        TaxYearStatement.build(
+          fyStart: DateTime(2023, 4, 1),
+          investments: [bond],
+          cashFlows: flows,
+          today: _today,
+        ).interestOnClosing,
+        2000.0,
+      );
+      expect(
+        TaxYearStatement.build(
+          fyStart: DateTime(2026, 4, 1),
+          investments: [bond],
+          cashFlows: flows,
+          today: _today,
+        ).rows,
+        isEmpty,
+      );
+    });
+
+    test('a fee booked after the year does not change its closing result', () {
+      final g = _inv(
+        'g',
+        type: InvestmentType.gold,
+        status: InvestmentStatus.closed,
+      );
+      final s = TaxYearStatement.build(
+        fyStart: DateTime(2025, 4, 1),
+        investments: [g],
+        cashFlows: [
+          _cf('g', CashFlowType.invest, 1000, DateTime(2024, 1, 1)),
+          _cf('g', CashFlowType.returnFlow, 1500, DateTime(2026, 3, 31)),
+          _cf('g', CashFlowType.fee, 50, DateTime(2026, 4, 1)),
+        ],
+        today: _today,
+      );
+      expect(s.rows.single.closingResult, 500.0);
+    });
+
+    test('flows of unknown investments are left out of both files', () {
+      final s = TaxYearStatement.build(
+        fyStart: DateTime(2025, 4, 1),
+        investments: [_inv('a')],
+        cashFlows: [
+          _cf('a', CashFlowType.income, 10, DateTime(2025, 5, 1)),
+          _cf('gone', CashFlowType.income, 99, DateTime(2025, 5, 1)),
+        ],
+        today: _today,
+      );
+      expect(s.flows, hasLength(1));
+      expect(s.flows.fold<double>(0, (t, f) => t + f.amount), s.income);
+    });
+
+    test('coveredInvestmentIds is the year\'s flows and closings', () {
+      final ids = TaxYearStatement.coveredInvestmentIds(
+        fyStart: DateTime(2025, 4, 1),
+        investments: [
+          _inv('in'),
+          _inv('out'),
+          _inv('closed', status: InvestmentStatus.closed),
+        ],
+        cashFlows: [
+          _cf('in', CashFlowType.income, 1, DateTime(2025, 4, 1)),
+          _cf('out', CashFlowType.income, 1, DateTime(2019, 4, 1)),
+          _cf('closed', CashFlowType.invest, 1, DateTime(2020, 1, 1)),
+          _cf('closed', CashFlowType.returnFlow, 1, DateTime(2025, 6, 1)),
+        ],
+        today: _today,
+      );
+      expect(ids, {'in', 'closed'});
+    });
   });
 }

@@ -216,6 +216,7 @@ void main() {
       '12.50',
       'USD',
       '1000.00',
+      '',
       "'=HYPERLINK(\"x\")",
     ]);
     expect(rows[2].sublist(0, 7), [
@@ -248,6 +249,28 @@ void main() {
         service().buildCsv(fyStart: DateTime(2025, 4, 1), currency: 'INR'),
         throwsA(isA<CurrencyConversionException>()),
       );
+    },
+  );
+
+  test(
+    'a missing rate on another year\'s flow does not block this year',
+    () async {
+      await repo.createInvestment(_inv('eu', 'EU', currency: 'EUR'));
+      await repo.addCashFlow(
+        _cf(
+          '6',
+          'eu',
+          CashFlowType.income,
+          1,
+          DateTime(2019, 5, 1),
+          currency: 'EUR',
+        ),
+      );
+      final files = await service().buildCsv(
+        fyStart: DateTime(2025, 4, 1),
+        currency: 'INR',
+      );
+      expect(files.summary, isNot(contains('EU,')));
     },
   );
 

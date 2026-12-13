@@ -6,6 +6,7 @@ import 'package:inv_tracker/core/calculations/modules/currency_module.dart';
 import 'package:inv_tracker/core/services/currency_conversion_service.dart';
 import 'package:inv_tracker/core/utils/batch_currency_converter.dart';
 import 'package:inv_tracker/core/utils/csv_utils.dart';
+import 'package:inv_tracker/core/utils/financial_year.dart';
 import 'package:inv_tracker/features/investment/domain/entities/investment_entity.dart';
 import 'package:inv_tracker/features/investment/domain/entities/transaction_entity.dart';
 import 'package:inv_tracker/features/investment/domain/repositories/investment_repository.dart';
@@ -57,6 +58,14 @@ abstract final class TaxYearCsv {
     const closingNote =
         'Profit or loss on closing covers the whole holding; income was '
         'reported in the years it was received.';
+    const kindNote =
+        'The kind is a guess from the investment type. Interest on a '
+        'cumulative deposit or bond may be taxable each year as it accrues, '
+        'and interest paid back inside RETURN shows only when the investment '
+        'closes; check both with your CA.';
+    const assumedNote =
+        'Transactions marked "Currency assumed" in the transactions file were '
+        'saved without a currency and are treated as your base currency.';
     const tdsNote =
         'Tax deducted at source (TDS) is not recorded in InvTrack. Check '
         'Form 26AS or AIS.';
@@ -122,6 +131,8 @@ abstract final class TaxYearCsv {
       ..add([yearNote])
       ..add([rateNote])
       ..add([closingNote])
+      ..add([kindNote])
+      ..add([assumedNote])
       ..add([tdsNote])
       ..add(['This is a record of your transactions, not tax advice.']);
     return Csv().encoder.convert(rows);
@@ -143,6 +154,7 @@ abstract final class TaxYearCsv {
         'Amount',
         'Currency',
         'Amount ($currency)',
+        'Currency assumed',
         'Notes',
       ],
     ];
@@ -155,8 +167,9 @@ abstract final class TaxYearCsv {
         CsvUtils.sanitizeField(inv?.platform ?? ''),
         _type(flow.type),
         _money(original.amount),
-        original.currency,
+        CsvUtils.sanitizeField(original.currency),
         _money(flow.amount),
+        original.currencyAssumed ? 'Yes' : '',
         CsvUtils.sanitizeField(original.notes ?? ''),
       ]);
     }
@@ -207,12 +220,31 @@ class TaxYearExportService {
     required String currency,
   }) async {
     final data = await _load();
-    final converted = await _convertToBase(data.flows);
-    final statement = TaxYearStatement.build(
+    final today = _now();
+    // Convert only what this year needs: the flows, up to the year's end,
+    // of the investments it covers.
+    final covered = TaxYearStatement.coveredInvestmentIds(
       fyStart: fyStart,
       investments: data.investments,
+      cashFlows: data.flows,
+      today: today,
+    );
+    final end = DateTime(FinancialYear.startOf(fyStart).year + 1, 4);
+    final needed = [
+      for (final f in data.flows)
+        if (covered.contains(f.investmentId) &&
+            DateTime(f.date.year, f.date.month, f.date.day).isBefore(end))
+          f,
+    ];
+    final converted = await _convertToBase(needed);
+    final statement = TaxYearStatement.build(
+      fyStart: fyStart,
+      investments: [
+        for (final i in data.investments)
+          if (covered.contains(i.id)) i,
+      ],
       cashFlows: converted,
-      today: _now(),
+      today: today,
     );
     return (
       summary: TaxYearCsv.summary(statement, currency),

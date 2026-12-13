@@ -179,7 +179,16 @@ class TaxYearStatement {
       if (closedInYear) {
         var lifetimeIn = 0.0, lifetimeOut = 0.0;
         DateTime? firstInvest;
+        // Only flows up to the end of the year: a later correction must not
+        // change a year already filed.
         for (final flow in all) {
+          if (!DateTime(
+            flow.date.year,
+            flow.date.month,
+            flow.date.day,
+          ).isBefore(end)) {
+            continue;
+          }
           switch (flow.type) {
             case CashFlowType.invest:
               lifetimeOut += flow.amount;
@@ -225,9 +234,13 @@ class TaxYearStatement {
       ),
     );
 
+    // Only flows of the listed investments, so the two files reconcile.
+    final known = {for (final i in investments) i.id};
     final inYear = [
       for (final flow in settled)
-        if (FinancialYear.contains(start, end, flow.date)) flow,
+        if (known.contains(flow.investmentId) &&
+            FinancialYear.contains(start, end, flow.date))
+          flow,
     ]..sort((a, b) => a.date.compareTo(b.date));
 
     return TaxYearStatement(start: start, end: end, rows: rows, flows: inYear);
@@ -245,22 +258,67 @@ class TaxYearStatement {
     return years;
   }
 
-  /// When a closed investment closed, date-only: its close date, or for an
-  /// older record without one, its last flow. Null while it is open.
+  /// When a closed investment closed, date-only, or null while it is open.
+  ///
+  /// The money decides the year, not the moment the user tapped close
+  /// (`closedAt` is a server timestamp and can be days or years late): the
+  /// last RETURN, else the last flow. `closedAt` is used only when there are
+  /// no flows.
   static DateTime? _closedOn(
     InvestmentEntity investment,
     List<CashFlowEntity> flows,
   ) {
     if (investment.status != InvestmentStatus.closed) return null;
-    final closedAt = investment.closedAt;
-    if (closedAt != null) {
-      return DateTime(closedAt.year, closedAt.month, closedAt.day);
-    }
-    if (flows.isEmpty) return null;
-    final last = flows
-        .map((f) => f.date)
-        .reduce((a, b) => a.isAfter(b) ? a : b);
+    DateTime? latest(Iterable<CashFlowEntity> of) => of.isEmpty
+        ? null
+        : of.map((f) => f.date).reduce((a, b) => a.isAfter(b) ? a : b);
+    final last =
+        latest(flows.where((f) => f.type == CashFlowType.returnFlow)) ??
+        latest(flows) ??
+        investment.closedAt;
+    if (last == null) return null;
     return DateTime(last.year, last.month, last.day);
+  }
+
+  /// The investments a statement for the year starting [fyStart] covers:
+  /// those with a settled flow in the year or that closed in it. Lets the
+  /// caller convert only the flows it needs, so a missing rate on an
+  /// unrelated old flow does not block the export.
+  static Set<String> coveredInvestmentIds({
+    required DateTime fyStart,
+    required List<InvestmentEntity> investments,
+    required List<CashFlowEntity> cashFlows,
+    required DateTime today,
+  }) {
+    final start = FinancialYear.startOf(fyStart);
+    final end = DateTime(start.year + 1, DateTime.april);
+    final byInvestment = <String, List<CashFlowEntity>>{};
+    for (final flow in SettledCashFlows.upTo(cashFlows, today)) {
+      byInvestment.putIfAbsent(flow.investmentId, () => []).add(flow);
+    }
+    return {
+      for (final investment in investments)
+        if (_covers(
+          investment,
+          byInvestment[investment.id] ?? const [],
+          start,
+          end,
+        ))
+          investment.id,
+    };
+  }
+
+  static bool _covers(
+    InvestmentEntity investment,
+    List<CashFlowEntity> flows,
+    DateTime start,
+    DateTime end,
+  ) {
+    if (flows.any((f) => FinancialYear.contains(start, end, f.date))) {
+      return true;
+    }
+    final closedOn = _closedOn(investment, flows);
+    return closedOn != null && FinancialYear.contains(start, end, closedOn);
   }
 
   static int _wholeMonths(DateTime from, DateTime to) {

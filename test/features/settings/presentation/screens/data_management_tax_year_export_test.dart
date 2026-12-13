@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:inv_tracker/core/analytics/analytics_service.dart';
+import 'package:inv_tracker/core/providers/shared_preferences_provider.dart';
 import 'package:inv_tracker/core/services/currency_conversion_service.dart';
 import 'package:inv_tracker/core/utils/currency_utils.dart';
 import 'package:inv_tracker/core/utils/financial_year.dart';
@@ -17,6 +18,7 @@ import 'package:inv_tracker/features/settings/presentation/providers/deletion_re
 import 'package:inv_tracker/features/settings/presentation/providers/export_provider.dart';
 import 'package:inv_tracker/features/settings/presentation/screens/data_management_screen.dart';
 import 'package:inv_tracker/l10n/generated/app_localizations.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../../../mocks/mock_analytics_service.dart';
 
@@ -56,7 +58,12 @@ void main() {
       'FY ${start.year}-${((start.year + 1) % 100).toString().padLeft(2, '0')}';
 
   late FakeAnalyticsService analytics;
-  setUp(() => analytics = FakeAnalyticsService());
+  late SharedPreferences prefs;
+  setUp(() async {
+    analytics = FakeAnalyticsService();
+    SharedPreferences.setMockInitialValues({});
+    prefs = await SharedPreferences.getInstance();
+  });
 
   Future<_FakeTaxYearExport> open(
     WidgetTester tester,
@@ -75,6 +82,7 @@ void main() {
           taxYearExportStateProvider.overrideWith(() => fake),
           currencyCodeProvider.overrideWithValue('INR'),
           analyticsServiceProvider.overrideWithValue(analytics),
+          sharedPreferencesProvider.overrideWithValue(prefs),
         ],
         child: MaterialApp(
           localizationsDelegates: AppLocalizations.localizationsDelegates,
