@@ -4,17 +4,11 @@ import 'dart:typed_data';
 import 'package:inv_tracker/core/error/app_exception.dart';
 import 'package:path/path.dart' as path;
 
-/// Why a safety snapshot was taken. Only these names reach the file name; they
+/// Why a safety snapshot was taken (today only a Replace import). Only these names reach the file name; they
 /// say what the user was about to do, never what the data held.
 enum SafetySnapshotReason {
   /// A Replace import (also used when a snapshot is restored).
   replaceImport,
-
-  /// One investment was about to be deleted.
-  deleteInvestment,
-
-  /// Several investments were about to be deleted.
-  deleteInvestments,
 }
 
 /// A snapshot kept on this device.
@@ -30,8 +24,7 @@ class SafetySnapshot {
   final SafetySnapshotReason reason;
 }
 
-/// Keeps the newest [keep] export ZIPs per account (plus the newest one taken
-/// before a Replace import) in app-private storage
+/// Keeps the newest [keep] export ZIPs per account in app-private storage
 /// under `<base>/safety_snapshots/<ownerId>`, so a Replace import or a delete
 /// can be undone.
 ///
@@ -164,13 +157,7 @@ class SafetySnapshotStore {
 
   Future<void> _prune(String ownerId) async {
     final all = await list(ownerId: ownerId);
-    // The newest copy from before a Replace import stays even when later
-    // deletes would push it out: it is the one that undoes the biggest change.
-    final pinned = all
-        .where((s) => s.reason == SafetySnapshotReason.replaceImport)
-        .firstOrNull;
     for (final old in all.skip(keep)) {
-      if (old.path == pinned?.path) continue;
       await delete(old.path, ownerId: ownerId);
     }
   }

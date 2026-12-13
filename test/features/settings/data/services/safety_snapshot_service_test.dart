@@ -34,11 +34,11 @@ void main() {
   test('saves the export before a risky change', () async {
     final taken = await service(
       () async => _export(),
-    ).capture(SafetySnapshotReason.deleteInvestment);
+    ).capture(SafetySnapshotReason.replaceImport);
 
     expect(taken, isTrue);
     final saved = await store.list(ownerId: 'uidA');
-    expect(saved.single.reason, SafetySnapshotReason.deleteInvestment);
+    expect(saved.single.reason, SafetySnapshotReason.replaceImport);
   });
 
   test('takes no snapshot of an empty account', () async {
@@ -63,7 +63,7 @@ void main() {
     () async {
       final taken = await service(
         () async => throw StateError('offline'),
-      ).capture(SafetySnapshotReason.deleteInvestments);
+      ).capture(SafetySnapshotReason.replaceImport);
 
       expect(taken, isFalse);
       expect(await store.list(ownerId: 'uidA'), isEmpty);
@@ -89,15 +89,15 @@ void main() {
         ownerId: 'uidA',
         export: () async => _export(),
       );
-      await svc.capture(SafetySnapshotReason.deleteInvestment);
+      await svc.capture(SafetySnapshotReason.replaceImport);
       await Future<void>.delayed(const Duration(milliseconds: 2));
-      await svc.capture(SafetySnapshotReason.deleteInvestment);
+      await svc.capture(SafetySnapshotReason.replaceImport);
       await Future<void>.delayed(const Duration(milliseconds: 2));
       await svc.capture(SafetySnapshotReason.replaceImport, prune: false);
       expect(await small.list(ownerId: 'uidA'), hasLength(3));
 
       await Future<void>.delayed(const Duration(milliseconds: 2));
-      await svc.capture(SafetySnapshotReason.deleteInvestment);
+      await svc.capture(SafetySnapshotReason.replaceImport);
 
       expect(await small.list(ownerId: 'uidA'), hasLength(2));
     },

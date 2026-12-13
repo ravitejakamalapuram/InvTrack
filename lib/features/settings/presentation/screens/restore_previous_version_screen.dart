@@ -32,10 +32,6 @@ class _RestorePreviousVersionScreenState
   String _reasonText(AppLocalizations l10n, SafetySnapshotReason reason) =>
       switch (reason) {
         SafetySnapshotReason.replaceImport => l10n.snapshotReasonReplaceImport,
-        SafetySnapshotReason.deleteInvestment =>
-          l10n.snapshotReasonDeleteInvestment,
-        SafetySnapshotReason.deleteInvestments =>
-          l10n.snapshotReasonDeleteInvestments,
       };
 
   Future<void> _restore(SafetySnapshot snapshot) async {
