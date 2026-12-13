@@ -34,5 +34,20 @@ class MainActivity : FlutterFragmentActivity() {
                 else -> result.notImplemented()
             }
         }
+
+        // Home-screen widget: the app sends the few strings it draws.
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "com.invtracker/home_widget")
+            .setMethodCallHandler { call, result ->
+                if (call.method == "update") {
+                    val values = (call.arguments as? Map<*, *>)
+                        ?.entries
+                        ?.associate { it.key.toString() to it.value.toString() }
+                        ?: emptyMap()
+                    InvWidgetProvider.store(applicationContext, values)
+                    result.success(null)
+                } else {
+                    result.notImplemented()
+                }
+            }
     }
 }

@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="widget_app_name" translatable="false">InvTrack</string>
+    <string name="widget_description">Net worth and your next payout</string>
+    <string name="widget_net_worth">Net worth</string>
+    <string name="widget_no_value">—</string>
+    <string name="widget_next">Next: %1$s</string>
+    <string name="widget_hidden_title">Amounts hidden</string>
+    <string name="widget_open_app_view">Open InvTrack to view</string>
+    <string name="widget_open_app_signed_out">Open InvTrack to see your portfolio</string>
+</resources>
