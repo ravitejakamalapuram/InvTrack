@@ -181,77 +181,66 @@ class HandoverPdfService {
         ),
       ],
       pw.SizedBox(height: 14),
-      _box(
-        l10n.handoverPdfFirstTitle,
-        bold,
-        pw.Column(
-          crossAxisAlignment: pw.CrossAxisAlignment.start,
-          children: [
-            for (final (i, step) in [
-              l10n.handoverPdfFirst1,
-              l10n.handoverPdfFirst2,
-              l10n.handoverPdfFirst3,
-              l10n.handoverPdfFirst4,
-              l10n.handoverPdfFirst5,
-            ].indexed)
-              pw.Padding(
-                padding: const pw.EdgeInsets.only(bottom: 3),
-                child: pw.Row(
-                  crossAxisAlignment: pw.CrossAxisAlignment.start,
-                  children: [
-                    pw.SizedBox(
-                      width: 14,
-                      child: pw.Text(
-                        '${i + 1}.',
-                        style: pw.TextStyle(font: bold, fontSize: 9.5),
-                      ),
-                    ),
-                    pw.Expanded(
-                      child: pw.Text(
-                        step,
-                        style: const pw.TextStyle(fontSize: 9.5, color: _ink),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-          ],
-        ),
-      ),
-      if (sheet.datesToActOn.isNotEmpty) ...[
-        pw.SizedBox(height: 10),
-        _box(
-          l10n.handoverPdfDatesTitle,
-          bold,
-          pw.Column(
-            children: [
-              for (final h in sheet.datesToActOn)
-                pw.Padding(
-                  padding: const pw.EdgeInsets.only(bottom: 3),
-                  child: pw.Row(
-                    children: [
-                      pw.SizedBox(
-                        width: 78,
-                        child: pw.Text(
-                          date(h.maturityDate!),
-                          style: pw.TextStyle(font: bold, fontSize: 9.5),
-                        ),
-                      ),
-                      pw.Expanded(
-                        child: pw.Text(
-                          '${h.name}'
-                          '${h.platform == null ? '' : ' · ${h.platform}'}'
-                          '${h.maturityDate!.isBefore(sheet.generatedOn) ? ' · ${l10n.handoverPdfOverdue}' : ''}'
-                          '${h.autoRenews ? ' · ${l10n.handoverPdfAutoRenews}' : ''}',
-                          style: const pw.TextStyle(fontSize: 9.5, color: _ink),
-                        ),
-                      ),
-                    ],
+      ..._box(l10n.handoverPdfFirstTitle, bold, [
+        for (final (i, step) in [
+          l10n.handoverPdfFirst1,
+          l10n.handoverPdfFirst2,
+          l10n.handoverPdfFirst3,
+          l10n.handoverPdfFirst4,
+          l10n.handoverPdfFirst5,
+        ].indexed)
+          pw.Padding(
+            padding: const pw.EdgeInsets.only(bottom: 3),
+            child: pw.Row(
+              crossAxisAlignment: pw.CrossAxisAlignment.start,
+              children: [
+                pw.SizedBox(
+                  width: 14,
+                  child: pw.Text(
+                    '${i + 1}.',
+                    style: pw.TextStyle(font: bold, fontSize: 9.5),
                   ),
                 ),
-            ],
+                pw.Expanded(
+                  child: pw.Text(
+                    step,
+                    style: const pw.TextStyle(fontSize: 9.5, color: _ink),
+                  ),
+                ),
+              ],
+            ),
           ),
-        ),
+      ]),
+      if (sheet.datesToActOn.isNotEmpty) ...[
+        pw.SizedBox(height: 10),
+        // Each date is its own row of the page list, so a long list runs on
+        // to the next page instead of failing to fit.
+        ..._box(l10n.handoverPdfDatesTitle, bold, [
+          for (final h in sheet.datesToActOn)
+            pw.Padding(
+              padding: const pw.EdgeInsets.only(bottom: 3),
+              child: pw.Row(
+                children: [
+                  pw.SizedBox(
+                    width: 78,
+                    child: pw.Text(
+                      date(h.maturityDate!),
+                      style: pw.TextStyle(font: bold, fontSize: 9.5),
+                    ),
+                  ),
+                  pw.Expanded(
+                    child: pw.Text(
+                      '${h.name}'
+                      '${h.platform == null ? '' : ' · ${h.platform}'}'
+                      '${h.maturityDate!.isBefore(sheet.generatedOn) ? ' · ${l10n.handoverPdfOverdue}' : ''}'
+                      '${h.autoRenews ? ' · ${l10n.handoverPdfAutoRenews}' : ''}',
+                      style: const pw.TextStyle(fontSize: 9.5, color: _ink),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+        ]),
       ],
       pw.SizedBox(height: 16),
       for (final group in sheet.groups) ...[
@@ -272,29 +261,22 @@ class HandoverPdfService {
       ],
       if (sheet.claimTypes.isNotEmpty) ...[
         pw.SizedBox(height: 6),
-        _box(
-          l10n.handoverPdfClaimTitle,
-          bold,
-          pw.Column(
-            crossAxisAlignment: pw.CrossAxisAlignment.start,
-            children: [
-              for (final t in sheet.claimTypes)
-                if (claimGuidance(t, l10n) case final text?)
-                  pw.Padding(
-                    padding: const pw.EdgeInsets.only(bottom: 4),
-                    child: pw.Text(
-                      text,
-                      style: const pw.TextStyle(fontSize: 9.5, color: _ink),
-                    ),
-                  ),
-              pw.SizedBox(height: 2),
-              pw.Text(
-                l10n.handoverPdfClaimFooter,
-                style: const pw.TextStyle(fontSize: 8, color: _muted),
+        ..._box(l10n.handoverPdfClaimTitle, bold, [
+          for (final t in sheet.claimTypes)
+            if (claimGuidance(t, l10n) case final text?)
+              pw.Padding(
+                padding: const pw.EdgeInsets.only(bottom: 4),
+                child: pw.Text(
+                  text,
+                  style: const pw.TextStyle(fontSize: 9.5, color: _ink),
+                ),
               ),
-            ],
+          pw.SizedBox(height: 2),
+          pw.Text(
+            l10n.handoverPdfClaimFooter,
+            style: const pw.TextStyle(fontSize: 8, color: _muted),
           ),
-        ),
+        ]),
         pw.SizedBox(height: 10),
       ],
       if (sheet.closedCount > 0)
@@ -304,29 +286,15 @@ class HandoverPdfService {
         ),
       if (sheet.familyNote != null) ...[
         pw.SizedBox(height: 14),
-        pw.Container(
-          width: double.infinity,
-          padding: const pw.EdgeInsets.all(12),
-          decoration: pw.BoxDecoration(
-            color: _soft,
-            border: pw.Border.all(color: _line, width: 0.5),
-            borderRadius: const pw.BorderRadius.all(pw.Radius.circular(8)),
-          ),
-          child: pw.Column(
-            crossAxisAlignment: pw.CrossAxisAlignment.start,
-            children: [
-              pw.Text(
-                l10n.handoverPdfNotesHeading,
-                style: pw.TextStyle(font: bold, fontSize: 12, color: _ink),
-              ),
-              pw.SizedBox(height: 4),
-              pw.Text(
-                sheet.familyNote!,
-                style: const pw.TextStyle(fontSize: 10.5, color: _ink),
-              ),
-            ],
-          ),
-        ),
+        // One row per line of the note, so a long note runs on to the next
+        // page.
+        ..._box(l10n.handoverPdfNotesHeading, bold, [
+          for (final line in sheet.familyNote!.split('\n'))
+            pw.Text(
+              line.isEmpty ? ' ' : line,
+              style: const pw.TextStyle(fontSize: 10.5, color: _ink),
+            ),
+        ]),
       ],
     ];
   }
@@ -337,26 +305,38 @@ class HandoverPdfService {
   static const _line = PdfColor.fromInt(0xFFE7E5E4);
   static const _soft = PdfColor.fromInt(0xFFF5F4FB);
 
-  pw.Widget _box(String title, pw.Font bold, pw.Widget child) => pw.Container(
-    width: double.infinity,
-    padding: const pw.EdgeInsets.all(12),
-    decoration: pw.BoxDecoration(
-      color: _soft,
-      border: pw.Border.all(color: _line, width: 0.5),
-      borderRadius: const pw.BorderRadius.all(pw.Radius.circular(8)),
+  /// A shaded box as separate rows of the page list: a title row, one row
+  /// per child and a closing row. MultiPage can break between rows, which it
+  /// cannot do inside one Container, so a box of any length fits.
+  List<pw.Widget> _box(String title, pw.Font bold, List<pw.Widget> rows) => [
+    pw.Container(
+      width: double.infinity,
+      padding: const pw.EdgeInsets.fromLTRB(12, 12, 12, 5),
+      decoration: const pw.BoxDecoration(
+        color: _soft,
+        borderRadius: pw.BorderRadius.vertical(top: pw.Radius.circular(8)),
+      ),
+      child: pw.Text(
+        title,
+        style: pw.TextStyle(font: bold, fontSize: 12, color: _ink),
+      ),
     ),
-    child: pw.Column(
-      crossAxisAlignment: pw.CrossAxisAlignment.start,
-      children: [
-        pw.Text(
-          title,
-          style: pw.TextStyle(font: bold, fontSize: 12, color: _ink),
-        ),
-        pw.SizedBox(height: 5),
-        child,
-      ],
+    for (final row in rows)
+      pw.Container(
+        width: double.infinity,
+        color: _soft,
+        padding: const pw.EdgeInsets.symmetric(horizontal: 12),
+        child: row,
+      ),
+    pw.Container(
+      width: double.infinity,
+      height: 9,
+      decoration: const pw.BoxDecoration(
+        color: _soft,
+        borderRadius: pw.BorderRadius.vertical(bottom: pw.Radius.circular(8)),
+      ),
     ),
-  );
+  ];
 
   pw.Widget _detail(String label, String value, pw.Font bold) => pw.RichText(
     text: pw.TextSpan(
@@ -447,8 +427,10 @@ class HandoverPdfService {
   ) {
     final symbol = getCurrencySymbol(h.currency);
     final numberLocale = getCurrencyLocale(h.currency);
+    // The ISO code too: ¥ is both JPY and CNY, kr is SEK, NOK and DKK.
     String money(double v) =>
-        formatCurrency(v, symbol, numberLocale, decimalDigits: 2);
+        '${formatCurrency(v, symbol, numberLocale, decimalDigits: 2)} '
+        '${h.currency}';
     final value = h.currentValue == null
         ? l10n.handoverPdfAwaitingValue
         : '${money(h.currentValue!)}'

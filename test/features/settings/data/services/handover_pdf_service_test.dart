@@ -114,8 +114,8 @@ void main() {
       expect(text, contains('Matures'));
       expect(text, contains('Mar 1, 2027'));
       expect(text, contains('Next maturity'));
-      expect(text, contains('₹1,50,000.50'));
-      expect(text, contains('₹1,61,234.25'));
+      expect(text, contains('₹1,50,000.50 INR'));
+      expect(text, contains('₹1,61,234.25 INR'));
       expect(text, contains('Awaiting current value'));
       expect(text, contains('No maturity date'));
       expect(text, contains('2 closed investments are not listed.'));
@@ -125,6 +125,75 @@ void main() {
       expect(text, contains('Dates to act on'));
       expect(text, contains('Renews by itself at maturity'));
       expect(text, contains('more than 6 months old'));
+    },
+  );
+
+  test('a long list of dates and a long note run on to more pages', () async {
+    final l10n = await AppLocalizations.delegate.load(const Locale('en'));
+    final sheet = HandoverSheet(
+      generatedOn: DateTime(2026, 12, 13),
+      includesAmounts: false,
+      closedCount: 0,
+      familyNote: List.generate(100, (i) => 'Line $i').join('\n'),
+      claimTypes: const [],
+      groups: [
+        HandoverGroup(
+          platform: 'Bank',
+          holdings: [
+            for (var i = 0; i < 100; i++)
+              HandoverHolding(
+                name: 'FD $i',
+                typeLabel: 'Fixed Deposit',
+                currency: 'INR',
+                maturityDate: DateTime(2027, 1, 1).add(Duration(days: i)),
+              ),
+          ],
+        ),
+      ],
+    );
+    // Before, the dates box and the note were each one unbreakable block
+    // taller than a page, and MultiPage threw.
+    final bytes = await const HandoverPdfService().build(
+      sheet,
+      l10n,
+      regularFont: _font('Inter-Regular.ttf'),
+      boldFont: _font('Inter-SemiBold.ttf'),
+    );
+    final pages = RegExp(
+      r'/Type\s*/Page\b',
+    ).allMatches(String.fromCharCodes(bytes)).length;
+    expect(pages, greaterThan(2));
+  });
+
+  test(
+    'amounts carry the currency code: ¥ alone could be JPY or CNY',
+    () async {
+      final l10n = await AppLocalizations.delegate.load(const Locale('en'));
+      final bold = pw.Font.ttf(_font('Inter-SemiBold.ttf'));
+      final sheet = HandoverSheet(
+        generatedOn: DateTime(2026, 12, 13),
+        includesAmounts: true,
+        closedCount: 0,
+        claimTypes: const [],
+        groups: const [
+          HandoverGroup(
+            platform: null,
+            holdings: [
+              HandoverHolding(
+                name: 'Yen deposit',
+                typeLabel: 'Fixed Deposit',
+                currency: 'JPY',
+                invested: 1000,
+              ),
+            ],
+          ),
+        ],
+      );
+      final text = const HandoverPdfService()
+          .content(sheet, l10n, bold: bold)
+          .expand(_texts)
+          .join('\n');
+      expect(text, contains('JPY'));
     },
   );
 
