@@ -7,7 +7,9 @@ import 'package:inv_tracker/core/utils/currency_utils.dart';
 import 'package:inv_tracker/features/auth/presentation/providers/auth_provider.dart';
 import 'package:inv_tracker/features/fire_number/presentation/providers/fire_providers.dart';
 import 'package:inv_tracker/features/goals/presentation/providers/goals_provider.dart';
+import 'package:inv_tracker/features/settings/data/providers/safety_snapshot_provider.dart';
 import 'package:inv_tracker/features/settings/data/services/data_import_service.dart';
+import 'package:inv_tracker/features/settings/data/services/safety_snapshot_store.dart';
 import 'package:inv_tracker/features/settings/presentation/providers/usd_tag_repair_check_provider.dart';
 
 /// Provider for DataImportService
@@ -67,6 +69,12 @@ class ZipImportNotifier extends Notifier<AsyncValue<ZipImportResult?>> {
       final service = ref.read(dataImportServiceProvider);
       if (service == null) {
         throw Exception('User not authenticated');
+      }
+      // Replace deletes everything first: keep a copy to come back to.
+      if (strategy == ImportStrategy.replace) {
+        await ref
+            .read(safetySnapshotServiceProvider)
+            ?.capture(SafetySnapshotReason.replaceImport);
       }
       final result = await service.importFromZip(
         zipBytes,

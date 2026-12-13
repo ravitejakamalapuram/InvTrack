@@ -27,6 +27,8 @@ import 'package:inv_tracker/features/goals/domain/entities/goal_entity.dart';
 import 'package:inv_tracker/features/goals/domain/entities/goal_progress.dart';
 import 'package:inv_tracker/features/goals/presentation/providers/goal_progress_provider.dart';
 import 'package:inv_tracker/features/goals/presentation/providers/goals_provider.dart';
+import 'package:inv_tracker/features/settings/data/providers/safety_snapshot_provider.dart';
+import 'package:inv_tracker/features/settings/data/services/safety_snapshot_store.dart';
 import 'package:inv_tracker/features/investment/domain/entities/custom_investment_type_entity.dart';
 import 'package:inv_tracker/features/investment/domain/entities/metal.dart';
 import 'package:inv_tracker/features/investment/domain/entities/unit_holding.dart';
@@ -648,10 +650,21 @@ class InvestmentNotifier extends Notifier<AsyncValue<void>> {
     }
   }
 
+  /// Saves a copy of the account on this device before a delete the app
+  /// cannot undo. Never throws and never blocks the delete.
+  Future<void> _snapshotBefore(SafetySnapshotReason reason) async {
+    try {
+      await ref.read(safetySnapshotServiceProvider)?.capture(reason);
+    } catch (_) {
+      // Best effort: the delete goes ahead without a snapshot.
+    }
+  }
+
   /// Delete an investment
   Future<void> deleteInvestment(String id) async {
     state = const AsyncValue.loading();
     try {
+      await _snapshotBefore(SafetySnapshotReason.deleteInvestment);
       // Fetch investment first for analytics
       final investment = await ref
           .read(investmentRepositoryProvider)
@@ -689,6 +702,7 @@ class InvestmentNotifier extends Notifier<AsyncValue<void>> {
   Future<void> deleteArchivedInvestment(String id) async {
     state = const AsyncValue.loading();
     try {
+      await _snapshotBefore(SafetySnapshotReason.deleteInvestment);
       // Fetch investment first for analytics
       final investment = await ref
           .read(investmentRepositoryProvider)
@@ -733,6 +747,7 @@ class InvestmentNotifier extends Notifier<AsyncValue<void>> {
 
     state = const AsyncValue.loading();
     try {
+      await _snapshotBefore(SafetySnapshotReason.deleteInvestments);
       final deletedCount = await ref
           .read(investmentRepositoryProvider)
           .bulkDelete(investmentIds);

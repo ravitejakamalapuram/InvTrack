@@ -1,5 +1,5 @@
-import 'dart:async';
 import 'dart:io';
+import 'dart:async';
 import 'dart:typed_data';
 
 import 'package:firebase_auth/firebase_auth.dart';
@@ -8,6 +8,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart' show PlatformException;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:inv_tracker/features/settings/data/providers/safety_snapshot_provider.dart';
+import 'package:inv_tracker/features/settings/data/services/safety_snapshot_store.dart';
 import 'package:inv_tracker/app/user_identity_sync.dart';
 import 'package:inv_tracker/core/analytics/analytics_service.dart';
 import 'package:inv_tracker/core/analytics/crashlytics_service.dart';
@@ -87,7 +89,22 @@ const _scheduledText =
 /// sign-in is older than Firebase's recent-login window (the normal case for
 /// a returning user). Every side effect is recorded in [calls] so the tests
 /// can assert the exact order.
+/// Records the accounts whose saved copies were deleted, without disk I/O
+/// (which cannot finish under the widget tester's fake clock).
+class _RecordingSnapshotStore extends SafetySnapshotStore {
+  _RecordingSnapshotStore(this.deleted)
+    : super(() async => throw UnimplementedError());
+
+  final List<String> deleted;
+
+  @override
+  Future<void> deleteAll({required String ownerId}) async =>
+      deleted.add(ownerId);
+}
+
 void main() {
+  final deleted = <String>[];
+  setUp(deleted.clear);
   const user = UserEntity(id: 'uid-1', email: 'user@example.com');
 
   late MockAuthRepository auth;
@@ -187,6 +204,9 @@ void main() {
           accountDataDeletionServiceProvider.overrideWithValue(dataDeletion),
           documentStorageServiceProvider.overrideWithValue(documents),
           guestBackupStoreProvider.overrideWithValue(guestBackups),
+          safetySnapshotStoreProvider.overrideWithValue(
+            _RecordingSnapshotStore(deleted),
+          ),
           dataExportServiceProvider.overrideWithValue(export),
         ],
         // The app root watches the identity sync; do the same when a test
@@ -404,6 +424,9 @@ void main() {
     expect(calls, containsAllInOrder(['documents', 'wipe', 'deleteAuth']));
     expect(await guestBackups.list(ownerId: user.id), isEmpty);
     expect(await guestBackups.list(ownerId: 'uid-2'), hasLength(1));
+    expect(deleted, [
+      user.id,
+    ], reason: 'the safety snapshots of the deleted account go with it');
     expect(find.text('Account deleted successfully'), findsOneWidget);
   });
   // A77: the request is on the server, so the job will delete the account.
