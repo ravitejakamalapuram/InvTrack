@@ -5,19 +5,25 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:inv_tracker/core/di/database_module.dart';
 import 'package:inv_tracker/core/providers/privacy_mode_provider.dart';
+import 'package:inv_tracker/core/providers/shared_preferences_provider.dart';
 import 'package:inv_tracker/core/theme/app_spacing.dart';
 import 'package:inv_tracker/core/theme/app_typography.dart';
 import 'package:inv_tracker/core/utils/app_feedback.dart';
+import 'package:inv_tracker/core/utils/currency_utils.dart';
 import 'package:inv_tracker/features/investment/domain/entities/investment_entity.dart';
 import 'package:inv_tracker/features/investment/domain/entities/investment_valuation_snapshot.dart';
 import 'package:inv_tracker/features/settings/data/services/handover_pdf_service.dart';
+import 'package:inv_tracker/features/settings/data/services/handover_sheet_prefs.dart';
 import 'package:inv_tracker/features/settings/domain/handover_sheet_builder.dart';
+import 'package:inv_tracker/features/settings/presentation/providers/handover_sheet_provider.dart';
+import 'package:inv_tracker/features/settings/presentation/widgets/handover_details_sheet.dart';
 import 'package:inv_tracker/l10n/generated/app_localizations.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:share_plus/share_plus.dart';
 
-/// Makes the family handover PDF and shares it. The note typed here goes
-/// into the PDF only; nothing is stored or sent to analytics.
+/// Makes the family handover PDF and shares it, and edits the handover
+/// details of each open investment. The family note typed here goes into the
+/// PDF only. Nothing here is sent to analytics.
 class HandoverSheetScreen extends ConsumerStatefulWidget {
   const HandoverSheetScreen({super.key});
 
@@ -28,9 +34,33 @@ class HandoverSheetScreen extends ConsumerStatefulWidget {
 
 class _HandoverSheetScreenState extends ConsumerState<HandoverSheetScreen> {
   final _note = TextEditingController();
-  late final Future<List<InvestmentEntity>> _investments = ref
-      .read(investmentRepositoryProvider)
-      .getAllInvestments();
+  late Future<List<InvestmentEntity>> _investments = _load();
+
+  Future<List<InvestmentEntity>> _load() =>
+      ref.read(investmentRepositoryProvider).getAllInvestments();
+
+  Future<void> _editDetails(InvestmentEntity investment) async {
+    final l10n = AppLocalizations.of(context);
+    final details = await HandoverDetailsSheet.show(
+      context,
+      investmentName: investment.name,
+      initial: investment.handover,
+    );
+    if (details == null || !mounted) return;
+    try {
+      await ref
+          .read(investmentRepositoryProvider)
+          .setHandoverDetails(investment.id, details);
+      if (!mounted) return;
+      AppFeedback.showSuccess(context, l10n.handoverDetailsSaved);
+      setState(() => _investments = _load());
+    } catch (_) {
+      if (mounted) {
+        AppFeedback.showError(context, l10n.handoverDetailsSaveFailed);
+      }
+    }
+  }
+
   bool _busy = false;
 
   @override
@@ -58,6 +88,8 @@ class _HandoverSheetScreenState extends ConsumerState<HandoverSheetScreen> {
         includeAmounts: !privacy,
         snapshots: snapshots,
         familyNote: _note.text,
+        // The claim guidance is written for India.
+        includeClaimGuidance: ref.read(currencyCodeProvider) == 'INR',
       );
       final regular = await rootBundle.load('assets/fonts/Inter-Regular.ttf');
       final bold = await rootBundle.load('assets/fonts/Inter-SemiBold.ttf');
@@ -74,8 +106,9 @@ class _HandoverSheetScreenState extends ConsumerState<HandoverSheetScreen> {
         '${dir.path}/family_handover_sheet_${DateTime.now().millisecondsSinceEpoch}.pdf',
       );
       await file.writeAsBytes(bytes, flush: true);
+      final ShareResult result;
       try {
-        await SharePlus.instance.share(
+        result = await SharePlus.instance.share(
           ShareParams(
             files: [XFile(file.path, mimeType: 'application/pdf')],
             subject: l10n.handoverPdfTitle,
@@ -84,6 +117,14 @@ class _HandoverSheetScreenState extends ConsumerState<HandoverSheetScreen> {
       } finally {
         // The app keeps no copy of a sheet that holds the user's holdings.
         if (file.existsSync()) await file.delete();
+      }
+      // A dismissed share sheet made nothing for the family.
+      if (result.status != ShareResultStatus.dismissed) {
+        await HandoverSheetPrefs.markMade(
+          ref.read(sharedPreferencesProvider),
+          DateTime.now(),
+        );
+        ref.invalidate(handoverSheetStaleMonthsProvider);
       }
     } catch (_) {
       // No details: the message would otherwise carry names or amounts.
@@ -98,6 +139,7 @@ class _HandoverSheetScreenState extends ConsumerState<HandoverSheetScreen> {
     final l10n = AppLocalizations.of(context);
     final privacy = ref.watch(privacyModeProvider);
     final scheme = Theme.of(context).colorScheme;
+    final staleMonths = ref.watch(handoverSheetStaleMonthsProvider);
     return Scaffold(
       appBar: AppBar(
         title: Text(l10n.handoverEntryTitle, style: AppTypography.h3),
@@ -105,20 +147,51 @@ class _HandoverSheetScreenState extends ConsumerState<HandoverSheetScreen> {
       body: ListView(
         padding: EdgeInsets.all(AppSpacing.md),
         children: [
+          if (staleMonths != null) ...[
+            _Notice(
+              icon: Icons.update,
+              text: l10n.handoverStale(staleMonths),
+              color: scheme.tertiary,
+            ),
+            SizedBox(height: AppSpacing.md),
+          ],
           Text(l10n.handoverIntro),
           SizedBox(height: AppSpacing.md),
           FutureBuilder<List<InvestmentEntity>>(
             future: _investments,
             builder: (context, snap) {
-              final count = snap.data
+              final open = snap.data
                   ?.where((i) => i.isOpen && !i.isArchived)
-                  .length;
-              if (count == null) return const SizedBox.shrink();
-              return Text(
-                count == 0
-                    ? l10n.handoverEmpty
-                    : l10n.handoverPreviewCount(count),
-                style: AppTypography.bodyMedium,
+                  .toList();
+              if (open == null) return const SizedBox.shrink();
+              return Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    open.isEmpty
+                        ? l10n.handoverEmpty
+                        : l10n.handoverPreviewCount(open.length),
+                    style: AppTypography.bodyMedium,
+                  ),
+                  if (open.isNotEmpty) ...[
+                    SizedBox(height: AppSpacing.md),
+                    Text(l10n.handoverDetailsTitle, style: AppTypography.h3),
+                    SizedBox(height: AppSpacing.xs),
+                    Text(l10n.handoverDetailsHelp),
+                    for (final i in open)
+                      ListTile(
+                        contentPadding: EdgeInsets.zero,
+                        title: Text(i.name),
+                        subtitle: Text(_summary(i, l10n)),
+                        trailing: Icon(
+                          i.handover == null
+                              ? Icons.add_circle_outline
+                              : Icons.edit_outlined,
+                        ),
+                        onTap: () => _editDetails(i),
+                      ),
+                  ],
+                ],
               );
             },
           ),
@@ -166,6 +239,13 @@ class _HandoverSheetScreenState extends ConsumerState<HandoverSheetScreen> {
       ),
     );
   }
+}
+
+String _summary(InvestmentEntity i, AppLocalizations l10n) {
+  final d = i.handover;
+  if (d == null) return l10n.handoverDetailsAdd;
+  if (d.nominee != null) return l10n.handoverDetailsSummaryNominee(d.nominee!);
+  return l10n.handoverDetailsSummarySaved;
 }
 
 class _Notice extends StatelessWidget {

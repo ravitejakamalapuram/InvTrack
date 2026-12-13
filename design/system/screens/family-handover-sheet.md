@@ -26,15 +26,22 @@ Closed investments are left out.
     people you trust, and delete it from chats and downloads
     when it is no longer needed.
 
+Details for your family                                          <- one row per open investment
+For each investment, add the nominee, where the papers are and whom to call.
+  Bank FD             Add nominee, papers and contact         (+)
+  Post office RD      Nominee: Meera                          (edit)
+
 [ Create and share PDF ]
 ```
+
+Tapping a row opens a bottom sheet: Nominee, Account or folio number ("Only the last 4 characters are saved."), Where the papers are, Whom to contact, [ Save ]. A banner at the top ("Your last sheet is 7 months old. Make a new one...") shows once the last sheet is more than 6 months old; the Data & Account row then reads "Last made over 6 months ago".
 
 - The button builds the PDF on the device and opens the system share sheet. Nothing is uploaded, stored or sent to analytics.
 - Privacy mode (money rule 8): while it is on, the PDF has no amounts at all. The notice says so; the user turns privacy mode off to include them.
 
 ## PDF (A4, one or more pages)
 
-Layout: a purple header band, three summary tiles (Holdings, Platforms, Next maturity), a "What to do first" box (five general steps: certified copies, do not use the person's logins or cards, write to each institution, act on the dates below, "general guidance, not legal advice"), a "Dates to act on" list (all maturities, nearest first; past ones tagged "Date has passed", auto-renewing ones tagged "Renews by itself at maturity"), then one card per holding grouped by platform, a notes box and page numbers. The header says "Ask for a newer copy if this sheet is more than 6 months old." The text version below shows the content, not the styling.
+Layout: a purple header band, three summary tiles (Holdings, Platforms, Next maturity), a "What to do first" box (five general steps: certified copies, do not use the person's logins or cards, write to each institution, act on the dates below, "general guidance, not legal advice"), a "Dates to act on" list (all maturities, nearest first; past ones tagged "Date has passed", auto-renewing ones tagged "Renews by itself at maturity"), then one card per holding grouped by platform (each card adds Nominee, Account or folio "ending 9012", Papers and Contact when set), a "How to claim each type" box for INR users (one line per investment type held, ending with "General guidance for India as of 2026..."), a notes box and page numbers. The header says "Ask for a newer copy if this sheet is more than 6 months old." The text version below shows the content, not the styling.
 
 ```
 Family handover sheet

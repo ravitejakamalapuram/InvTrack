@@ -349,6 +349,8 @@ class InvestmentNotifier extends Notifier<AsyncValue<void>> {
         customTypeId: customType.id,
         customTypeLabel: customType.label,
         metal: type == InvestmentType.gold ? metal : null,
+        // Not on the edit form; kept as stored.
+        handover: existing.handover,
       );
       final repo = ref.read(investmentRepositoryProvider);
       // With dated valuations on, the pair mirrors the latest snapshot and is
@@ -536,6 +538,7 @@ class InvestmentNotifier extends Notifier<AsyncValue<void>> {
     customTypeId: existing.customTypeId,
     customTypeLabel: existing.customTypeLabel,
     metal: existing.metal,
+    handover: existing.handover,
   );
 
   /// Close an investment
@@ -1059,6 +1062,8 @@ class InvestmentNotifier extends Notifier<AsyncValue<void>> {
         expectedRate: firstSet((i) => i.expectedRate),
         incomeFrequency: firstSet((i) => i.incomeFrequency),
         platform: firstSet((i) => i.platform),
+        // The nominee, papers and contact of the first source that has them.
+        handover: firstSet((i) => i.handover),
         // The first precious-metals source decides; a record saved before the
         // choice counts as gold, as everywhere else.
         metal: finalType == InvestmentType.gold

@@ -7,6 +7,7 @@ import 'package:inv_tracker/core/error/app_exception.dart';
 import 'package:inv_tracker/core/logging/logger_service.dart';
 import 'package:inv_tracker/core/utils/custom_type_label.dart';
 import 'package:inv_tracker/core/utils/stored_date.dart';
+import 'package:inv_tracker/features/investment/domain/entities/handover_details.dart';
 import 'package:inv_tracker/features/investment/domain/entities/investment_entity.dart';
 import 'package:inv_tracker/features/investment/domain/entities/metal.dart';
 import 'package:inv_tracker/features/investment/domain/entities/transaction_entity.dart';
@@ -233,6 +234,16 @@ class FirestoreInvestmentRepository implements InvestmentRepository {
       () => _investmentsRef
           .doc(investment.id)
           .set(investmentToFirestore(investment)),
+    );
+  }
+
+  @override
+  Future<void> setHandoverDetails(String id, HandoverDetails details) async {
+    await _executeWrite(
+      () => _investmentsRef.doc(id).update({
+        ...details.toFirestore(),
+        'updatedAt': FieldValue.serverTimestamp(),
+      }),
     );
   }
 
@@ -1036,6 +1047,11 @@ class FirestoreInvestmentRepository implements InvestmentRepository {
           ? investment.metal?.name
           : null,
     };
+    // Handover details are written only when the entity carries them (a
+    // restore or an import). An edit sends an entity without them and must
+    // leave the stored ones alone; setHandoverDetails writes and clears them.
+    final handover = investment.handover;
+    if (handover != null) data.addAll(handover.toFirestore());
     if (preserveCurrentValue) {
       data.remove('currentValue');
       data.remove('currentValueDate');
@@ -1113,6 +1129,7 @@ class FirestoreInvestmentRepository implements InvestmentRepository {
       customTypeLabel: customTypeLabel.isEmpty ? null : customTypeLabel,
       // Documents saved before the metal choice (#946) have none.
       metal: type == InvestmentType.gold ? Metal.tryParse(data['metal']) : null,
+      handover: HandoverDetails.fromMap(data),
     );
   }
 

@@ -2,6 +2,7 @@ import 'dart:typed_data';
 
 import 'package:intl/intl.dart';
 import 'package:inv_tracker/core/utils/currency_utils.dart';
+import 'package:inv_tracker/features/investment/domain/entities/investment_entity.dart';
 import 'package:inv_tracker/features/settings/domain/handover_sheet_builder.dart';
 import 'package:inv_tracker/l10n/generated/app_localizations.dart';
 import 'package:pdf/pdf.dart';
@@ -240,6 +241,33 @@ class HandoverPdfService {
               _holding(h, l10n, sheet.includesAmounts, bold, date),
             pw.SizedBox(height: 8),
           ],
+          if (sheet.claimTypes.isNotEmpty) ...[
+            pw.SizedBox(height: 6),
+            _box(
+              l10n.handoverPdfClaimTitle,
+              bold,
+              pw.Column(
+                crossAxisAlignment: pw.CrossAxisAlignment.start,
+                children: [
+                  for (final t in sheet.claimTypes)
+                    if (claimGuidance(t, l10n) case final text?)
+                      pw.Padding(
+                        padding: const pw.EdgeInsets.only(bottom: 4),
+                        child: pw.Text(
+                          text,
+                          style: const pw.TextStyle(fontSize: 9.5, color: _ink),
+                        ),
+                      ),
+                  pw.SizedBox(height: 2),
+                  pw.Text(
+                    l10n.handoverPdfClaimFooter,
+                    style: const pw.TextStyle(fontSize: 8, color: _muted),
+                  ),
+                ],
+              ),
+            ),
+            pw.SizedBox(height: 10),
+          ],
           if (sheet.closedCount > 0)
             pw.Text(
               l10n.handoverPdfClosedLeftOut(sheet.closedCount),
@@ -303,6 +331,41 @@ class HandoverPdfService {
       ],
     ),
   );
+
+  pw.Widget _detail(String label, String value, pw.Font bold) => pw.RichText(
+    text: pw.TextSpan(
+      children: [
+        pw.TextSpan(
+          text: '$label: ',
+          style: const pw.TextStyle(fontSize: 8.5, color: _muted),
+        ),
+        pw.TextSpan(
+          text: value,
+          style: pw.TextStyle(font: bold, fontSize: 9, color: _ink),
+        ),
+      ],
+    ),
+  );
+
+  /// Claim guidance for [type], or null for a type that has none.
+  static String? claimGuidance(InvestmentType type, AppLocalizations l10n) =>
+      switch (type) {
+        InvestmentType.p2pLending => l10n.handoverClaimP2pLending,
+        InvestmentType.fixedDeposit => l10n.handoverClaimFixedDeposit,
+        InvestmentType.bonds => l10n.handoverClaimBonds,
+        InvestmentType.realEstate => l10n.handoverClaimRealEstate,
+        InvestmentType.privateEquity => l10n.handoverClaimPrivateEquity,
+        InvestmentType.angelInvesting => l10n.handoverClaimAngelInvesting,
+        InvestmentType.chitFunds => l10n.handoverClaimChitFunds,
+        InvestmentType.gold => l10n.handoverClaimGold,
+        InvestmentType.crypto => l10n.handoverClaimCrypto,
+        InvestmentType.mutualFunds => l10n.handoverClaimMutualFunds,
+        InvestmentType.stocks => l10n.handoverClaimStocks,
+        InvestmentType.invoiceDiscounting =>
+          l10n.handoverClaimInvoiceDiscounting,
+        InvestmentType.financing => l10n.handoverClaimFinancing,
+        InvestmentType.other => null,
+      };
 
   pw.Widget _stat(String label, String value, pw.Font bold) => pw.Expanded(
     child: pw.Container(
@@ -428,6 +491,28 @@ class HandoverPdfService {
               child: pw.Text(
                 l10n.handoverPdfAsOf(date(h.valueDate!)),
                 style: const pw.TextStyle(fontSize: 7.5, color: _muted),
+              ),
+            ),
+          if (h.details case final d?)
+            pw.Padding(
+              padding: const pw.EdgeInsets.only(top: 6),
+              child: pw.Wrap(
+                spacing: 14,
+                runSpacing: 4,
+                children: [
+                  if (d.nominee != null)
+                    _detail(l10n.handoverPdfNominee, d.nominee!, bold),
+                  if (d.accountLast4 != null)
+                    _detail(
+                      l10n.handoverPdfAccount,
+                      l10n.handoverPdfAccountEnding(d.accountLast4!),
+                      bold,
+                    ),
+                  if (d.papersLocation != null)
+                    _detail(l10n.handoverPdfPapers, d.papersLocation!, bold),
+                  if (d.contact != null)
+                    _detail(l10n.handoverPdfContact, d.contact!, bold),
+                ],
               ),
             ),
           if (h.autoRenews)

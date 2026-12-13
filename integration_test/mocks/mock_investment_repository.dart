@@ -1,3 +1,4 @@
+import 'package:inv_tracker/features/investment/domain/entities/handover_details.dart';
 import 'package:inv_tracker/features/investment/domain/entities/investment_entity.dart';
 import 'package:inv_tracker/features/investment/domain/entities/transaction_entity.dart';
 import 'package:inv_tracker/features/investment/domain/repositories/investment_repository.dart';
@@ -111,7 +112,18 @@ class FakeInvestmentRepository implements InvestmentRepository {
   }) async {
     final index = _investments.indexWhere((i) => i.id == investment.id);
     if (index >= 0) {
-      _investments[index] = investment;
+      final stored = _investments[index];
+      _investments[index] = investment.handover == null
+          ? investment.withHandover(stored.handover)
+          : investment;
+    }
+  }
+
+  @override
+  Future<void> setHandoverDetails(String id, HandoverDetails details) async {
+    final index = _investments.indexWhere((i) => i.id == id);
+    if (index >= 0) {
+      _investments[index] = _investments[index].withHandover(details);
     }
   }
 

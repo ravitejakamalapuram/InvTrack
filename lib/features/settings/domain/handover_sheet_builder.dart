@@ -1,5 +1,6 @@
 import 'package:inv_tracker/core/calculations/current_value_calculator.dart';
 import 'package:inv_tracker/core/calculations/financial_calculator.dart';
+import 'package:inv_tracker/features/investment/domain/entities/handover_details.dart';
 import 'package:inv_tracker/features/investment/domain/entities/investment_entity.dart';
 import 'package:inv_tracker/features/investment/domain/entities/investment_valuation_snapshot.dart';
 import 'package:inv_tracker/features/investment/domain/entities/transaction_entity.dart';
@@ -10,6 +11,7 @@ class HandoverHolding {
     required this.name,
     required this.typeLabel,
     required this.currency,
+    this.type = InvestmentType.other,
     this.platform,
     this.maturityDate,
     this.invested,
@@ -18,9 +20,11 @@ class HandoverHolding {
     this.valueIsEstimate = false,
     this.autoRenews = false,
     this.notes,
+    this.details,
   });
 
   final String name;
+  final InvestmentType type;
   final String typeLabel;
   final String? platform;
   final DateTime? maturityDate;
@@ -43,6 +47,10 @@ class HandoverHolding {
   /// someone acts before the date.
   final bool autoRenews;
   final String? notes;
+
+  /// Nominee, last 4 of the account number, papers and contact. Kept in
+  /// privacy mode: they are not amounts, and they are what the family needs.
+  final HandoverDetails? details;
 }
 
 /// Holdings kept at one bank or platform. [platform] is null for the ones
@@ -60,6 +68,7 @@ class HandoverSheet {
     required this.includesAmounts,
     required this.closedCount,
     this.familyNote,
+    this.claimTypes = const [],
   });
 
   final DateTime generatedOn;
@@ -72,6 +81,10 @@ class HandoverSheet {
   /// Free text the user typed for this sheet (contacts, where papers are
   /// kept). It is not stored anywhere.
   final String? familyNote;
+
+  /// Investment types to print claim guidance for, in a fixed order;
+  /// empty when the guidance does not apply (it is written for India).
+  final List<InvestmentType> claimTypes;
 
   List<HandoverHolding> get holdings => [for (final g in groups) ...g.holdings];
 
@@ -88,6 +101,7 @@ class HandoverSheet {
       includesAmounts: includesAmounts,
       closedCount: closedCount,
       familyNote: trimmed == null || trimmed.isEmpty ? null : trimmed,
+      claimTypes: claimTypes,
     );
   }
 }
@@ -102,6 +116,7 @@ abstract final class HandoverSheetBuilder {
     required bool includeAmounts,
     Map<String, List<InvestmentValuationSnapshot>>? snapshots,
     String? familyNote,
+    bool includeClaimGuidance = false,
   }) {
     final byInvestment = <String, List<CashFlowEntity>>{};
     for (final cf in cashFlows) {
@@ -140,6 +155,14 @@ abstract final class HandoverSheetBuilder {
       includesAmounts: includeAmounts,
       closedCount: investments.where((i) => i.isClosed && !i.isArchived).length,
       familyNote: note == null || note.isEmpty ? null : note,
+      claimTypes: includeClaimGuidance
+          ? [
+              for (final t in InvestmentType.values)
+                if (t != InvestmentType.other &&
+                    holdings.any((h) => h.type == t))
+                  t,
+            ]
+          : const [],
     );
   }
 
@@ -193,6 +216,7 @@ abstract final class HandoverSheetBuilder {
     }
     return HandoverHolding(
       name: i.name,
+      type: i.type,
       typeLabel: i.typeLabel,
       currency: i.currency,
       platform: platform == null || platform.isEmpty ? null : platform,
@@ -202,6 +226,7 @@ abstract final class HandoverSheetBuilder {
       valueDate: valueDate,
       valueIsEstimate: estimate,
       autoRenews: i.autoRenewal ?? false,
+      details: i.handover,
       notes: !includeAmounts || notes == null || notes.isEmpty ? null : notes,
     );
   }

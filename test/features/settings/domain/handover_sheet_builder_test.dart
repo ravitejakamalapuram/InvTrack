@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:inv_tracker/features/investment/domain/entities/handover_details.dart';
 import 'package:inv_tracker/features/investment/domain/entities/investment_entity.dart';
 import 'package:inv_tracker/features/investment/domain/entities/investment_valuation_snapshot.dart';
 import 'package:inv_tracker/features/investment/domain/entities/transaction_entity.dart';
@@ -14,6 +15,7 @@ InvestmentEntity inv(
   double? currentValue,
   String currency = 'INR',
   String? notes,
+  HandoverDetails? handover,
 }) => InvestmentEntity(
   id: id,
   name: name,
@@ -27,6 +29,7 @@ InvestmentEntity inv(
   currentValueDate: currentValue == null ? null : DateTime(2026, 12, 1),
   currency: currency,
   notes: notes,
+  handover: handover,
 );
 
 CashFlowEntity cf(
@@ -190,5 +193,48 @@ void main() {
     );
     expect(sheet.holdings.single.currentValue, 130000);
     expect(sheet.holdings.single.valueIsEstimate, isFalse);
+  });
+
+  test('handover details reach the sheet, also in privacy mode', () {
+    const d = HandoverDetails(nominee: 'Meera', accountLast4: '9012');
+    for (final amounts in [true, false]) {
+      final sheet = HandoverSheetBuilder.build(
+        investments: [inv('a', 'FD', handover: d)],
+        cashFlows: const [],
+        asOf: asOf,
+        includeAmounts: amounts,
+      );
+      expect(sheet.holdings.single.details, d);
+    }
+  });
+
+  test('claim guidance lists each present type once, only when asked', () {
+    final investments = [
+      inv('a', 'FD 1'),
+      inv('b', 'Gold', type: InvestmentType.gold),
+      inv('c', 'FD 2'),
+      inv('d', 'Misc', type: InvestmentType.other),
+      inv(
+        'e',
+        'Closed MF',
+        type: InvestmentType.mutualFunds,
+        status: InvestmentStatus.closed,
+      ),
+    ];
+    final on = HandoverSheetBuilder.build(
+      investments: investments,
+      cashFlows: const [],
+      asOf: asOf,
+      includeAmounts: true,
+      includeClaimGuidance: true,
+    );
+    expect(on.claimTypes, [InvestmentType.fixedDeposit, InvestmentType.gold]);
+    final off = HandoverSheetBuilder.build(
+      investments: investments,
+      cashFlows: const [],
+      asOf: asOf,
+      includeAmounts: true,
+    );
+    expect(off.claimTypes, isEmpty);
   });
 }

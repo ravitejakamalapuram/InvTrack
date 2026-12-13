@@ -18,6 +18,7 @@ import 'package:inv_tracker/features/settings/data/providers/data_import_provide
 import 'package:inv_tracker/features/settings/data/services/data_import_service.dart';
 import 'package:inv_tracker/features/settings/data/services/deletion_request_service.dart';
 import 'package:inv_tracker/features/settings/presentation/providers/deletion_request_status_provider.dart';
+import 'package:inv_tracker/features/settings/presentation/providers/handover_sheet_provider.dart';
 import 'package:inv_tracker/features/settings/presentation/screens/data_management_screen.dart';
 import 'package:inv_tracker/l10n/generated/app_localizations.dart';
 
@@ -94,6 +95,8 @@ void main() {
           authStateProvider.overrideWith((ref) => Stream.value(user)),
           securityProvider.overrideWith(_TestSecurityNotifier.new),
           privacyModeProvider.overrideWith(() => _Privacy(privacy)),
+          // The screen's handover row reads preferences this test has none of.
+          handoverSheetStaleMonthsProvider.overrideWithValue(null),
           deletionRequestStatusProvider.overrideWith(
             (ref) => Stream.value(DeletionRequestStatus.none),
           ),

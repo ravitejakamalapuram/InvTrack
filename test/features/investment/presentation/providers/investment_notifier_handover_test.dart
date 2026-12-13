@@ -1,0 +1,98 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:inv_tracker/core/analytics/analytics_service.dart';
+import 'package:inv_tracker/core/di/database_module.dart';
+import 'package:inv_tracker/core/notifications/notification_service.dart';
+import 'package:inv_tracker/core/utils/currency_utils.dart';
+import 'package:inv_tracker/features/investment/domain/entities/handover_details.dart';
+import 'package:inv_tracker/features/investment/presentation/providers/investment_notifier.dart';
+import 'package:inv_tracker/features/investment/presentation/providers/investment_providers.dart';
+
+import '../../../../mocks/fake_documents.dart';
+import '../../../../mocks/mock_analytics_service.dart';
+import '../../../../mocks/mock_notification_service.dart';
+import '../../data/repositories/mock_investment_repository.dart';
+import '../../valuation/in_memory_valuation_repository.dart';
+
+/// Handover details through the notifier: an edit, a value update and a
+/// merge keep them.
+void main() {
+  late FakeInvestmentRepository repo;
+  late InMemoryValuationRepository valuations;
+  late ProviderContainer container;
+
+  setUp(() {
+    repo = FakeInvestmentRepository();
+    valuations = InMemoryValuationRepository();
+    container = ProviderContainer(
+      overrides: [
+        investmentRepositoryProvider.overrideWithValue(repo),
+        valuationRepositoryProvider.overrideWithValue(valuations),
+        documentRepositoryProvider.overrideWithValue(FakeDocumentRepository()),
+        documentStorageServiceProvider.overrideWithValue(
+          FakeDocumentStorageService(),
+        ),
+        valuationSnapshotsActiveProvider.overrideWithValue(true),
+        analyticsServiceProvider.overrideWithValue(FakeAnalyticsService()),
+        notificationServiceProvider.overrideWithValue(
+          FakeNotificationService(),
+        ),
+        isAuthenticatedProvider.overrideWithValue(true),
+        currencyCodeProvider.overrideWithValue('INR'),
+      ],
+    );
+    container.listen(allInvestmentsProvider, (_, _) {});
+  });
+
+  tearDown(() {
+    container.dispose();
+    repo.reset();
+  });
+
+  InvestmentNotifier notifier() =>
+      container.read(investmentNotifierProvider.notifier);
+
+  const details = HandoverDetails(nominee: 'Meera', accountLast4: '9012');
+
+  Future<InvestmentEntity> add(String name) async {
+    final created = await notifier().addInvestment(
+      name: name,
+      type: InvestmentType.fixedDeposit,
+      currency: 'INR',
+    );
+    await repo.setHandoverDetails(created.id, details);
+    return created;
+  }
+
+  test('an edit keeps the handover details', () async {
+    final created = await add('FD');
+    await notifier().updateInvestment(
+      id: created.id,
+      name: 'FD renamed',
+      type: InvestmentType.fixedDeposit,
+    );
+    expect(repo.investments.single.name, 'FD renamed');
+    expect(repo.investments.single.handover, details);
+  });
+
+  test('setting a current value keeps the handover details', () async {
+    final created = await add('FD');
+    await notifier().setCurrentValue(
+      id: created.id,
+      value: 5000,
+      date: DateTime(2026, 11, 1),
+    );
+    expect(repo.investments.single.handover, details);
+  });
+
+  test('a merge keeps the details of the first source that has them', () async {
+    final plain = await notifier().addInvestment(
+      name: 'Plain',
+      type: InvestmentType.fixedDeposit,
+      currency: 'INR',
+    );
+    final withDetails = await add('With details');
+    await notifier().mergeInvestments([plain.id, withDetails.id], 'Both');
+    expect(repo.investments.single.handover, details);
+  });
+}

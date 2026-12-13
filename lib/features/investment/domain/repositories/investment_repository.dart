@@ -1,3 +1,4 @@
+import 'package:inv_tracker/features/investment/domain/entities/handover_details.dart';
 import 'package:inv_tracker/features/investment/domain/entities/investment_entity.dart';
 import 'package:inv_tracker/features/investment/domain/entities/transaction_entity.dart';
 
@@ -58,6 +59,10 @@ abstract class InvestmentRepository {
     InvestmentEntity investment, {
     bool preserveCurrentValue = false,
   });
+
+  /// Writes the family handover details of an open investment; empty fields
+  /// are cleared. Touches no other field.
+  Future<void> setHandoverDetails(String id, HandoverDetails details);
 
   /// Close an investment
   Future<void> closeInvestment(String id);

@@ -5,6 +5,8 @@ import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/date_symbol_data_local.dart';
+import 'package:inv_tracker/features/investment/domain/entities/handover_details.dart';
+import 'package:inv_tracker/features/investment/domain/entities/investment_entity.dart';
 import 'package:inv_tracker/features/settings/data/services/handover_pdf_service.dart';
 import 'package:inv_tracker/features/settings/domain/handover_sheet_builder.dart';
 import 'package:inv_tracker/l10n/generated/app_localizations.dart';
@@ -14,39 +16,47 @@ ByteData _font(String name) {
   return ByteData.sublistView(Uint8List.fromList(bytes));
 }
 
-HandoverSheet _sheet({required bool amounts}) => HandoverSheet(
-  generatedOn: DateTime(2026, 12, 13),
-  includesAmounts: amounts,
-  closedCount: 2,
-  familyNote: 'Call Meera on 98765 43210',
-  groups: [
-    HandoverGroup(
-      platform: 'HDFC Bank',
-      holdings: [
-        HandoverHolding(
-          name: 'Tax saver FD',
-          typeLabel: 'Fixed Deposit',
-          currency: 'INR',
-          maturityDate: DateTime(2027, 3, 1),
-          autoRenews: true,
-          invested: amounts ? 150000.5 : null,
-          currentValue: amounts ? 161234.25 : null,
-          valueDate: amounts ? DateTime(2026, 12, 1) : null,
+HandoverSheet _sheet({required bool amounts, bool claims = false}) =>
+    HandoverSheet(
+      generatedOn: DateTime(2026, 12, 13),
+      includesAmounts: amounts,
+      closedCount: 2,
+      familyNote: 'Call Meera on 98765 43210',
+      claimTypes: claims ? const [InvestmentType.fixedDeposit] : const [],
+      groups: [
+        HandoverGroup(
+          platform: 'HDFC Bank',
+          holdings: [
+            HandoverHolding(
+              name: 'Tax saver FD',
+              typeLabel: 'Fixed Deposit',
+              currency: 'INR',
+              maturityDate: DateTime(2027, 3, 1),
+              autoRenews: true,
+              details: const HandoverDetails(
+                nominee: 'Meera',
+                accountLast4: '9012',
+                papersLocation: 'Blue file',
+                contact: 'Branch manager',
+              ),
+              invested: amounts ? 150000.5 : null,
+              currentValue: amounts ? 161234.25 : null,
+              valueDate: amounts ? DateTime(2026, 12, 1) : null,
+            ),
+          ],
+        ),
+        const HandoverGroup(
+          platform: null,
+          holdings: [
+            HandoverHolding(
+              name: 'Chit fund',
+              typeLabel: 'Chit Fund',
+              currency: 'INR',
+            ),
+          ],
         ),
       ],
-    ),
-    const HandoverGroup(
-      platform: null,
-      holdings: [
-        HandoverHolding(
-          name: 'Chit fund',
-          typeLabel: 'Chit Fund',
-          currency: 'INR',
-        ),
-      ],
-    ),
-  ],
-);
+    );
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -101,5 +111,26 @@ void main() {
     expect(text, isNot(contains('Invested')));
     expect(text, contains('What to do first'));
     expect(text, isNot(contains('Awaiting current value')));
+  });
+
+  test('prints handover details and, when asked, claim guidance', () async {
+    final without = await render(_sheet(amounts: true));
+    expect(without, contains('Nominee: Meera'));
+    expect(without, contains('ending 9012'));
+    expect(without, contains('Papers: Blue file'));
+    expect(without, contains('Contact: Branch manager'));
+    expect(without, isNot(contains('How to claim each type')));
+
+    final withClaims = await render(_sheet(amounts: true, claims: true));
+    expect(withClaims, contains('How to claim each type'));
+    expect(withClaims, contains('Fixed deposits: the bank pays'));
+  });
+
+  test('every investment type but Other has claim guidance', () async {
+    final l10n = await AppLocalizations.delegate.load(const Locale('en'));
+    for (final t in InvestmentType.values) {
+      final text = HandoverPdfService.claimGuidance(t, l10n);
+      expect(text == null, t == InvestmentType.other, reason: t.name);
+    }
   });
 }
