@@ -81,8 +81,8 @@ void main() {
 
     expect(
       find.text(
-        'At most one calm note a month: the financial year end and RBI '
-        'rate-decision days',
+        'Occasional notes for India (INR): the financial year end and RBI '
+        'rate-decision days. At most one a month.',
       ),
       findsOneWidget,
     );

@@ -24,6 +24,11 @@ void main() {
       clock: () => now,
     );
     await service.initialize();
+    // Tax reminders are on by default and replace the FY-end nudge; most
+    // tests here want it, so switch them off (before the currency is set,
+    // so nothing is scheduled yet).
+    service.preferencesUid = 'a';
+    await service.setTaxRemindersEnabled(false);
     service.baseCurrency = currency;
     return service;
   }
@@ -41,7 +46,7 @@ void main() {
     await service.scheduleSeasonalNudges();
 
     expect(scheduled(), {
-      NotificationIds.seasonalRbiBase + 5: DateTime(2027, 2, 5, 10),
+      NotificationIds.seasonalRbiBase: DateTime(2027, 2, 5, 10),
       NotificationIds.seasonalFyEnd: DateTime(2027, 3, 28, 10),
     });
   });
@@ -74,7 +79,7 @@ void main() {
       fy.body,
       'A good moment to update current values for your open investments.',
     );
-    final rbi = byId[NotificationIds.seasonalRbiBase + 5]!;
+    final rbi = byId[NotificationIds.seasonalRbiBase]!;
     expect(rbi.title, 'RBI announces its rate decision today');
     expect(
       rbi.body,
@@ -128,6 +133,35 @@ void main() {
 
     await service.setSeasonalNudgesEnabled(true);
     expect(plugin.scheduledNotifications, hasLength(2));
+  });
+
+  test('tax reminders on: no FY-end nudge, RBI still scheduled', () async {
+    final service = await build(DateTime(2026, 12, 13, 12), currency: 'INR');
+    await service.setTaxRemindersEnabled(true);
+    await service.scheduleSeasonalNudges();
+    final nudges = Map.of(scheduled())..removeWhere((id, _) => id < 2100);
+    expect(nudges, {NotificationIds.seasonalRbiBase: DateTime(2027, 2, 5, 10)});
+  });
+
+  test('tax reminders off: FY-end nudge is scheduled', () async {
+    final service = await build(DateTime(2026, 12, 13, 12), currency: 'INR');
+    service.preferencesUid = 'a';
+    await service.setTaxRemindersEnabled(false);
+    await service.scheduleSeasonalNudges();
+    expect(scheduled(), {
+      NotificationIds.seasonalRbiBase: DateTime(2027, 2, 5, 10),
+      NotificationIds.seasonalFyEnd: DateTime(2027, 3, 28, 10),
+    });
+  });
+
+  test('toggling tax reminders reschedules the nudges', () async {
+    final service = await build(DateTime(2026, 12, 13, 12), currency: 'INR');
+    service.preferencesUid = 'a';
+    await service.setTaxRemindersEnabled(false);
+    expect(scheduled().keys, contains(NotificationIds.seasonalFyEnd));
+    await service.setTaxRemindersEnabled(true);
+    expect(scheduled().keys, isNot(contains(NotificationIds.seasonalFyEnd)));
+    expect(scheduled().keys, contains(NotificationIds.seasonalRbiBase));
   });
 
   test('app-wide reminders include the nudges', () async {

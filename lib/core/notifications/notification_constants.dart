@@ -54,8 +54,9 @@ class NotificationIds {
   static const int taxReminderAdvanceQ4 = 1014;
   static const int taxReminderITR = 1015;
 
-  /// Seasonal nudges: the FY-end nudge, then one id per RBI decision day in
-  /// [seasonalRbiBase], [seasonalRbiBase] + [seasonalRbiSlots] - 1.
+  /// Seasonal nudges: the FY-end nudge, then one id per upcoming RBI decision
+  /// day (by position, not calendar index) in [seasonalRbiBase] to
+  /// [seasonalRbiBase] + [seasonalRbiSlots] - 1.
   static const int seasonalFyEnd = 2100;
   static const int seasonalRbiBase = 2101;
   static const int seasonalRbiSlots = 10;

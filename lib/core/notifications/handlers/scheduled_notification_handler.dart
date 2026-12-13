@@ -256,7 +256,12 @@ class ScheduledNotificationHandler with NotificationPreferencesMixin {
     if (!seasonalNudgesEnabled) return;
     if (baseCurrency != 'INR') return;
 
-    final nudges = SeasonalNudgeCalendar.upcoming(_clock());
+    // The 80C tax reminder (24 March) already marks the year end, so the
+    // FY-end nudge is left out while tax reminders are on.
+    final nudges = SeasonalNudgeCalendar.upcoming(
+      _clock(),
+      includeFyEnd: !taxRemindersEnabled,
+    );
 
     const details = NotificationDetails(
       android: AndroidNotificationDetails(

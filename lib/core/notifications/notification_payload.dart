@@ -20,9 +20,10 @@
 /// - `maturity_calendar:investment:id:days:N` - Maturity calendar report
 /// - `action_required` - Action items report
 /// - `portfolio_health` - Portfolio health report
+/// - `seasonal_nudge:key` - Seasonal nudge (`fy_end`, `rbi`)
 ///
 /// ### Future Notifications (Phase 3+)
-/// - `tax_reminder`, `weekly_check_in`, `seasonal_nudge:key`
+/// - `tax_reminder`, `weekly_check_in`
 /// - `goal_milestone`, `goal_at_risk`, `goal_stale`
 /// - Activation campaigns (day_0, day_1, day_3, day_7, day_14)
 library;

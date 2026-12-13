@@ -74,20 +74,51 @@ void main() {
 
   group('rbiDecisionDays', () {
     test('are the six published FY2026-27 MPC decision days', () {
-      expect(SeasonalNudgeCalendar.rbiDecisionDays, hasLength(6));
-      expect(SeasonalNudgeCalendar.rbiDecisionDays.first, (2026, 4, 8));
-      expect(SeasonalNudgeCalendar.rbiDecisionDays.last, (2027, 2, 5));
-    });
-
-    test('fit the reserved notification id range', () {
-      expect(
-        SeasonalNudgeCalendar.rbiDecisionDays.length,
-        lessThanOrEqualTo(NotificationIds.seasonalRbiSlots),
+      final fy2627 = SeasonalNudgeCalendar.rbiDecisionDays.where(
+        (d) => DateTime(d.$1, d.$2, d.$3).isBefore(DateTime(2027, 4, 1)),
       );
+      expect(fy2627, [
+        (2026, 4, 8),
+        (2026, 6, 5),
+        (2026, 8, 5),
+        (2026, 10, 7),
+        (2026, 12, 4),
+        (2027, 2, 5),
+      ]);
     });
   });
 
   group('upcoming', () {
+    test('without FY end: only the RBI nudge', () {
+      final upcoming = SeasonalNudgeCalendar.upcoming(
+        DateTime(2026, 12, 13),
+        includeFyEnd: false,
+      );
+      expect(upcoming.map((n) => n.kind), [SeasonalNudgeKind.rbiDecision]);
+    });
+
+    test('RBI ids are by position in the result, not the calendar', () {
+      final upcoming = SeasonalNudgeCalendar.upcoming(DateTime(2026, 12, 13));
+      expect(upcoming.first.notificationId, NotificationIds.seasonalRbiBase);
+    });
+
+    test('never more RBI nudges than seasonalRbiSlots', () {
+      // 40 days, two months apart, so the 30-day cap drops none.
+      final days = [
+        for (var i = 0; i < 40; i++) (2030 + i ~/ 6, 1 + (i % 6) * 2, 5),
+      ];
+      final upcoming = SeasonalNudgeCalendar.upcoming(
+        DateTime(2026, 12, 13),
+        rbiDecisionDays: days,
+        includeFyEnd: false,
+      );
+      expect(upcoming, hasLength(NotificationIds.seasonalRbiSlots));
+      expect(upcoming.map((n) => n.notificationId), [
+        for (var k = 0; k < NotificationIds.seasonalRbiSlots; k++)
+          NotificationIds.seasonalRbiBase + k,
+      ]);
+    });
+
     test('from 13 Dec 2026: the Feb RBI day then FY end, at 10:00', () {
       final upcoming = SeasonalNudgeCalendar.upcoming(DateTime(2026, 12, 13));
       expect(upcoming.map((n) => (n.kind, n.date)), [

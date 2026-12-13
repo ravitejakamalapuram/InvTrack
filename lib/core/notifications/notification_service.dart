@@ -583,6 +583,8 @@ class NotificationService with NotificationPreferencesMixin {
     } else {
       await cancelTaxReminders();
     }
+    // The FY-end nudge depends on this switch.
+    await scheduleSeasonalNudges();
   }
 
   /// Override to schedule/cancel seasonal nudges when preference changes

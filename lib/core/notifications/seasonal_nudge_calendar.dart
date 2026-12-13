@@ -32,8 +32,9 @@ class SeasonalNudge {
   final DateTime date;
   final SeasonalNudgeKind kind;
 
-  /// Position in [SeasonalNudgeCalendar.rbiDecisionDays] for an RBI nudge,
-  /// so each decision day keeps its own notification id.
+  /// Position of an RBI nudge among the RBI nudges returned by
+  /// [SeasonalNudgeCalendar.upcoming], so each one has its own notification
+  /// id ([NotificationIds.seasonalRbiBase] + this).
   final int rbiIndex;
 
   const SeasonalNudge({
@@ -80,10 +81,9 @@ class SeasonalNudgeCalendar {
   /// Source: rbi.org.in press release prid=62422.
   ///
   /// MAINTENANCE: the FY2027-28 schedule is not published yet. When the RBI
-  /// releases it, append the new days (keep at most
-  /// [NotificationIds.seasonalRbiSlots] in total, and never reorder, because
-  /// the list position is the notification id). Until then only the FY-end
-  /// nudge is scheduled after 5 February 2027.
+  /// releases it, append the new days. Any number is fine: only the next
+  /// [NotificationIds.seasonalRbiSlots] upcoming ones are scheduled. Until
+  /// then only the FY-end nudge is scheduled after 5 February 2027.
   static const List<(int, int, int)> rbiDecisionDays = [
     (2026, 4, 8),
     (2026, 6, 5),
@@ -117,8 +117,14 @@ class SeasonalNudgeCalendar {
   /// nudge that was shown a few days ago still holds back one that follows
   /// it, whatever day the app was opened. Only dates after [now] are
   /// returned.
+  ///
+  /// RBI nudges get their notification id by position in the result, and at
+  /// most [NotificationIds.seasonalRbiSlots] are returned. With
+  /// [includeFyEnd] false (the 80C tax reminder on 24 March already marks the
+  /// year end) no FY-end nudge is returned.
   static List<SeasonalNudge> upcoming(
     DateTime now, {
+    bool includeFyEnd = true,
     List<(int, int, int)> rbiDecisionDays =
         SeasonalNudgeCalendar.rbiDecisionDays,
   }) {
@@ -132,24 +138,32 @@ class SeasonalNudgeCalendar {
             hour,
           ),
           kind: SeasonalNudgeKind.rbiDecision,
-          rbiIndex: i,
         ),
       // 28 March of the year before, this year and next: enough to hold back
       // an RBI day and to find the next one after [now].
-      for (final year in [now.year - 1, now.year, now.year + 1])
-        SeasonalNudge(
-          date: DateTime(year, 3, 28, hour),
-          kind: SeasonalNudgeKind.fyEnd,
-        ),
+      if (includeFyEnd)
+        for (final year in [now.year - 1, now.year, now.year + 1])
+          SeasonalNudge(
+            date: DateTime(year, 3, 28, hour),
+            kind: SeasonalNudgeKind.fyEnd,
+          ),
     ];
     final capped = applyFrequencyCap(candidates);
     // Only the next FY end is scheduled (one id), never a later year's.
     var fyEndSeen = false;
+    var rbiCount = 0;
     final result = <SeasonalNudge>[];
     for (final n in capped.where((n) => n.date.isAfter(now))) {
       if (n.kind == SeasonalNudgeKind.fyEnd) {
         if (fyEndSeen) continue;
         fyEndSeen = true;
+      }
+      if (n.kind == SeasonalNudgeKind.rbiDecision) {
+        if (rbiCount >= NotificationIds.seasonalRbiSlots) continue;
+        result.add(
+          SeasonalNudge(date: n.date, kind: n.kind, rbiIndex: rbiCount++),
+        );
+        continue;
       }
       result.add(n);
     }
