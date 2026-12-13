@@ -83,6 +83,7 @@ void main() {
         'Investment Name,Archived,Date,Value,Currency\nSGB 2031,false,$text,1500,INR\n',
       );
       final sgb = (await repo.getAllInvestments()).single;
+      expect(repo.cashFlows.single.date, DateTime(2026, 10, 1), reason: label);
       expect(sgb.currentValueDate, DateTime(2026, 10, 1), reason: label);
       expect(sgb.currentValue, 1500);
     });

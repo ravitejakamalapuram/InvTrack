@@ -209,6 +209,24 @@ void _goalDateTests() {
       expect(date('47574'), DateTime(2030, 4, 1));
     });
 
+    test(
+      'a far-future target date is rejected in any format, not in a backup',
+      () {
+        for (final text in ['2999-04-01', '01-Apr-2999', '01/04/2999']) {
+          final csv =
+              'Name,Type,Target Amount,Target Date\nG,targetAmount,100,$text';
+          final result = GoalsCsvParser.parseString(csv);
+          expect(result.validRows, 0, reason: text);
+          expect(result.errors.single, contains('Target date out of range'));
+          expect(
+            GoalsCsvParser.parseString(csv, fromBackup: true).validRows,
+            1,
+            reason: text,
+          );
+        }
+      },
+    );
+
     test('one column is read one way: a 25/03 row makes 05/03 day-first', () {
       final result = GoalsCsvParser.parseString(
         'Name,Type,Target Amount,Target Date\n'

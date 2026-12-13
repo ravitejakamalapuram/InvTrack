@@ -89,8 +89,11 @@ class FlexibleDateReader {
   }
 
   /// Every way [text] can be read as a date, or null when it is not one.
-  DateCell? read(String text) {
-    text = _clean(text);
+  ///
+  /// [allowCompact] turns 20261213 (no separators) on or off. Row detection
+  /// turns it off so a number inside a quoted note never looks like a row.
+  DateCell? read(String text, {bool allowCompact = true}) {
+    text = _clean(text, allowCompact: allowCompact);
     if (text.isEmpty) return null;
 
     // Excel serial date (days since 1899-12-30), without a time of day
@@ -217,7 +220,7 @@ class FlexibleDateReader {
   /// Removes what spreadsheets add around a date: a BOM, non-breaking
   /// spaces, a leading apostrophe or quote, ordinal suffixes (13th) and a
   /// full stop after the year.
-  static String _clean(String text) {
+  static String _clean(String text, {bool allowCompact = true}) {
     var t = text.replaceAll('\u{FEFF}', '').replaceAll('\u{00A0}', ' ').trim();
     if (t.startsWith("'") || t.startsWith('\u{2019}')) {
       t = t.substring(1).trim();
@@ -227,7 +230,9 @@ class FlexibleDateReader {
       (m) => m[1]!,
     );
     // 20261213 (no separators)
-    final compact = RegExp(r'^(\d{4})(\d{2})(\d{2})$').firstMatch(t);
+    final compact = !allowCompact
+        ? null
+        : RegExp(r'^(\d{4})(\d{2})(\d{2})$').firstMatch(t);
     if (compact != null) t = '${compact[1]}-${compact[2]}-${compact[3]}';
     return t;
   }

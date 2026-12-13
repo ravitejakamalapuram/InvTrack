@@ -379,7 +379,7 @@ class _CsvParserSession {
     final columns = _mapColumns(header);
     String cell(String key) =>
         columns[key] == null ? '' : _getValue(values, columns[key]!);
-    return _dates.read(cell('date')) != null &&
+    return _dates.read(cell('date'), allowCompact: false) != null &&
         cell('investment').isNotEmpty &&
         _parseType(cell('type')) != null &&
         cell('amount').isNotEmpty;
@@ -830,6 +830,9 @@ class ParsedGoalsResult {
 
 /// Parser for Goals CSV files
 class GoalsCsvParser {
+  /// Target dates more than this many years ahead are typing mistakes.
+  static const int maxYearsAhead = 100;
+
   /// Parse Goals CSV string content.
   ///
   /// A missing or blank Currency becomes [baseCurrency]; without one,
@@ -886,13 +889,25 @@ class GoalsCsvParser {
         errors.add('Row ${record.rowNumber}: $error');
         continue;
       }
+      final targetDate = targetDates.isEmpty ? null : targetDates[i];
+      // A bulk import rejects a target date far in the future (a typo); a
+      // restore keeps what the app stored.
+      if (!fromBackup &&
+          targetDate != null &&
+          targetDate.year > DateTime.now().year + maxYearsAhead) {
+        errors.add(
+          'Row ${record.rowNumber}: Target date out of range '
+          '(after ${DateTime.now().year + maxYearsAhead})',
+        );
+        continue;
+      }
       final result = _parseRow(
         record.rowNumber,
         record.values,
         columnMap,
         baseCurrency,
         fromBackup,
-        targetDates.isEmpty ? null : targetDates[i],
+        targetDate,
       );
 
       if (result.isValid) {
