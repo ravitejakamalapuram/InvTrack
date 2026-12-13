@@ -15,6 +15,7 @@ class MockFlutterLocalNotificationsPlugin extends Mock
 class FakeNotificationService implements NotificationService {
   final List<String> scheduledIncomeReminders = [];
   final List<String> scheduledMaturityReminders = [];
+  final List<DateTime> scheduledMaturityDates = [];
   final List<String> cancelledIncomeReminders = [];
   final List<String> cancelledMaturityReminders = [];
   final List<String> shownMilestones = [];
@@ -59,6 +60,7 @@ class FakeNotificationService implements NotificationService {
     String currency = 'INR',
   }) async {
     scheduledMaturityReminders.add(investmentId);
+    scheduledMaturityDates.add(maturityDate);
   }
 
   @override

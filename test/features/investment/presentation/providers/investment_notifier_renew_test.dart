@@ -153,6 +153,11 @@ void main() {
   test('moves the maturity reminders to the new maturity', () async {
     await renew();
     expect(notifications.scheduledMaturityReminders, contains('fd-1'));
+    expect(
+      notifications.scheduledMaturityDates.last,
+      DateTime(2027, 12, 13),
+      reason: 'the new maturity, not the old one',
+    );
   });
 
   test('refuses a closed investment and writes nothing', () async {
@@ -172,5 +177,23 @@ void main() {
     );
     expect(repo.renewals, 0);
     expect(repo.investments.single.startDate, DateTime(2025, 12, 13));
+  });
+
+  test('refuses when the maturity payout is already recorded', () async {
+    repo.seed(
+      cashFlows: [
+        CashFlowEntity(
+          id: 'cf-paid',
+          investmentId: 'fd-1',
+          type: CashFlowType.returnFlow,
+          amount: 107186,
+          date: _maturity,
+          createdAt: _maturity,
+          currency: 'INR',
+        ),
+      ],
+    );
+    await expectLater(renew(), throwsA(isA<ValidationException>()));
+    expect(repo.renewals, 0);
   });
 }

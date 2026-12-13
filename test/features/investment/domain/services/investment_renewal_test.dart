@@ -236,5 +236,37 @@ void main() {
         expect(e.userMessage, isNot(contains('123456')));
       }
     });
+
+    test('refuses when a payout is already recorded on the maturity day', () {
+      final recorded = CashFlowEntity(
+        id: 'cf-p',
+        investmentId: 'fd-1',
+        type: CashFlowType.returnFlow,
+        amount: 107186,
+        date: DateTime(2026, 12, 13),
+        createdAt: DateTime(2026, 12, 13),
+        currency: 'INR',
+      );
+      expect(
+        () => InvestmentRenewal.plan(
+          investment: _fd(),
+          maturityAmount: 107186,
+          renewedAmount: 107186,
+          ratePercent: 6.5,
+          tenureMonths: 12,
+          now: _now,
+          newId: () => 'x',
+          existingFlows: [recorded],
+        ),
+        throwsA(isA<ValidationException>()),
+      );
+      expect(
+        InvestmentRenewal.hasPayoutRecorded(_fd(), [
+          recorded.copyWith(date: DateTime(2026, 12, 12)),
+        ]),
+        isFalse,
+        reason: 'a return before maturity is not the maturity payout',
+      );
+    });
   });
 }

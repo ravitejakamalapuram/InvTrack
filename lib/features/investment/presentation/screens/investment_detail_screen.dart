@@ -31,6 +31,7 @@ import 'package:inv_tracker/features/investment/presentation/widgets/investment_
 import 'package:inv_tracker/features/investment/presentation/widgets/renew_fd_sheet.dart';
 import 'package:inv_tracker/core/calculations/current_value_calculator.dart';
 import 'package:inv_tracker/core/utils/money_precision.dart';
+import 'package:inv_tracker/features/investment/domain/services/investment_renewal.dart';
 import 'package:inv_tracker/features/investment/presentation/ui_extensions/investment_ui.dart';
 import 'package:inv_tracker/l10n/generated/app_localizations.dart';
 
@@ -788,6 +789,14 @@ class _InvestmentDetailScreenState extends ConsumerState<InvestmentDetailScreen>
     bool isPrivacyMode,
   ) async {
     if (_renewing) return;
+    if (InvestmentRenewal.hasPayoutRecorded(widget.investment, cashFlows)) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(AppLocalizations.of(context).renewPayoutRecorded),
+        ),
+      );
+      return;
+    }
     final investment = widget.investment;
     final maturity = investment.maturityDate;
     if (maturity == null) return;
@@ -806,7 +815,13 @@ class _InvestmentDetailScreenState extends ConsumerState<InvestmentDetailScreen>
       maturityDate: maturity,
       currencySymbol: getCurrencySymbol(investment.currency),
       locale: getCurrencyLocale(investment.currency),
-      paidOutGuess: guess != null && guess.currency == investment.currency
+      // Only an estimate of the maturity amount; an older manual value or
+      // snapshot is not what the bank paid.
+      paidOutGuess:
+          guess != null &&
+              guess.currency == investment.currency &&
+              (guess.source == ValuationSource.accruedInterest ||
+                  guess.source == ValuationSource.outstandingPrincipal)
           ? MoneyPrecision.round(
               guess.amount,
               currencyCode: investment.currency,

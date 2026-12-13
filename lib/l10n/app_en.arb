@@ -4113,6 +4113,10 @@
   "@renewInvalid": {
     "description": "Shown on the renew sheet when a value is missing or out of range"
   },
+  "renewPayoutRecorded": "A payout is already recorded on or after the maturity date. Record the new deposit instead of renewing.",
+  "@renewPayoutRecorded": {
+    "description": "Shown instead of the renew sheet when the maturity payout was already recorded, so a renewal would record it twice"
+  },
   "renewDone": "FD renewed",
   "@renewDone": {
     "description": "Confirmation after a matured fixed deposit was renewed"

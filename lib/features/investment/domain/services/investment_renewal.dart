@@ -34,6 +34,23 @@ class InvestmentRenewal {
   /// Longest tenure accepted, in months (100 years).
   static const maxTenureMonths = 1200;
 
+  /// Whether a RETURN is already recorded on or after the maturity day. A
+  /// renewal would then record the payout a second time.
+  static bool hasPayoutRecorded(
+    InvestmentEntity investment,
+    Iterable<CashFlowEntity> flows,
+  ) {
+    final maturity = investment.maturityDate;
+    if (maturity == null) return false;
+    final day = _dateOnly(maturity);
+    return flows.any(
+      (cf) =>
+          cf.investmentId == investment.id &&
+          cf.type == CashFlowType.returnFlow &&
+          !_dateOnly(cf.date).isBefore(day),
+    );
+  }
+
   /// Whether [investment] can be renewed on [today]: an open, not archived
   /// investment of a type that renews (a fixed deposit), on or after its
   /// maturity day. Dates compare as dates (money rule 5).
@@ -65,8 +82,17 @@ class InvestmentRenewal {
     required int tenureMonths,
     required DateTime now,
     required String Function() newId,
+    Iterable<CashFlowEntity> existingFlows = const [],
     String? note,
   }) {
+    if (hasPayoutRecorded(investment, existingFlows)) {
+      throw ValidationException(
+        userMessage:
+            'A payout is already recorded for this maturity. Record the new '
+            'deposit instead of renewing.',
+        technicalMessage: 'Renewal refused: payout already recorded',
+      );
+    }
     if (!canRenew(investment, today: now)) {
       throw ValidationException(
         userMessage: 'This investment cannot be renewed yet.',

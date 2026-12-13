@@ -593,6 +593,7 @@ class InvestmentNotifier extends Notifier<AsyncValue<void>> {
       if (existing == null) throw DataException.notFound('Investment', id);
       final renewal = InvestmentRenewal.plan(
         investment: existing,
+        existingFlows: await repo.getCashFlowsByInvestment(id),
         maturityAmount: maturityAmount,
         renewedAmount: renewedAmount,
         ratePercent: ratePercent,
