@@ -216,6 +216,12 @@ void main() {
         ],
       );
       expect(String.fromCharCodes(bytes.take(5)), '%PDF-');
+      // Each Noto font is embedded, so build() really draws with the
+      // fallbacks.
+      final raw = String.fromCharCodes(bytes);
+      for (final script in samples.keys) {
+        expect(raw, contains('NotoSans$script'), reason: script);
+      }
       expect(await render(sheet), contains('मीरा'));
     },
   );
