@@ -382,7 +382,7 @@ class FirestoreInvestmentRepository implements InvestmentRepository {
     required CollectionReference<Map<String, dynamic>> cashFlowsRef,
     required String investmentId,
   }) async {
-    final cashFlows = await _getDocsForDeletion(cashFlowsRef, investmentId);
+    final cashFlows = await _refsForDeletion(cashFlowsRef, investmentId);
     final snapshots = await _refsForDeletion(_valuationsRef, investmentId);
     final expected = await _refsForDeletion(
       _expectedCashFlowsRef,
@@ -391,7 +391,7 @@ class FirestoreInvestmentRepository implements InvestmentRepository {
     final documents = await _refsForDeletion(_documentsRef, investmentId);
     final goals = await _goalRefsLinkedTo(investmentId);
     final writes = <void Function(WriteBatch)>[
-      for (final doc in cashFlows.docs) (batch) => batch.delete(doc.reference),
+      for (final ref in cashFlows) (batch) => batch.delete(ref),
       for (final ref in [...snapshots, ...expected, ...documents])
         (batch) => batch.delete(ref),
       for (final goal in goals)
@@ -488,11 +488,12 @@ class FirestoreInvestmentRepository implements InvestmentRepository {
   /// Every document of [ref] for [investmentId]: its valuation snapshots,
   /// tombstones included, or its expected payments.
   ///
-  /// Unlike cash flows, these are not kept in the local cache by a listener:
+  /// Some of these are not kept in the local cache by a listener:
   /// none runs with the feature flag off, on a fresh install or after an
   /// account switch, and an empty cache answers with no documents rather than
   /// an error. So the server is asked as well, and the cache adds what it
-  /// holds that the server has not seen yet (writes made offline).
+  /// holds that the server has not seen yet (writes made offline). Cash flows
+  /// also need both sources: an unlimited cache is not a complete cache.
   ///
   /// Throws [NetworkException], like [_getDocsForDeletion], when neither can
   /// answer: nothing is deleted then, rather than orphaning them.
