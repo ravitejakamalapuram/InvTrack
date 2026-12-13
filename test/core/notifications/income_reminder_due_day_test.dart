@@ -319,7 +319,10 @@ void main() {
       await schedule();
 
       expect(shownReminders(), hasLength(1));
-      expect(fakePlugin.cancelledNotificationIds, isNot(contains(reminderId())));
+      expect(
+        fakePlugin.cancelledNotificationIds,
+        isNot(contains(reminderId())),
+      );
       expect(pendingReminderDate(), DateTime(2026, 11, 3, 9));
     });
 
@@ -338,7 +341,10 @@ void main() {
       await schedule();
 
       expect(shownReminders(), hasLength(1));
-      expect(fakePlugin.cancelledNotificationIds, isNot(contains(reminderId())));
+      expect(
+        fakePlugin.cancelledNotificationIds,
+        isNot(contains(reminderId())),
+      );
       expect(pendingReminderDate(), DateTime(2026, 11, 3, 9));
     });
 

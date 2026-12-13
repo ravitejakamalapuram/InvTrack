@@ -276,7 +276,11 @@ class FirestoreInvestmentRepository implements InvestmentRepository {
   }
 
   @override
-  Future<void> archiveInvestment(String id) async {
+  Future<void> archiveInvestment(String id) => _archive(id);
+
+  /// Moves an active investment to the archived collections. With [binAt] it
+  /// is also marked as deleted at that time (the "Recently deleted" bin).
+  Future<void> _archive(String id, {DateTime? binAt}) async {
     // Move investment from active to archived collection
     try {
       final doc = await _investmentsRef.doc(id).get();
@@ -285,6 +289,10 @@ class FirestoreInvestmentRepository implements InvestmentRepository {
       final investmentData = doc.data()!;
       investmentData['isArchived'] = true;
       investmentData['updatedAt'] = FieldValue.serverTimestamp();
+      if (binAt != null) {
+        investmentData['deletedAt'] = Timestamp.fromDate(binAt);
+        investmentData['deletedFromArchive'] = false;
+      }
 
       final cashFlows = await _cashFlowsRef
           .where('investmentId', isEqualTo: id)
@@ -312,6 +320,7 @@ class FirestoreInvestmentRepository implements InvestmentRepository {
       final investmentData = doc.data()!;
       investmentData['isArchived'] = false;
       investmentData['updatedAt'] = FieldValue.serverTimestamp();
+      _removeBinFields(investmentData);
 
       final cashFlows = await _archivedCashFlowsRef
           .where('investmentId', isEqualTo: id)
@@ -327,6 +336,90 @@ class FirestoreInvestmentRepository implements InvestmentRepository {
     } on TimeoutException {
       // Offline - data will sync when back online
     }
+  }
+
+  static void _removeBinFields(Map<String, dynamic> data) {
+    data.remove('deletedAt');
+    data.remove('deletedFromArchive');
+  }
+
+  // ============ RECENTLY DELETED (BIN) ============
+
+  @override
+  Future<void> moveToBin(String id) async {
+    final now = DateTime.now();
+    final archived = await _archivedInvestmentsRef.doc(id).get();
+    if (archived.exists) {
+      // Already archived: mark it in place, remembering to restore it there.
+      if (archived.data()?['deletedAt'] != null) return;
+      await _executeWrite(
+        () => _archivedInvestmentsRef.doc(id).update({
+          'deletedAt': Timestamp.fromDate(now),
+          'deletedFromArchive': true,
+          'updatedAt': FieldValue.serverTimestamp(),
+        }),
+      );
+      return;
+    }
+    await _archive(id, binAt: now);
+  }
+
+  @override
+  Future<int> bulkMoveToBin(List<String> investmentIds) async {
+    var moved = 0;
+    for (final id in investmentIds) {
+      await moveToBin(id);
+      moved++;
+    }
+    return moved;
+  }
+
+  @override
+  Stream<List<InvestmentEntity>> watchDeletedInvestments() {
+    return _archivedInvestmentsRef
+        .orderBy('createdAt', descending: true)
+        .snapshots()
+        .map(
+          (snapshot) => snapshot.docs
+              .where((doc) => doc.data()['deletedAt'] != null)
+              .map((doc) => _investmentFromFirestore(doc.data(), doc.id))
+              .toList(),
+        );
+  }
+
+  @override
+  Future<bool> restoreDeletedInvestment(String id) async {
+    final doc = await _archivedInvestmentsRef.doc(id).get();
+    if (!doc.exists || doc.data()?['deletedAt'] == null) return false;
+    if (doc.data()!['deletedFromArchive'] == true) {
+      // It was archived before it was deleted: put it back in the archive.
+      await _executeWrite(
+        () => _archivedInvestmentsRef.doc(id).update({
+          'deletedAt': FieldValue.delete(),
+          'deletedFromArchive': FieldValue.delete(),
+          'updatedAt': FieldValue.serverTimestamp(),
+        }),
+      );
+      return false;
+    }
+    await unarchiveInvestment(id);
+    return true;
+  }
+
+  @override
+  Future<List<String>> purgeExpiredDeletedInvestments(DateTime now) async {
+    final cutoff = Timestamp.fromDate(
+      now.subtract(InvestmentEntity.binRetention),
+    );
+    final expired = await _archivedInvestmentsRef
+        .where('deletedAt', isLessThan: cutoff)
+        .get();
+    final purged = <String>[];
+    for (final doc in expired.docs) {
+      await deleteArchivedInvestment(doc.id);
+      purged.add(doc.id);
+    }
+    return purged;
   }
 
   /// Moves an investment and its cash flows to the other collection pair in
@@ -539,6 +632,7 @@ class FirestoreInvestmentRepository implements InvestmentRepository {
         .snapshots()
         .map(
           (snapshot) => snapshot.docs
+              .where((doc) => doc.data()['deletedAt'] == null)
               .map((doc) => _investmentFromFirestore(doc.data(), doc.id))
               .toList(),
         );
@@ -895,25 +989,11 @@ class FirestoreInvestmentRepository implements InvestmentRepository {
     final cashFlowDocsToDelete = <DocumentReference>[];
     final goalLinks = <DocumentReference, List<String>>{};
     for (final investmentId in investmentIds) {
-      try {
-        final cashFlows = await _cashFlowsRef
-            .where('investmentId', isEqualTo: investmentId)
-            .get(const GetOptions(source: Source.cache))
-            .timeout(
-              _writeTimeout,
-              onTimeout: () async {
-                return await _cashFlowsRef
-                    .where('investmentId', isEqualTo: investmentId)
-                    .get()
-                    .timeout(_writeTimeout);
-              },
-            );
-        for (final doc in cashFlows.docs) {
-          cashFlowDocsToDelete.add(doc.reference);
-        }
-      } on TimeoutException {
-        // Continue without cash flows - they'll be orphaned but filtered out
-      }
+      // Server and cache, like a single delete (#1283): the cache alone can
+      // miss cash flows, which would then be orphaned.
+      cashFlowDocsToDelete.addAll(
+        await _refsForDeletion(_cashFlowsRef, investmentId),
+      );
       // Valuation snapshots and expected payments are not best-effort: when
       // they cannot be listed this throws before anything is deleted, so none
       // is orphaned.
@@ -1085,6 +1165,7 @@ class FirestoreInvestmentRepository implements InvestmentRepository {
         data['incomeFrequency'] as String?,
       ),
       isArchived: data['isArchived'] as bool? ?? false,
+      deletedAt: (data['deletedAt'] as Timestamp?)?.toDate(),
       // New enhanced data capture fields
       startDate: _dateFromFirestore(data['startDate'], offsetAt),
       expectedRate: (data['expectedRate'] as num?)?.toDouble(),

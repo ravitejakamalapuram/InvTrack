@@ -685,6 +685,90 @@ class InvestmentNotifier extends Notifier<AsyncValue<void>> {
     }
   }
 
+  /// Moves an investment, active or archived, to the "Recently deleted" bin.
+  /// It is kept there for 30 days and can be restored; its document files are
+  /// kept too, until it is deleted for good.
+  Future<void> moveToBin(String id) async {
+    state = const AsyncValue.loading();
+    try {
+      final repo = ref.read(investmentRepositoryProvider);
+      final investment = await repo.getInvestmentById(
+        id,
+      ); // active, else archived
+      // A binned investment has no reminders, as an archived one has none.
+      await _cancelIncomeReminder(id);
+      await _cancelMaturityReminders(id);
+      await ref
+          .read(performanceServiceProvider)
+          .trackOperation(
+            'investment_delete',
+            () => repo.moveToBin(id),
+            attributes: {'investment_type': investment?.type.name ?? 'unknown'},
+          );
+      if (investment != null) {
+        ref
+            .read(analyticsServiceProvider)
+            .logInvestmentDeleted(investmentType: investment.type.name);
+      }
+      _invalidateAll();
+      state = const AsyncValue.data(null);
+    } catch (e, st) {
+      state = AsyncValue.error(e, st);
+      rethrow;
+    }
+  }
+
+  /// Moves several investments to the bin; returns how many were moved.
+  Future<int> bulkMoveToBin(List<String> investmentIds) async {
+    if (investmentIds.isEmpty) return 0;
+    state = const AsyncValue.loading();
+    try {
+      final moved = await ref
+          .read(investmentRepositoryProvider)
+          .bulkMoveToBin(investmentIds);
+      await _cancelRemindersFor(investmentIds);
+      _invalidateAll();
+      state = const AsyncValue.data(null);
+      return moved;
+    } catch (e, st) {
+      state = AsyncValue.error(e, st);
+      rethrow;
+    }
+  }
+
+  /// Takes an investment out of the bin, back to where it was.
+  Future<void> restoreDeleted(String id) async {
+    state = const AsyncValue.loading();
+    try {
+      final repo = ref.read(investmentRepositoryProvider);
+      final investment = await repo.getArchivedInvestmentById(id);
+      final toActive = await repo.restoreDeletedInvestment(id);
+      if (investment != null && toActive) {
+        await _syncReminders(investment.copyWith(isArchived: false));
+      }
+      _invalidateAll();
+      state = const AsyncValue.data(null);
+    } catch (e, st) {
+      state = AsyncValue.error(e, st);
+      rethrow;
+    }
+  }
+
+  /// Deletes for good what has been in the bin longer than 30 days. Run when
+  /// the app opens. Never throws: a failed purge is tried again next time.
+  Future<void> purgeExpiredBin() async {
+    try {
+      final purged = await ref
+          .read(investmentRepositoryProvider)
+          .purgeExpiredDeletedInvestments(DateTime.now());
+      if (purged.isEmpty) return;
+      await _deleteDocumentFiles(purged);
+      _invalidateAll();
+    } catch (_) {
+      LoggerService.warn('Could not purge the recently deleted bin');
+    }
+  }
+
   /// Delete an archived investment
   Future<void> deleteArchivedInvestment(String id) async {
     state = const AsyncValue.loading();
@@ -1262,6 +1346,7 @@ class InvestmentNotifier extends Notifier<AsyncValue<void>> {
     ref.invalidate(allCashFlowsStreamProvider);
     // Also invalidate archived providers for consistency
     ref.invalidate(archivedInvestmentsProvider);
+    ref.invalidate(deletedInvestmentsProvider);
   }
 
   // ============ VALIDATION HELPERS ============
@@ -1802,3 +1887,10 @@ class InvestmentNotifier extends Notifier<AsyncValue<void>> {
   static bool _crossedGoalMilestone(double before, double after) =>
       _goalMilestones.any((m) => before < m && after >= m);
 }
+
+/// Purges what has been in the bin for over 30 days, once per signed-in user
+/// per app start. Watch it once, from the app root.
+final recentlyDeletedPurgeProvider = Provider<void>((ref) {
+  if (!ref.watch(isAuthenticatedProvider)) return;
+  unawaited(ref.read(investmentNotifierProvider.notifier).purgeExpiredBin());
+});

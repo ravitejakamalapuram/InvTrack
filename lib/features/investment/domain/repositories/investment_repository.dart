@@ -74,9 +74,37 @@ abstract class InvestmentRepository {
   /// Delete an investment and all its cash flows permanently
   Future<void> deleteInvestment(String id);
 
+  // ============ RECENTLY DELETED (BIN) ============
+
+  /// Moves an investment, active or archived, into the "Recently deleted" bin.
+  ///
+  /// The bin is the archive collections plus a `deletedAt` date, so nothing
+  /// is lost and no new collection exists. Everything else (valuations,
+  /// expected payments, documents, goal links) stays as it is until the
+  /// investment is deleted for good. Older app versions show a binned
+  /// investment as archived.
+  Future<void> moveToBin(String id);
+
+  /// Moves several investments into the bin; returns how many were moved.
+  Future<int> bulkMoveToBin(List<String> investmentIds);
+
+  /// Watch the investments in the bin (reactive stream).
+  Stream<List<InvestmentEntity>> watchDeletedInvestments();
+
+  /// Takes a binned investment out of the bin: back to where it was before it
+  /// was deleted, active or archived. Returns true when it went back to the
+  /// active list, false when it went back to the archive (or was not found).
+  Future<bool> restoreDeletedInvestment(String id);
+
+  /// Deletes for good every binned investment deleted before
+  /// `now - InvestmentEntity.binRetention`, with its dependents. Returns the
+  /// ids it purged so the caller can remove their document files.
+  Future<List<String>> purgeExpiredDeletedInvestments(DateTime now);
+
   // ============ ARCHIVED INVESTMENTS ============
 
-  /// Watch all archived investments (reactive stream)
+  /// Watch all archived investments (reactive stream), without the ones in
+  /// the "Recently deleted" bin.
   Stream<List<InvestmentEntity>> watchArchivedInvestments();
 
   /// Whether the user has no active and no archived investments.

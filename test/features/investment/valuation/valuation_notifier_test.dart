@@ -175,11 +175,8 @@ void main() {
         because: 'not finite',
       );
       await expectRejected(
-        () => n.setValuation(
-          investmentId: 'gold',
-          amount: 1,
-          date: daysFrom(1),
-        ),
+        () =>
+            n.setValuation(investmentId: 'gold', amount: 1, date: daysFrom(1)),
         because: 'future',
       );
       expect(valuations.docs, isEmpty);
@@ -343,10 +340,7 @@ void main() {
 
     test('rejects a future date and an unknown snapshot', () async {
       await expectRejected(
-        () => notifier().editValuation(
-          snapshotId: saved.id,
-          date: daysFrom(1),
-        ),
+        () => notifier().editValuation(snapshotId: saved.id, date: daysFrom(1)),
       );
       await expectLater(
         () => notifier().editValuation(snapshotId: 'nope', amount: 1),
@@ -402,10 +396,7 @@ void main() {
 
       await notifier().clearValuation(latest.id);
       expect(valuations.mirrors['gold']!.value, 100);
-      expect(
-        valuations.mirrors['gold']!.date,
-        daysFrom(-40),
-      );
+      expect(valuations.mirrors['gold']!.date, daysFrom(-40));
 
       expect(await notifier().undoClear(), isTrue);
       expect(valuations.mirrors['gold']!.value, 200);
@@ -876,14 +867,7 @@ void main() {
         provenance: ValuationProvenance.openingBaseline,
       );
       investments.seed(
-        cashFlows: [
-          testFlow(
-            'gold',
-            CashFlowType.invest,
-            90,
-            daysFrom(-400),
-          ),
-        ],
+        cashFlows: [testFlow('gold', CashFlowType.invest, 90, daysFrom(-400))],
       );
       await notifier().rebase('a');
       expectReadOnce(byInvestment: false);

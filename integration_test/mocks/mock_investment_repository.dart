@@ -191,7 +191,70 @@ class FakeInvestmentRepository implements InvestmentRepository {
 
   @override
   Stream<List<InvestmentEntity>> watchArchivedInvestments() {
-    return Stream.value(List.from(_archivedInvestments));
+    return Stream.value(
+      _archivedInvestments.where((i) => i.deletedAt == null).toList(),
+    );
+  }
+
+  final Set<String> _binnedFromArchive = {};
+
+  @override
+  Future<void> moveToBin(String id) async {
+    final now = DateTime.now();
+    final archivedIndex = _archivedInvestments.indexWhere((i) => i.id == id);
+    if (archivedIndex >= 0) {
+      _binnedFromArchive.add(id);
+      _archivedInvestments[archivedIndex] = _archivedInvestments[archivedIndex]
+          .copyWith(deletedAt: now);
+      return;
+    }
+    await archiveInvestment(id);
+    final index = _archivedInvestments.indexWhere((i) => i.id == id);
+    if (index >= 0) {
+      _archivedInvestments[index] = _archivedInvestments[index].copyWith(
+        deletedAt: now,
+      );
+    }
+  }
+
+  @override
+  Future<int> bulkMoveToBin(List<String> investmentIds) async {
+    for (final id in investmentIds) {
+      await moveToBin(id);
+    }
+    return investmentIds.length;
+  }
+
+  @override
+  Stream<List<InvestmentEntity>> watchDeletedInvestments() {
+    return Stream.value(
+      _archivedInvestments.where((i) => i.deletedAt != null).toList(),
+    );
+  }
+
+  @override
+  Future<bool> restoreDeletedInvestment(String id) async {
+    final index = _archivedInvestments.indexWhere((i) => i.id == id);
+    if (index < 0) return false;
+    _archivedInvestments[index] = _archivedInvestments[index].copyWith(
+      clearDeletedAt: true,
+    );
+    if (_binnedFromArchive.remove(id)) return false;
+    await unarchiveInvestment(id);
+    return true;
+  }
+
+  @override
+  Future<List<String>> purgeExpiredDeletedInvestments(DateTime now) async {
+    final cutoff = now.subtract(InvestmentEntity.binRetention);
+    final expired = [
+      for (final i in _archivedInvestments)
+        if (i.deletedAt != null && i.deletedAt!.isBefore(cutoff)) i.id,
+    ];
+    for (final id in expired) {
+      await deleteArchivedInvestment(id);
+    }
+    return expired;
   }
 
   /// The in-memory lists stand in for the server.
