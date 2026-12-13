@@ -122,7 +122,7 @@ void main() {
         tester.element(find.byType(HeroCardContent)),
       );
 
-      expect(find.text('Realized Net Position'), findsOneWidget);
+      expect(find.text(l10n.heroRealizedNetPositionTitle), findsOneWidget);
       expect(
         find.byWidgetPredicate(
           (w) => w is Tooltip && w.message == l10n.netPositionTooltip,
@@ -133,4 +133,64 @@ void main() {
       expect(semantics.label, contains('Realized Net Position'));
     },
   );
+
+  testWidgets(
+    'a short holding labelled "Return" has no yearly-rate explainer',
+    (tester) async {
+      final short = InvestmentStats(
+        totalInvested: 100000,
+        totalReturned: 101000,
+        netCashFlow: 1000,
+        absoluteReturn: 1,
+        moic: 1.01,
+        xirr: 0.1,
+        xirrMethod: XirrMethod.exact,
+        cashFlowCount: 2,
+        firstCashFlowDate: DateTime.now().subtract(const Duration(days: 5)),
+        lastCashFlowDate: DateTime.now(),
+      );
+      await _pumpHero(
+        tester,
+        global: short,
+        open: InvestmentStats.empty(),
+        closed: short,
+        realizedOnly: true,
+      );
+      final l10n = AppLocalizations.of(
+        tester.element(find.byType(HeroCardContent)),
+      );
+
+      expect(find.text(l10n.returnLabel), findsOneWidget);
+      expect(
+        find.byWidgetPredicate(
+          (w) => w is Tooltip && w.message == l10n.xirrTooltip,
+        ),
+        findsNothing,
+      );
+    },
+  );
+
+  testWidgets('at x2.0 the stat labels drop the icon; the title one stays', (
+    tester,
+  ) async {
+    await _pumpHero(
+      tester,
+      global: closed,
+      open: InvestmentStats.empty(),
+      closed: closed,
+      realizedOnly: false,
+      privacy: true,
+      textScale: 2.0,
+    );
+    final l10n = AppLocalizations.of(
+      tester.element(find.byType(HeroCardContent)),
+    );
+    expect(tester.takeException(), isNull);
+    expect(
+      find.byWidgetPredicate(
+        (w) => w is Tooltip && w.message == l10n.xirrTooltip,
+      ),
+      findsNothing,
+    );
+  });
 }
