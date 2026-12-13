@@ -1,0 +1,96 @@
+import 'dart:io';
+import 'dart:typed_data';
+
+import 'package:flutter/services.dart';
+import 'package:flutter/widgets.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:intl/date_symbol_data_local.dart';
+import 'package:inv_tracker/features/settings/data/services/handover_pdf_service.dart';
+import 'package:inv_tracker/features/settings/domain/handover_sheet_builder.dart';
+import 'package:inv_tracker/l10n/generated/app_localizations.dart';
+
+ByteData _font(String name) {
+  final bytes = File('assets/fonts/$name').readAsBytesSync();
+  return ByteData.sublistView(Uint8List.fromList(bytes));
+}
+
+HandoverSheet _sheet({required bool amounts}) => HandoverSheet(
+  generatedOn: DateTime(2026, 12, 13),
+  includesAmounts: amounts,
+  closedCount: 2,
+  familyNote: 'Call Meera on 98765 43210',
+  groups: [
+    HandoverGroup(
+      platform: 'HDFC Bank',
+      holdings: [
+        HandoverHolding(
+          name: 'Tax saver FD',
+          typeLabel: 'Fixed Deposit',
+          currency: 'INR',
+          maturityDate: DateTime(2027, 3, 1),
+          invested: amounts ? 150000.5 : null,
+          currentValue: amounts ? 161234.25 : null,
+          valueDate: amounts ? DateTime(2026, 12, 1) : null,
+        ),
+      ],
+    ),
+    const HandoverGroup(
+      platform: null,
+      holdings: [
+        HandoverHolding(
+          name: 'Chit fund',
+          typeLabel: 'Chit Fund',
+          currency: 'INR',
+        ),
+      ],
+    ),
+  ],
+);
+
+void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+  setUpAll(() => initializeDateFormatting('en'));
+
+  Future<String> render(HandoverSheet sheet) async {
+    final l10n = await AppLocalizations.delegate.load(const Locale('en'));
+    final bytes = await const HandoverPdfService().build(
+      sheet,
+      l10n,
+      regularFont: _font('Inter-Regular.ttf'),
+      boldFont: _font('Inter-SemiBold.ttf'),
+    );
+    expect(String.fromCharCodes(bytes.take(5)), '%PDF-');
+    final dir = Directory.systemTemp.createTempSync('handover_');
+    addTearDown(() => dir.deleteSync(recursive: true));
+    final pdf = File('${dir.path}/h.pdf')..writeAsBytesSync(bytes);
+    return Process.runSync('pdftotext', ['-layout', pdf.path, '-']).stdout
+        as String;
+  }
+
+  test(
+    'lists platforms, holdings, maturity, amounts and the family note',
+    () async {
+      final text = await render(_sheet(amounts: true));
+      expect(text, contains('Family handover sheet'));
+      expect(text, contains('HDFC Bank'));
+      expect(text, contains('Platform not recorded'));
+      expect(text, contains('Tax saver FD'));
+      expect(text, contains('Matures: Mar 1, 2027'));
+      expect(text, contains('₹1,50,000.50'));
+      expect(text, contains('₹1,61,234.25'));
+      expect(text, contains('Awaiting current value'));
+      expect(text, contains('No maturity date'));
+      expect(text, contains('2 closed investments are not listed.'));
+      expect(text, contains('Call Meera on 98765 43210'));
+    },
+  );
+
+  test('without amounts the PDF carries no money figures', () async {
+    final text = await render(_sheet(amounts: false));
+    expect(text, contains('Amounts are left out of this sheet.'));
+    expect(text, contains('Tax saver FD'));
+    expect(text, isNot(contains('₹')));
+    expect(text, isNot(contains('Invested')));
+    expect(text, isNot(contains('Awaiting current value')));
+  });
+}

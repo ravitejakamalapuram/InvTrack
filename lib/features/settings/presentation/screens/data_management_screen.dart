@@ -31,6 +31,7 @@ import 'package:inv_tracker/features/settings/presentation/providers/deletion_re
 import 'package:inv_tracker/features/settings/presentation/providers/export_provider.dart';
 import 'package:inv_tracker/features/settings/presentation/widgets/support_ad_offer.dart';
 import 'package:inv_tracker/features/settings/presentation/providers/settings_provider.dart';
+import 'package:inv_tracker/features/settings/presentation/screens/handover_sheet_screen.dart';
 import 'package:inv_tracker/features/settings/presentation/utils/import_error_text.dart';
 import 'package:inv_tracker/features/settings/presentation/widgets/deletion_request_banner.dart';
 import 'package:inv_tracker/features/settings/presentation/widgets/saved_guest_backup_tile.dart';
@@ -106,6 +107,17 @@ class _DataManagementScreenState extends ConsumerState<DataManagementScreen> {
                       )
                     : null,
                 onTap: () => _handleZipExport(context, ref),
+              ),
+              SettingsNavTile(
+                icon: Icons.picture_as_pdf_outlined,
+                iconColor: Colors.deepOrange,
+                title: l10n.handoverEntryTitle,
+                subtitle: l10n.handoverEntrySubtitle,
+                onTap: () => Navigator.of(context).push(
+                  MaterialPageRoute(
+                    builder: (context) => const HandoverSheetScreen(),
+                  ),
+                ),
               ),
             ],
           ),
