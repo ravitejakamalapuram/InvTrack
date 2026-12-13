@@ -92,22 +92,19 @@ void main() {
       },
     );
 
-    test(
-      'an INR FD with no value is not checked and is counted as unchecked',
-      () {
-        final e = HeldWithExposureBuilder.build(
-          investments: [
-            inv('a', platform: 'ICICI'),
-            inv('b', platform: 'ICICI'),
-          ],
-          valuesInBase: {'a': 900000},
-          valuesInInr: {'a': 400000},
-        );
-        final g = e.groups.single;
-        expect(g.isAboveCover, isFalse);
-        expect(g.uncheckedDepositCount, 1);
-      },
-    );
+    test('an INR FD with no INR value is left out of the check', () {
+      final e = HeldWithExposureBuilder.build(
+        investments: [
+          inv('a', platform: 'ICICI'),
+          inv('b', platform: 'ICICI'),
+        ],
+        valuesInBase: {'a': 900000},
+        valuesInInr: {'a': 400000},
+      );
+      final g = e.groups.single;
+      expect(g.isAboveCover, isFalse);
+      expect(g.insuredDepositTotal, 400000);
+    });
 
     test(
       'groups names regardless of case and spaces, using the commonest spelling',

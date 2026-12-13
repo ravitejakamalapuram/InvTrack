@@ -65,11 +65,6 @@ class HeldWithGroup {
   bool get isAboveCover => amountAboveCover != null;
 
   int get missingValueCount => holdings.where((h) => h.value == null).length;
-
-  /// INR fixed deposits here with no value: the check counts only the
-  /// others, so the real total may be higher.
-  int get uncheckedDepositCount =>
-      holdings.where((h) => h.countsForInsurance && h.valueInr == null).length;
 }
 
 class HeldWithExposure {

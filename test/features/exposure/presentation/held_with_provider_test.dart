@@ -1,11 +1,37 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:inv_tracker/core/calculations/calculation_engine.dart';
+import 'package:inv_tracker/core/calculations/calculation_engine_provider.dart';
 import 'package:inv_tracker/core/calculations/current_value_calculator.dart';
+import 'package:inv_tracker/core/calculations/modules/currency_module.dart';
+import 'package:inv_tracker/core/utils/batch_currency_converter.dart';
 import 'package:inv_tracker/core/utils/currency_utils.dart';
 import 'package:inv_tracker/features/exposure/domain/held_with_exposure.dart';
 import 'package:inv_tracker/features/exposure/presentation/providers/held_with_provider.dart';
 import 'package:inv_tracker/features/investment/presentation/providers/investment_providers.dart';
 import 'package:inv_tracker/features/investment/presentation/providers/investment_stats_provider.dart';
+import 'package:inv_tracker/features/investment/presentation/providers/valuation_providers.dart';
+
+/// Converts INR to USD at 0.012, as the real converter would.
+class _InrToUsd extends CurrencyConverterModule {
+  _InrToUsd() : super(null);
+
+  @override
+  bool get isAvailable => true;
+
+  @override
+  Future<List<CashFlowEntity>> batchConvert({
+    required List<CashFlowEntity> cashFlows,
+    required String baseCurrency,
+    ConversionFallbackStrategy fallbackStrategy =
+        ConversionFallbackStrategy.useLastKnown,
+  }) async => [
+    for (final cf in cashFlows)
+      cf.currency == 'INR'
+          ? cf.copyWith(amount: cf.amount * 0.012, currency: baseCurrency)
+          : cf,
+  ];
+}
 
 InvestmentEntity _inv(String id, String platform) => InvestmentEntity(
   id: id,
@@ -128,4 +154,62 @@ void main() {
       expect(g.amountAboveCover, 50000.25);
     },
   );
+
+  test('the real provider keeps each INR value before conversion', () async {
+    final fd = InvestmentEntity(
+      id: 'fd',
+      name: 'HDFC FD',
+      type: InvestmentType.fixedDeposit,
+      status: InvestmentStatus.open,
+      createdAt: DateTime(2024, 1, 1),
+      updatedAt: DateTime(2024, 1, 1),
+      platform: 'HDFC Bank',
+      currency: 'INR',
+      currentValue: 550000.25,
+      currentValueDate: DateTime(2026, 12, 1),
+    );
+    final invest = CashFlowEntity(
+      id: 'i1',
+      investmentId: 'fd',
+      date: DateTime(2025, 1, 1),
+      type: CashFlowType.invest,
+      amount: 500000,
+      currency: 'INR',
+      createdAt: DateTime(2025, 1, 1),
+    );
+    final engine = CalculationEngine()
+      ..registerModule<CurrencyConverterModule>(_InrToUsd());
+    final c = ProviderContainer(
+      overrides: [
+        currencyCodeProvider.overrideWithValue('USD'),
+        calculationEngineProvider.overrideWithValue(engine),
+        activeInvestmentsProvider.overrideWithValue(AsyncData([fd])),
+        valuationSnapshotsByInvestmentProvider.overrideWithValue(
+          const AsyncData({}),
+        ),
+        valuationDateProvider.overrideWithValue(DateTime(2026, 12, 13)),
+        convertedCashFlowsSnapshotProvider.overrideWith(
+          (ref) async => ConvertedCashFlows(
+            baseCurrency: 'USD',
+            cashFlows: [invest.copyWith(amount: 6000, currency: 'USD')],
+            source: [invest],
+          ),
+        ),
+      ],
+    );
+    addTearDown(c.dispose);
+
+    final converted = await c.read(convertedTerminalValuesProvider.future);
+    expect(converted.unconverted['fd']!.flows.single.amount, 550000.25);
+    expect(converted.unconverted['fd']!.flows.single.currency, 'INR');
+    expect(converted.byInvestment['fd']!.flows.single.currency, 'USD');
+    expect(
+      converted.byInvestment['fd']!.flows.single.amount,
+      closeTo(6600.003, 1e-9),
+    );
+
+    final g = (await _settle(c)).requireValue.groups.single;
+    expect(g.insuredDepositTotal, 550000.25);
+    expect(g.amountAboveCover, 50000.25);
+  });
 }

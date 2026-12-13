@@ -48,9 +48,11 @@ final heldWithExposureProvider = Provider<AsyncValue<HeldWithExposure>>((ref) {
     for (final MapEntry(:key, :value) in converted.byInvestment.entries)
       key: ?_sumIn(value, base),
   };
+  // Only investments the screen shows a value for, so the warning never
+  // counts one that is listed as awaiting a value.
   final inInr = <String, double>{
     for (final MapEntry(:key, :value) in converted.unconverted.entries)
-      key: ?_sumIn(value, 'INR'),
+      if (inBase.containsKey(key)) key: ?_sumIn(value, 'INR'),
   };
 
   return AsyncValue.data(

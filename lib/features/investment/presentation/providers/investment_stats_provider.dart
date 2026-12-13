@@ -224,7 +224,7 @@ class ConvertedTerminalValues {
   const ConvertedTerminalValues({
     required this.snapshot,
     required this.byInvestment,
-    this.unconverted = const {},
+    required this.unconverted,
   });
 }
 
