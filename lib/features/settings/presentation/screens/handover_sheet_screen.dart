@@ -1,4 +1,4 @@
-import 'dart:io';
+import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -13,6 +13,7 @@ import 'package:inv_tracker/core/utils/currency_utils.dart';
 import 'package:inv_tracker/features/investment/domain/entities/investment_entity.dart';
 import 'package:inv_tracker/features/investment/domain/entities/investment_valuation_snapshot.dart';
 import 'package:inv_tracker/features/settings/data/services/handover_pdf_service.dart';
+import 'package:inv_tracker/features/settings/data/services/handover_share_files.dart';
 import 'package:inv_tracker/features/settings/data/services/handover_sheet_prefs.dart';
 import 'package:inv_tracker/features/settings/domain/handover_sheet_builder.dart';
 import 'package:inv_tracker/features/settings/presentation/providers/handover_sheet_provider.dart';
@@ -34,10 +35,24 @@ class HandoverSheetScreen extends ConsumerStatefulWidget {
 
 class _HandoverSheetScreenState extends ConsumerState<HandoverSheetScreen> {
   final _note = TextEditingController();
-  late Future<List<InvestmentEntity>> _investments = _load();
 
-  Future<List<InvestmentEntity>> _load() =>
-      ref.read(investmentRepositoryProvider).getAllInvestments();
+  @override
+  void initState() {
+    super.initState();
+    // Sweep copies left from an earlier share (see HandoverShareFiles).
+    unawaited(_sweep());
+  }
+
+  Future<void> _sweep() async {
+    try {
+      await HandoverShareFiles.sweep(
+        await getTemporaryDirectory(),
+        DateTime.now(),
+      );
+    } catch (_) {
+      // Best effort: tried again next time.
+    }
+  }
 
   Future<void> _editDetails(InvestmentEntity investment) async {
     final l10n = AppLocalizations.of(context);
@@ -53,7 +68,7 @@ class _HandoverSheetScreenState extends ConsumerState<HandoverSheetScreen> {
           .setHandoverDetails(investment.id, details);
       if (!mounted) return;
       AppFeedback.showSuccess(context, l10n.handoverDetailsSaved);
-      setState(() => _investments = _load());
+      ref.invalidate(handoverInvestmentsProvider);
     } catch (_) {
       if (mounted) {
         AppFeedback.showError(context, l10n.handoverDetailsSaveFailed);
@@ -106,12 +121,13 @@ class _HandoverSheetScreenState extends ConsumerState<HandoverSheetScreen> {
         locale: Localizations.localeOf(context).toLanguageTag(),
       );
       final dir = await getTemporaryDirectory();
-      final file = File(
-        '${dir.path}/family_handover_sheet_${DateTime.now().millisecondsSinceEpoch}.pdf',
-      );
-      await file.writeAsBytes(bytes, flush: true);
+      await HandoverShareFiles.sweep(dir, DateTime.now());
+      final file = HandoverShareFiles.newFile(dir, DateTime.now());
+      // Read now: the screen may be gone when the share sheet returns.
+      final prefs = ref.read(sharedPreferencesProvider);
       final ShareResult result;
       try {
+        await file.writeAsBytes(bytes, flush: true);
         result = await SharePlus.instance.share(
           ShareParams(
             files: [XFile(file.path, mimeType: 'application/pdf')],
@@ -124,11 +140,8 @@ class _HandoverSheetScreenState extends ConsumerState<HandoverSheetScreen> {
       }
       // A dismissed share sheet made nothing for the family.
       if (result.status != ShareResultStatus.dismissed) {
-        await HandoverSheetPrefs.markMade(
-          ref.read(sharedPreferencesProvider),
-          DateTime.now(),
-        );
-        ref.invalidate(handoverSheetStaleMonthsProvider);
+        await HandoverSheetPrefs.markMade(prefs, DateTime.now());
+        if (mounted) ref.invalidate(handoverSheetStaleMonthsProvider);
       }
     } catch (_) {
       // No details: the message would otherwise carry names or amounts.
@@ -161,44 +174,58 @@ class _HandoverSheetScreenState extends ConsumerState<HandoverSheetScreen> {
           ],
           Text(l10n.handoverIntro),
           SizedBox(height: AppSpacing.md),
-          FutureBuilder<List<InvestmentEntity>>(
-            future: _investments,
-            builder: (context, snap) {
-              final open = snap.data
-                  ?.where((i) => i.isOpen && !i.isArchived)
-                  .toList();
-              if (open == null) return const SizedBox.shrink();
-              return Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    open.isEmpty
-                        ? l10n.handoverEmpty
-                        : l10n.handoverPreviewCount(open.length),
-                    style: AppTypography.bodyMedium,
-                  ),
-                  if (open.isNotEmpty) ...[
-                    SizedBox(height: AppSpacing.md),
-                    Text(l10n.handoverDetailsTitle, style: AppTypography.h3),
-                    SizedBox(height: AppSpacing.xs),
-                    Text(l10n.handoverDetailsHelp),
-                    for (final i in open)
-                      ListTile(
-                        contentPadding: EdgeInsets.zero,
-                        title: Text(i.name),
-                        subtitle: Text(_summary(i, l10n)),
-                        trailing: Icon(
-                          i.handover == null
-                              ? Icons.add_circle_outline
-                              : Icons.edit_outlined,
-                        ),
-                        onTap: () => _editDetails(i),
-                      ),
+          ref
+              .watch(handoverInvestmentsProvider)
+              .when(
+                loading: () => const Center(child: CircularProgressIndicator()),
+                error: (_, _) => Row(
+                  children: [
+                    Expanded(child: Text(l10n.handoverLoadFailed)),
+                    TextButton(
+                      onPressed: () =>
+                          ref.invalidate(handoverInvestmentsProvider),
+                      child: Text(l10n.retry),
+                    ),
                   ],
-                ],
-              );
-            },
-          ),
+                ),
+                data: (all) {
+                  final open = all
+                      .where((i) => i.isOpen && !i.isArchived)
+                      .toList();
+                  return Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        open.isEmpty
+                            ? l10n.handoverEmpty
+                            : l10n.handoverPreviewCount(open.length),
+                        style: AppTypography.bodyMedium,
+                      ),
+                      if (open.isNotEmpty) ...[
+                        SizedBox(height: AppSpacing.md),
+                        Text(
+                          l10n.handoverDetailsTitle,
+                          style: AppTypography.h3,
+                        ),
+                        SizedBox(height: AppSpacing.xs),
+                        Text(l10n.handoverDetailsHelp),
+                        for (final i in open)
+                          ListTile(
+                            contentPadding: EdgeInsets.zero,
+                            title: Text(i.name),
+                            subtitle: Text(_summary(i, l10n)),
+                            trailing: Icon(
+                              i.handover == null
+                                  ? Icons.add_circle_outline
+                                  : Icons.edit_outlined,
+                            ),
+                            onTap: () => _editDetails(i),
+                          ),
+                      ],
+                    ],
+                  );
+                },
+              ),
           if (privacy) ...[
             SizedBox(height: AppSpacing.md),
             _Notice(

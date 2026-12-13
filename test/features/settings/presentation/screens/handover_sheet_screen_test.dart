@@ -41,20 +41,24 @@ Future<_Repo> _pump(
   WidgetTester tester, {
   required bool privacy,
   Map<String, Object> prefs = const {},
+  bool failFirstLoad = false,
 }) async {
   SharedPreferences.setMockInitialValues(prefs);
   final sp = await SharedPreferences.getInstance();
   final repo = _Repo();
+  var loads = 0;
   when(() => repo.getAllInvestments()).thenAnswer(
-    (_) async => [
-      _inv('Bank FD', InvestmentStatus.open),
-      _inv(
-        'Post office',
-        InvestmentStatus.open,
-        handover: const HandoverDetails(nominee: 'Meera'),
-      ),
-      _inv('Old FD', InvestmentStatus.closed),
-    ],
+    (_) async => failFirstLoad && loads++ == 0
+        ? throw StateError('offline')
+        : [
+            _inv('Bank FD', InvestmentStatus.open),
+            _inv(
+              'Post office',
+              InvestmentStatus.open,
+              handover: const HandoverDetails(nominee: 'Meera'),
+            ),
+            _inv('Old FD', InvestmentStatus.closed),
+          ],
   );
   when(() => repo.setHandoverDetails(any(), any())).thenAnswer((_) async {});
   await tester.pumpWidget(
@@ -128,5 +132,16 @@ void main() {
             as HandoverDetails;
     expect(saved.nominee, 'Ravi');
     expect(saved.accountLast4, '9012');
+  });
+
+  testWidgets('a failed load says so and can be retried', (tester) async {
+    await _pump(tester, privacy: false, failFirstLoad: true);
+    expect(find.text('Could not load your investments.'), findsOneWidget);
+    expect(find.text('Bank FD'), findsNothing);
+
+    await tester.tap(find.text('Retry'));
+    await tester.pumpAndSettle();
+    expect(find.text('Could not load your investments.'), findsNothing);
+    expect(find.text('Bank FD'), findsOneWidget);
   });
 }

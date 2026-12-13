@@ -7330,5 +7330,11 @@
   "handoverStale": "Your last sheet is {months} months old. Make a new one so the family has current details.",
   "@handoverStale": {"description": "Banner when the last sheet is old", "placeholders": {"months": {"type": "int"}}},
   "handoverEntryStale": "Last made over 6 months ago",
-  "@handoverEntryStale": {"description": "Settings row subtitle when the sheet is old"}
+  "@handoverEntryStale": {"description": "Settings row subtitle when the sheet is old"},
+  "handoverLoadFailed": "Could not load your investments.",
+  "@handoverLoadFailed": {"description": "Shown on the handover screen when the investment list fails to load"},
+  "faqHandoverQuestion": "How do I make a handover sheet for my family?",
+  "@faqHandoverQuestion": {"description": "Help FAQ question about the family handover sheet"},
+  "faqHandoverAnswer": "Go to Settings, Data & Account, Family handover sheet. Add the nominee, the last 4 characters of the account number, where the papers are and whom to call for each investment, then tap Create and share PDF and send it to someone you trust. With privacy mode on, the sheet leaves out every amount and your investment notes. The app keeps no copy, and reminds you when your last sheet is more than 6 months old: make a new one and share it again.",
+  "@faqHandoverAnswer": {"description": "Help FAQ answer about the family handover sheet"}
 }
