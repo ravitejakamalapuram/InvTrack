@@ -199,15 +199,16 @@ class FakeInvestmentRepository implements InvestmentRepository {
   final Set<String> _binnedFromArchive = {};
 
   @override
-  Future<void> moveToBin(String id) async {
+  Future<bool> moveToBin(String id) async {
     final now = DateTime.now();
     final archivedIndex = _archivedInvestments.indexWhere((i) => i.id == id);
     if (archivedIndex >= 0) {
       _binnedFromArchive.add(id);
       _archivedInvestments[archivedIndex] = _archivedInvestments[archivedIndex]
           .copyWith(deletedAt: now);
-      return;
+      return true;
     }
+    if (!_investments.any((i) => i.id == id)) return false;
     await archiveInvestment(id);
     final index = _archivedInvestments.indexWhere((i) => i.id == id);
     if (index >= 0) {
@@ -215,14 +216,16 @@ class FakeInvestmentRepository implements InvestmentRepository {
         deletedAt: now,
       );
     }
+    return true;
   }
 
   @override
   Future<int> bulkMoveToBin(List<String> investmentIds) async {
+    var moved = 0;
     for (final id in investmentIds) {
-      await moveToBin(id);
+      if (await moveToBin(id)) moved++;
     }
-    return investmentIds.length;
+    return moved;
   }
 
   @override

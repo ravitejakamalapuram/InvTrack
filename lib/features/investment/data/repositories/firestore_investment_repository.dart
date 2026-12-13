@@ -289,6 +289,9 @@ class FirestoreInvestmentRepository implements InvestmentRepository {
       final investmentData = doc.data()!;
       investmentData['isArchived'] = true;
       investmentData['updatedAt'] = FieldValue.serverTimestamp();
+      // An active document can carry stale bin fields (an older app version
+      // un-archived it from the bin); a plain archive must never inherit them.
+      _removeBinFields(investmentData);
       if (binAt != null) {
         investmentData['deletedAt'] = Timestamp.fromDate(binAt);
         investmentData['deletedFromArchive'] = false;
@@ -346,30 +349,35 @@ class FirestoreInvestmentRepository implements InvestmentRepository {
   // ============ RECENTLY DELETED (BIN) ============
 
   @override
-  Future<void> moveToBin(String id) async {
+  Future<bool> moveToBin(String id) async {
     final now = DateTime.now();
-    final archived = await _archivedInvestmentsRef.doc(id).get();
-    if (archived.exists) {
-      // Already archived: mark it in place, remembering to restore it there.
-      if (archived.data()?['deletedAt'] != null) return;
-      await _executeWrite(
-        () => _archivedInvestmentsRef.doc(id).update({
-          'deletedAt': Timestamp.fromDate(now),
-          'deletedFromArchive': true,
-          'updatedAt': FieldValue.serverTimestamp(),
-        }),
-      );
-      return;
+    // The active document first: the list keeps it in the local cache, so
+    // deleting works offline. Only when it is absent is the archive checked.
+    final active = await _investmentsRef.doc(id).get();
+    if (active.exists) {
+      await _archive(id, binAt: now);
+      return true;
     }
-    await _archive(id, binAt: now);
+    final archived = await _archivedInvestmentsRef.doc(id).get();
+    if (!archived.exists || archived.data()?['deletedAt'] != null) {
+      return false;
+    }
+    // Already archived: mark it in place, remembering to restore it there.
+    await _executeWrite(
+      () => _archivedInvestmentsRef.doc(id).update({
+        'deletedAt': Timestamp.fromDate(now),
+        'deletedFromArchive': true,
+        'updatedAt': FieldValue.serverTimestamp(),
+      }),
+    );
+    return true;
   }
 
   @override
   Future<int> bulkMoveToBin(List<String> investmentIds) async {
     var moved = 0;
     for (final id in investmentIds) {
-      await moveToBin(id);
-      moved++;
+      if (await moveToBin(id)) moved++;
     }
     return moved;
   }
@@ -380,10 +388,12 @@ class FirestoreInvestmentRepository implements InvestmentRepository {
         .orderBy('createdAt', descending: true)
         .snapshots()
         .map(
-          (snapshot) => snapshot.docs
-              .where((doc) => doc.data()['deletedAt'] != null)
-              .map((doc) => _investmentFromFirestore(doc.data(), doc.id))
-              .toList(),
+          (snapshot) =>
+              snapshot.docs
+                  .where((doc) => doc.data()['deletedAt'] != null)
+                  .map((doc) => _investmentFromFirestore(doc.data(), doc.id))
+                  .toList()
+                ..sort((a, b) => b.deletedAt!.compareTo(a.deletedAt!)),
         );
   }
 
@@ -411,11 +421,29 @@ class FirestoreInvestmentRepository implements InvestmentRepository {
     final cutoff = Timestamp.fromDate(
       now.subtract(InvestmentEntity.binRetention),
     );
-    final expired = await _archivedInvestmentsRef
-        .where('deletedAt', isLessThan: cutoff)
-        .get();
+    // Server only: a stale cache must never decide to erase data that another
+    // device has since restored. Offline, the purge waits for the next start.
+    final QuerySnapshot<Map<String, dynamic>> expired;
+    try {
+      expired = await _archivedInvestmentsRef
+          .where('deletedAt', isLessThan: cutoff)
+          .get(const GetOptions(source: Source.server))
+          .timeout(_serverReadTimeout);
+    } catch (_) {
+      return const [];
+    }
     final purged = <String>[];
     for (final doc in expired.docs) {
+      // Read it again just before deleting: it may have been restored.
+      final fresh = await _archivedInvestmentsRef
+          .doc(doc.id)
+          .get(const GetOptions(source: Source.server));
+      final deletedAt = fresh.data()?['deletedAt'];
+      if (!fresh.exists ||
+          deletedAt is! Timestamp ||
+          !deletedAt.toDate().isBefore(cutoff.toDate())) {
+        continue;
+      }
       await deleteArchivedInvestment(doc.id);
       purged.add(doc.id);
     }

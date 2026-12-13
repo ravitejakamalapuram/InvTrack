@@ -86,13 +86,20 @@ class InvestmentListActionBar extends ConsumerWidget {
     if (confirmed && context.mounted) {
       final notifier = ref.read(investmentNotifierProvider.notifier);
       final idsToDelete = listState.selectedIds.toList();
-      final deletedCount = await notifier.bulkMoveToBin(idsToDelete);
-      ref.read(investmentListStateProvider.notifier).clearSelection();
-      if (context.mounted) {
-        AppFeedback.showSuccess(
-          context,
-          l10n.investmentsMovedToBin(deletedCount),
-        );
+      try {
+        final deletedCount = await notifier.bulkMoveToBin(idsToDelete);
+        if (context.mounted) {
+          AppFeedback.showSuccess(
+            context,
+            l10n.investmentsMovedToBin(deletedCount),
+          );
+        }
+      } catch (_) {
+        if (context.mounted) {
+          AppFeedback.showError(context, l10n.failedToDeleteInvestment);
+        }
+      } finally {
+        ref.read(investmentListStateProvider.notifier).clearSelection();
       }
     }
   }

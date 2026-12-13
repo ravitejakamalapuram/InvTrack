@@ -64,7 +64,7 @@ class RecentlyDeletedScreen extends ConsumerWidget {
           LoggerService.warn('Recently deleted failed to load', error: error);
           return EmptyStateWidget(
             icon: Icons.cloud_off_rounded,
-            title: l10n.monthlyRecapLoadError,
+            title: l10n.recentlyDeletedLoadError,
             message: l10n.pleaseTryAgain,
             actionLabel: l10n.retry,
             actionIcon: Icons.refresh_rounded,
@@ -125,18 +125,28 @@ class _DeletedRow extends ConsumerWidget {
                 mainAxisAlignment: MainAxisAlignment.end,
                 children: [
                   TextButton(
+                    // Distinct per row for tests; the label below names the investment.
+                    key: ValueKey('delete-forever-${item.id}'),
                     onPressed: () => _deleteForever(context, ref),
                     style: TextButton.styleFrom(
                       foregroundColor: isDark
                           ? AppColors.errorDark
                           : AppColors.errorLight,
                     ),
-                    child: Text(l10n.deleteForever),
+                    child: Semantics(
+                      label: l10n.deleteForeverNamed(item.name),
+                      excludeSemantics: true,
+                      child: Text(l10n.deleteForever),
+                    ),
                   ),
                   const SizedBox(width: AppSpacing.sm),
                   FilledButton(
                     onPressed: () => _restore(context, ref),
-                    child: Text(l10n.restore),
+                    child: Semantics(
+                      label: l10n.restoreNamed(item.name),
+                      excludeSemantics: true,
+                      child: Text(l10n.restore),
+                    ),
                   ),
                 ],
               ),

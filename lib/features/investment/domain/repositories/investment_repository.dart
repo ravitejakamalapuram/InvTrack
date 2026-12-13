@@ -77,15 +77,17 @@ abstract class InvestmentRepository {
   // ============ RECENTLY DELETED (BIN) ============
 
   /// Moves an investment, active or archived, into the "Recently deleted" bin.
+  /// Returns false when there was nothing to move (missing or already binned).
   ///
   /// The bin is the archive collections plus a `deletedAt` date, so nothing
   /// is lost and no new collection exists. Everything else (valuations,
   /// expected payments, documents, goal links) stays as it is until the
   /// investment is deleted for good. Older app versions show a binned
   /// investment as archived.
-  Future<void> moveToBin(String id);
+  Future<bool> moveToBin(String id);
 
-  /// Moves several investments into the bin; returns how many were moved.
+  /// Moves several investments into the bin; returns how many were moved
+  /// (those already binned or missing do not count).
   Future<int> bulkMoveToBin(List<String> investmentIds);
 
   /// Watch the investments in the bin (reactive stream).
@@ -98,7 +100,10 @@ abstract class InvestmentRepository {
 
   /// Deletes for good every binned investment deleted before
   /// `now - InvestmentEntity.binRetention`, with its dependents. Returns the
-  /// ids it purged so the caller can remove their document files.
+  /// ids it purged so the caller can remove their document files. Asks the
+  /// server only and re-reads each document before deleting it, so a stale
+  /// cache never purges an investment another device has restored; offline it
+  /// purges nothing.
   Future<List<String>> purgeExpiredDeletedInvestments(DateTime now);
 
   // ============ ARCHIVED INVESTMENTS ============

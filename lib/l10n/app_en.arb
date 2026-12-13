@@ -1973,6 +1973,31 @@
     }
   },
 
+  "recentlyDeletedLoadError": "Could not load Recently Deleted",
+  "@recentlyDeletedLoadError": {
+    "description": "Error title when the Recently Deleted list fails to load"
+  },
+
+  "restoreNamed": "Restore {name}",
+  "@restoreNamed": {
+    "description": "Screen reader label of the Restore button of one deleted investment",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+
+  "deleteForeverNamed": "Delete {name} forever",
+  "@deleteForeverNamed": {
+    "description": "Screen reader label of the Delete Forever button of one deleted investment",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+
   "restore": "Restore",
   "@restore": {
     "description": "Button that takes an investment out of Recently Deleted"

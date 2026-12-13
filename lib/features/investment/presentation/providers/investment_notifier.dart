@@ -723,10 +723,12 @@ class InvestmentNotifier extends Notifier<AsyncValue<void>> {
     if (investmentIds.isEmpty) return 0;
     state = const AsyncValue.loading();
     try {
+      // Reminders first: if a later move fails, the ones already binned must
+      // not keep firing.
+      await _cancelRemindersFor(investmentIds);
       final moved = await ref
           .read(investmentRepositoryProvider)
           .bulkMoveToBin(investmentIds);
-      await _cancelRemindersFor(investmentIds);
       _invalidateAll();
       state = const AsyncValue.data(null);
       return moved;
