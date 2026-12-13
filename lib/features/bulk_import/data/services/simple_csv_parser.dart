@@ -880,7 +880,7 @@ class GoalsCsvParser {
               r.error != null
                   ? ''
                   : _getValue(r.values, columnMap['targetDate']!),
-          ])
+          ], maxYear: DateTime.now().year + maxYearsAhead)
         : const <DateTime?>[];
 
     for (var i = 0; i < data.length; i++) {

@@ -227,6 +227,10 @@ void _goalDateTests() {
       },
     );
 
+    test('a two-digit year is in the future, not the last century', () {
+      expect(date('31/12/45'), DateTime(2045, 12, 31));
+    });
+
     test('one column is read one way: a 25/03 row makes 05/03 day-first', () {
       final result = GoalsCsvParser.parseString(
         'Name,Type,Target Amount,Target Date\n'

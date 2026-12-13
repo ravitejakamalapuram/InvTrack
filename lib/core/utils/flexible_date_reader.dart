@@ -166,10 +166,19 @@ class FlexibleDateReader {
   /// Reads a whole column of date texts one consistent way. A blank or
   /// unreadable cell gives null. Day/month order comes from the column's own
   /// dates; when none can tell, day-first applies (India-first).
-  static List<DateTime?> readColumn(List<String> texts, {int? maxYear}) {
+  ///
+  /// [onUndecided] is called when every date fits both orders, so the caller
+  /// can warn that day-first was assumed.
+  static List<DateTime?> readColumn(
+    List<String> texts, {
+    int? maxYear,
+    void Function()? onUndecided,
+  }) {
     final reader = FlexibleDateReader(maxYear: maxYear);
     final cells = [for (final t in texts) reader.read(t)];
-    final order = chooseOrder(cells).order;
+    final choice = chooseOrder(cells);
+    if (choice.undecided) onUndecided?.call();
+    final order = choice.order;
     return [for (final c in cells) c?.read(order)];
   }
 

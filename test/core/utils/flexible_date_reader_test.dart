@@ -66,6 +66,19 @@ void main() {
       final out = FlexibleDateReader.readColumn(['05/03/2026']);
       expect(out, [DateTime(2026, 3, 5)]);
     });
+    test('onUndecided fires only when every date fits both orders', () {
+      var calls = 0;
+      FlexibleDateReader.readColumn([
+        '01/02/2026',
+        '03/04/2026',
+      ], onUndecided: () => calls++);
+      expect(calls, 1);
+      FlexibleDateReader.readColumn([
+        '01/02/2026',
+        '25/04/2026',
+      ], onUndecided: () => calls++);
+      expect(calls, 1);
+    });
     test('blank and bad cells stay null', () {
       expect(FlexibleDateReader.readColumn(['', 'x', '2026-01-02']), [
         null,

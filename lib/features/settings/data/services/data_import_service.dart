@@ -1107,10 +1107,16 @@ class DataImportService {
     final rowWarnings = <String>[];
     // One reader for the whole Date column, so a file re-saved by Excel or
     // Sheets (13/12/2026, 13-Dec-26, serial numbers) is read one consistent way.
-    final valuationDates = FlexibleDateReader.readColumn([
-      for (var i = 1; i < rows.length; i++)
-        dateCol < rows[i].length ? rows[i][dateCol].toString() : '',
-    ]);
+    final valuationDates = FlexibleDateReader.readColumn(
+      [
+        for (var i = 1; i < rows.length; i++)
+          dateCol < rows[i].length ? rows[i][dateCol].toString() : '',
+      ],
+      onUndecided: () => rowWarnings.add(
+        'Dates in valuations.csv could be day-first or month-first; '
+        'read as day-first',
+      ),
+    );
     for (var i = 1; i < rows.length; i++) {
       final row = rows[i];
       String cell(int col) =>
