@@ -156,6 +156,42 @@ void main() {
       expect(points.map(_inr), [null, 52000.0, 52000.0, 58000.0]);
     });
 
+    test('months between two values keep the earlier one, as the app '
+        'writes them (#1286 review)', () {
+      // The app copies the latest snapshot into the current-value pair in
+      // the same batch, so the investment is written with that snapshot.
+      final written = DateTime.utc(2026, 4, 1, 10);
+      final mirrored = testInvestment(
+        'i1',
+        compatValue: 58000,
+        compatDate: DateTime(2026, 4, 1),
+        updatedAt: written,
+      );
+      final points = _build(
+        [mirrored],
+        [buy],
+        snapshots: {
+          'i1': [
+            testSnapshot(
+              's1',
+              amount: 52000,
+              date: DateTime(2026, 2, 1),
+              kind: ValuationKind.marketValue,
+              updatedAt: DateTime.utc(2026, 2, 1, 10),
+            ),
+            testSnapshot(
+              's2',
+              amount: 58000,
+              date: DateTime(2026, 4, 1),
+              kind: ValuationKind.marketValue,
+              updatedAt: written,
+            ),
+          ],
+        },
+      );
+      expect(points.map(_inr), [null, 52000.0, 52000.0, 58000.0]);
+    });
+
     test('the current-value pair counts only from its own date', () {
       final legacy = testInvestment(
         'i1',
@@ -226,6 +262,29 @@ void main() {
       ],
     );
     expect(points.map((p) => p.heldCount), [1, 0, 0, 0]);
+  });
+
+  test('a sale ends the holding even when it was marked closed later', () {
+    final closed = InvestmentEntity(
+      id: 'i1',
+      name: 'i1',
+      type: InvestmentType.gold,
+      status: InvestmentStatus.closed,
+      createdAt: DateTime(2024),
+      updatedAt: DateTime.utc(2026, 4, 15),
+      closedAt: DateTime(2026, 4, 15),
+      currency: 'INR',
+    );
+    final points = _build(
+      [closed],
+      [
+        testFlow('i1', CashFlowType.invest, 50000, DateTime(2026, 1, 10)),
+        testFlow('i1', CashFlowType.returnFlow, 56000, DateTime(2026, 2, 10)),
+      ],
+    );
+    // January: held, with no value (a gap). From the sale on: nothing held.
+    expect(points.map((p) => p.heldCount), [1, 0, 0, 0]);
+    expect(points.map(_inr), [null, 0.0, 0.0, 0.0]);
   });
 
   test('archived investments are left out (money rule 9)', () {

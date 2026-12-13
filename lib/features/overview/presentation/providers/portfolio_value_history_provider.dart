@@ -1,12 +1,13 @@
 /// The "Portfolio value over time" chart's data, in the base currency.
 library;
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:inv_tracker/core/calculations/calculation_engine_provider.dart';
 import 'package:inv_tracker/core/calculations/portfolio_value_history.dart';
 import 'package:inv_tracker/core/utils/async_value_utils.dart';
-import 'package:inv_tracker/core/utils/batch_currency_converter.dart';
 import 'package:inv_tracker/core/utils/currency_utils.dart';
+import 'package:inv_tracker/features/investment/domain/entities/investment_valuation_snapshot.dart';
 import 'package:inv_tracker/features/investment/presentation/providers/investment_providers.dart';
 import 'package:inv_tracker/features/investment/presentation/providers/investment_stats_provider.dart';
 import 'package:inv_tracker/features/investment/presentation/providers/valuation_providers.dart';
@@ -25,11 +26,15 @@ class PortfolioValueChartPoint {
   /// Whether [value] includes an estimate.
   final bool isEstimate;
 
+  /// Whether [value] is unknown only because a currency had no rate.
+  final bool unconverted;
+
   const PortfolioValueChartPoint({
     required this.date,
     required this.isToday,
     required this.value,
     required this.isEstimate,
+    this.unconverted = false,
   });
 }
 
@@ -50,16 +55,40 @@ class PortfolioValueSeries {
     convertedAtTodaysRates: false,
   );
 
-  /// Points with no known value.
+  /// Points with no known value, whatever the reason.
   int get gapCount => points.where((p) => p.value == null).length;
+
+  /// Points left unknown only because a currency had no rate.
+  int get unconvertedCount => points.where((p) => p.unconverted).length;
 
   bool get hasEstimate => points.any((p) => p.value != null && p.isEstimate);
 }
 
+/// Input of [PortfolioValueHistory.build], small enough to copy into an
+/// isolate.
+typedef _HistoryArgs = ({
+  List<InvestmentEntity> investments,
+  List<CashFlowEntity> cashFlows,
+  Map<String, List<InvestmentValuationSnapshot>> snapshots,
+  DateTime asOf,
+});
+
+List<PortfolioValuePoint> _buildHistory(_HistoryArgs args) =>
+    PortfolioValueHistory.build(
+      investments: args.investments,
+      cashFlows: args.cashFlows,
+      asOf: args.asOf,
+      snapshots: args.snapshots,
+    );
+
+/// Below this many cash flows the history takes a few milliseconds, less
+/// than starting an isolate; above it, the Overview must not drop frames.
+const _isolateMinFlows = 200;
+
 /// The portfolio's value at each month end, then today, in the base
 /// currency, from [PortfolioValueHistory]. Values in other currencies are
-/// converted at today's rates, as the Overview's current value is; historical
-/// rates belong to #759.
+/// converted at today's rate (one per currency), and the card says so;
+/// historical rates belong to #759.
 final portfolioValueHistoryProvider = FutureProvider<PortfolioValueSeries>((
   ref,
 ) async {
@@ -74,51 +103,42 @@ final portfolioValueHistoryProvider = FutureProvider<PortfolioValueSeries>((
   final baseCurrency = ref.watch(currencyCodeProvider);
   final engine = ref.watch(calculationEngineProvider);
 
-  final history = PortfolioValueHistory.build(
+  final _HistoryArgs args = (
     investments: investments,
     cashFlows: cashFlows,
-    asOf: today,
     snapshots: snapshots,
+    asOf: today,
   );
+  final history = cashFlows.length < _isolateMinFlows
+      ? _buildHistory(args)
+      : await compute(_buildHistory, args);
   if (history.isEmpty) return PortfolioValueSeries.empty;
 
-  // One synthetic flow per point and foreign currency, converted together
-  // (the converter fetches each rate once).
-  final foreign = <CashFlowEntity>[];
-  for (var i = 0; i < history.length; i++) {
-    final point = history[i];
+  // Today's rate for each other currency, fetched once. A currency with no
+  // rate leaves its points unknown rather than show a native amount under
+  // the base symbol (money rule 2).
+  final rates = <String, double?>{};
+  for (final point in history) {
     if (!point.isComplete) continue;
-    for (final entry in point.totalsByCurrency.entries) {
-      if (entry.key == baseCurrency) continue;
-      foreign.add(
-        CashFlowEntity(
-          id: '$i|${entry.key}',
-          investmentId: '',
-          date: point.date,
-          type: CashFlowType.returnFlow,
-          amount: entry.value,
-          createdAt: point.date,
-          currency: entry.key,
-        ),
-      );
-    }
-  }
-  final converted = <String, double>{};
-  if (foreign.isNotEmpty && engine.currency.isAvailable) {
-    final result = await engine.currency.batchConvert(
-      cashFlows: foreign,
-      baseCurrency: baseCurrency,
-      fallbackStrategy: ConversionFallbackStrategy.useLastKnown,
-    );
-    for (final cf in result) {
-      // A flow left in its own currency had no rate: that point is unknown.
-      if (cf.currency == baseCurrency) converted[cf.id] = cf.amount;
+    for (final currency in point.totalsByCurrency.keys) {
+      if (currency == baseCurrency || rates.containsKey(currency)) continue;
+      double? rate;
+      if (engine.currency.isAvailable) {
+        try {
+          rate = await engine.currency.rateToday(
+            from: currency,
+            to: baseCurrency,
+          );
+        } catch (_) {
+          rate = null;
+        }
+      }
+      rates[currency] = rate != null && rate.isFinite && rate > 0 ? rate : null;
     }
   }
 
   final points = <PortfolioValueChartPoint>[];
-  for (var i = 0; i < history.length; i++) {
-    final point = history[i];
+  for (final point in history) {
     double? value;
     if (point.isComplete) {
       var total = 0.0;
@@ -128,14 +148,14 @@ final portfolioValueHistoryProvider = FutureProvider<PortfolioValueSeries>((
           total += entry.value;
           continue;
         }
-        final amount = converted['$i|${entry.key}'];
-        if (amount == null) {
+        final rate = rates[entry.key];
+        if (rate == null) {
           known = false;
           break;
         }
-        total += amount;
+        total += entry.value * rate;
       }
-      value = known ? total : null;
+      if (known) value = total;
     }
     points.add(
       PortfolioValueChartPoint(
@@ -143,11 +163,12 @@ final portfolioValueHistoryProvider = FutureProvider<PortfolioValueSeries>((
         isToday: point.isToday,
         value: value,
         isEstimate: point.isEstimate,
+        unconverted: point.isComplete && value == null,
       ),
     );
   }
   return PortfolioValueSeries(
     points: points,
-    convertedAtTodaysRates: foreign.isNotEmpty,
+    convertedAtTodaysRates: rates.values.any((r) => r != null),
   );
 });

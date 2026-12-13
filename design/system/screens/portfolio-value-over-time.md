@@ -29,7 +29,9 @@ Value at each month end. It includes money you added.
 - A month where any investment that was held had no value is a gap in the line, never a guess and never a zero. A month where nothing was held is a true zero.
 - `[All]` appears only when there are more than 12 months of history; `1Y` is the default.
 - Touch a point: "31 Oct 2026 / ₹8,40,000" (or "Today / …"). A gap has no point to touch.
-- Notes appear only when they apply: gaps, estimates, more than one currency, archived investments.
+- Notes appear only when they apply: gaps, estimates, more than one currency, archived investments. A month unknown only because an exchange rate is missing gets its own note ("a currency could not be converted"), since adding a value would not fill it.
+- Other currencies use one rate per currency, today's, for every point. The Overview's current value converts each value at its own date, so with foreign holdings the two can differ slightly; historical rates are #759.
+- An open investment that has paid back its cost and has no value shows "so far" figures on the hero card (#954), but here it is a gap: its value is not known.
 - The card is hidden while there is nothing to draw (no holdings yet).
 
 ## Privacy mode

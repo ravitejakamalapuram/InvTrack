@@ -2,6 +2,7 @@ import 'dart:math' as math;
 
 import 'package:inv_tracker/core/calculations/financial_calculator.dart';
 import 'package:inv_tracker/core/calculations/valuation_snapshot_selector.dart';
+import 'package:inv_tracker/core/utils/stored_date.dart';
 import 'package:inv_tracker/features/investment/domain/entities/investment_entity.dart';
 import 'package:inv_tracker/features/investment/domain/entities/investment_valuation_snapshot.dart';
 import 'package:inv_tracker/features/investment/domain/entities/transaction_entity.dart';
@@ -312,9 +313,10 @@ class CurrentValueCalculator {
   /// current-value pair only once it is dated. For history (the portfolio
   /// value chart); the current value itself comes from [valuationOf].
   ///
-  /// An investment holds nothing before its first cash flow or dated value,
-  /// and a closed one holds nothing from the day it closed ([closedAt], or
-  /// its last cash flow when that is missing). Until then a closed
+  /// An investment holds nothing before its first cash flow or dated value.
+  /// A closed one holds nothing from the earlier of the day it was closed
+  /// ([closedAt]) and its last INVEST or RETURN: the money is back by then,
+  /// even when the user marked it closed later. Until then a closed
   /// investment is valued as an open one. A held investment with no value
   /// that day is [DayValuationState.missing], never zero (money rule 4).
   /// [cashFlows] and [snapshots] may include other investments'; only this
@@ -327,41 +329,66 @@ class CurrentValueCalculator {
   }) {
     final day = _dateOnly(on);
     DateTime? lastFlow;
+    DateTime? lastPrincipal;
     final flows = <CashFlowEntity>[];
     for (final cf in cashFlows) {
       if (cf.investmentId != investment.id) continue;
       final d = _dateOnly(cf.date);
       if (lastFlow == null || d.isAfter(lastFlow)) lastFlow = d;
+      if (_isPrincipal(cf) &&
+          (lastPrincipal == null || d.isAfter(lastPrincipal))) {
+        lastPrincipal = d;
+      }
       if (!d.isAfter(day)) flows.add(cf);
     }
     final own = [
       for (final s in snapshots)
         if (ValuationSnapshotSelector.applies(
-              s,
-              investment.id,
-              investment.currency,
-            ) &&
-            !_dateOnly(s.effectiveDate).isAfter(day))
+          s,
+          investment.id,
+          investment.currency,
+        ))
           s,
     ];
-    if (flows.isEmpty && own.isEmpty) return DayValuation.notHeld;
+    final datedByThen = own.any(
+      (s) => !_dateOnly(s.effectiveDate).isAfter(day),
+    );
+    if (flows.isEmpty && !datedByThen) return DayValuation.notHeld;
     if (investment.isClosed) {
       final closedAt = investment.closedAt;
-      final closeDay = closedAt != null ? _dateOnly(closedAt) : lastFlow;
+      DateTime? closeDay = closedAt == null ? null : _dateOnly(closedAt);
+      final moneyBack = lastPrincipal ?? lastFlow;
+      if (moneyBack != null &&
+          (closeDay == null || moneyBack.isBefore(closeDay))) {
+        closeDay = moneyBack;
+      }
       if (closeDay == null || !day.isBefore(closeDay)) {
         return DayValuation.notHeld;
       }
     }
 
-    final compatDate = investment.currentValueDate;
-    final compatApplies =
-        compatDate != null && !_dateOnly(compatDate).isAfter(day);
-    final asOpen = _withCurrentValue(
+    // With dated values, the selector already ignores anything dated after
+    // [day], the pair included; the pair mirrors the latest snapshot, so
+    // dropping it would read as a value cleared by an older app. Without
+    // them the pair is the user's value only from its own date.
+    var asOpen = _withCurrentValue(
       investment,
-      compatApplies ? investment.currentValue : null,
-      compatApplies ? compatDate : null,
+      investment.currentValue,
+      investment.currentValueDate,
       status: InvestmentStatus.open,
     );
+    if (own.isEmpty) {
+      final compatDate = investment.currentValueDate;
+      if (compatDate != null &&
+          StoredDate.fromStorage(compatDate).isAfter(day)) {
+        asOpen = _withCurrentValue(
+          investment,
+          null,
+          null,
+          status: InvestmentStatus.open,
+        );
+      }
+    }
     final valuation = valuationOf(
       asOpen,
       flows,

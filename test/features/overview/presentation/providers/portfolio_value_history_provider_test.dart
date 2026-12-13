@@ -69,7 +69,7 @@ void main() {
       DateTime(2026, 3, 31),
       _today,
     ]);
-    // 1,200 USD x 83 = 99,600 INR.
+    // 1,200 USD x 83 = 99,600 INR, at today's rate for every point.
     expect(series.points.map((p) => p.value), [100000.0, 199600.0, 199600.0]);
     expect(series.convertedAtTodaysRates, isTrue);
     expect(series.hasEstimate, isTrue);
@@ -97,6 +97,9 @@ void main() {
     );
     expect(series.points.map((p) => p.value), [100000.0, null, null]);
     expect(series.gapCount, 2);
+    // Told apart from a missing value: adding a value would not fill them.
+    expect(series.unconvertedCount, 2);
+    expect(series.convertedAtTodaysRates, isFalse);
   });
 
   test('archived investments are left out', () async {
@@ -118,4 +121,27 @@ void main() {
     );
     expect(series.points.map((p) => p.value), [100000.0, 100000.0]);
   });
+
+  test(
+    'a large history is built off the UI thread with the same result',
+    () async {
+      // 250 monthly deposits of 1,000 into one loan: above the isolate
+      // threshold (200 flows).
+      final flows = [
+        for (var m = 0; m < 250; m++)
+          testFlow('a', CashFlowType.invest, 1000, DateTime(2005, m + 1, 5)),
+      ];
+      final series = await _read(
+        _container(
+          investments: [testInvestment('a', type: InvestmentType.p2pLending)],
+          cashFlows: flows,
+        ),
+      );
+      // 120 month ends at most, then today; every deposit is in by today.
+      expect(series.points, hasLength(121));
+      expect(series.points.last.value, 250000.0);
+      // Deposits run from Jan 2005 to Oct 2025, so March 2026 holds all 250.
+      expect(series.points[series.points.length - 2].value, 250000.0);
+    },
+  );
 }

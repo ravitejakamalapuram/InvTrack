@@ -138,6 +138,56 @@ void main() {
     handle.dispose();
   });
 
+  testWidgets('a missing rate gets its own note, not "add a value"', (
+    tester,
+  ) async {
+    await _pump(
+      tester,
+      PortfolioValueSeries(
+        points: [
+          _p(DateTime(2026, 2, 28), 100000),
+          PortfolioValueChartPoint(
+            date: DateTime(2026, 3, 31),
+            isToday: false,
+            value: null,
+            isEstimate: false,
+            unconverted: true,
+          ),
+          _p(DateTime(2026, 4, 20), null, isToday: true),
+        ],
+        convertedAtTodaysRates: false,
+      ),
+    );
+    expect(
+      find.text(
+        '1 month has no value: a currency could not be converted. '
+        'It fills in once rates load.',
+      ),
+      findsOneWidget,
+    );
+    expect(
+      find.text(
+        '1 month has no value: an investment had no dated value then. '
+        'Add one from its value history to fill the gap.',
+      ),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('no axis amounts when every value is zero', (tester) async {
+    await _pump(
+      tester,
+      PortfolioValueSeries(
+        points: [
+          _p(DateTime(2026, 3, 31), 0),
+          _p(DateTime(2026, 4, 20), 0, isToday: true),
+        ],
+        convertedAtTodaysRates: false,
+      ),
+    );
+    expect(find.textContaining('₹'), findsNothing);
+  });
+
   testWidgets('leaves out the notes that do not apply', (tester) async {
     await _pump(
       tester,

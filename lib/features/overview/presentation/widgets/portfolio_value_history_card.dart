@@ -7,6 +7,7 @@ import 'package:fl_chart/fl_chart.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
+import 'package:inv_tracker/core/logging/logger_service.dart';
 import 'package:inv_tracker/core/providers/privacy_mode_provider.dart';
 import 'package:inv_tracker/core/theme/app_colors.dart';
 import 'package:inv_tracker/core/utils/accessibility_utils.dart';
@@ -39,6 +40,11 @@ class _PortfolioValueHistoryCardState
   @override
   Widget build(BuildContext context) {
     final seriesAsync = ref.watch(portfolioValueHistoryProvider);
+    if (seriesAsync.hasError && !seriesAsync.isLoading) {
+      // Hidden like the other Overview charts, but never silently: no
+      // amounts or names go to the log (money rule 7).
+      _logError(seriesAsync.error!, seriesAsync.stackTrace);
+    }
     final series = seriesAsync.value;
     if (series == null || series.points.isEmpty) return const SizedBox.shrink();
 
@@ -58,7 +64,10 @@ class _PortfolioValueHistoryCardState
         : series.points.sublist(
             series.points.length - PortfolioValueHistoryCard.yearPoints,
           );
-    final gaps = points.where((p) => p.value == null).length;
+    // Gaps from a missing rate are counted apart: adding a value would not
+    // fill them.
+    final unconverted = points.where((p) => p.unconverted).length;
+    final gaps = points.where((p) => p.value == null).length - unconverted;
     final hasEstimate = points.any((p) => p.value != null && p.isEstimate);
 
     final latest = points.last;
@@ -128,12 +137,27 @@ class _PortfolioValueHistoryCardState
             ),
           ),
           if (gaps > 0) _note(l10n.portfolioValueGaps(gaps), secondary),
+          if (unconverted > 0)
+            _note(l10n.portfolioValueUnconverted(unconverted), secondary),
           if (hasEstimate) _note(l10n.portfolioValueEstimates, secondary),
           if (series.convertedAtTodaysRates)
             _note(l10n.portfolioValueTodaysRates, secondary),
           if (hasArchived) _note(l10n.portfolioValueArchivedNote, secondary),
         ],
       ),
+    );
+  }
+
+  Object? _loggedError;
+
+  void _logError(Object error, StackTrace? stackTrace) {
+    if (identical(error, _loggedError)) return;
+    _loggedError = error;
+    LoggerService.error(
+      'PortfolioValueHistoryCard failed to load',
+      error: error,
+      stackTrace: stackTrace,
+      metadata: {'widget': 'PortfolioValueHistoryCard'},
     );
   }
 
@@ -200,7 +224,8 @@ class _PortfolioValueHistoryCardState
         leftTitles: AxisTitles(
           sideTitles: SideTitles(
             // No amounts at all in privacy mode (money rule 8).
-            showTitles: !isPrivacyMode,
+            // nor when every value is zero (no "₹0.25" steps).
+            showTitles: !isPrivacyMode && maxValue > 0,
             reservedSize: 44,
             interval: maxY / 4,
             getTitlesWidget: (value, meta) {

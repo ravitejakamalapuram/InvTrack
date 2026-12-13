@@ -7198,5 +7198,7 @@
   "portfolioValueArchivedNote": "Archived investments are not included.",
   "@portfolioValueArchivedNote": {"description": "Note under the portfolio value chart when the user has archived investments"},
   "portfolioValueSemantics": "Portfolio value over time. {count, plural, =1{1 point} other{{count} points}}. Latest: {latest}.",
-  "@portfolioValueSemantics": {"description": "Screen reader label of the portfolio value chart", "placeholders": {"count": {"type": "int", "example": "13"}, "latest": {"type": "String", "example": "12,40,000 rupees"}}}
+  "@portfolioValueSemantics": {"description": "Screen reader label of the portfolio value chart", "placeholders": {"count": {"type": "int", "example": "13"}, "latest": {"type": "String", "example": "12,40,000 rupees"}}},
+  "portfolioValueUnconverted": "{count, plural, =1{1 month has no value: a currency could not be converted. It fills in once rates load.} other{{count} months have no value: a currency could not be converted. They fill in once rates load.}}",
+  "@portfolioValueUnconverted": {"description": "Note under the portfolio value chart when points are unknown because an exchange rate was missing", "placeholders": {"count": {"type": "int", "example": "2"}}}
 }
