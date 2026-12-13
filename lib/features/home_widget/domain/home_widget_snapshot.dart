@@ -33,10 +33,19 @@ class HomeWidgetSnapshot {
   /// Names and dates only, never an amount.
   final List<HomeWidgetEvent> upcoming;
 
+  /// Open investments with no current value. It explains a "—" net worth.
+  final int awaitingValue;
+
+  /// Open investments whose maturity date has passed. The user may want to
+  /// close them or record the payout.
+  final int maturedOpen;
+
   const HomeWidgetSnapshot._(
     this.state, {
     this.netWorth,
     this.upcoming = const [],
+    this.awaitingValue = 0,
+    this.maturedOpen = 0,
   });
 
   static const maxUpcoming = 3;
@@ -48,6 +57,8 @@ class HomeWidgetSnapshot {
   Map<String, String> toMap() => {
     'state': state.name,
     'netWorth': ?netWorth,
+    if (awaitingValue > 0) 'awaiting': '$awaitingValue',
+    if (maturedOpen > 0) 'matured': '$maturedOpen',
     // The date is sent as yyyy-MM-dd: the Android side words the countdown
     // ("in 32 days") and the day-month in the phone's language.
     for (var i = 0; i < upcoming.length; i++) ...{
@@ -83,6 +94,7 @@ class HomeWidgetSnapshot {
     // symbol (money rules 2 and 4).
     double total = 0;
     var known = open.isNotEmpty;
+    var awaiting = 0;
     for (final inv in open) {
       final v = CurrentValueCalculator.valuationOf(
         inv,
@@ -90,25 +102,29 @@ class HomeWidgetSnapshot {
         asOf: today,
         snapshots: bySnapshots,
       );
+      if (v == null) awaiting++;
       if (v == null || v.currency != baseCurrency || !v.amount.isFinite) {
         known = false;
-        break;
+        continue;
       }
       total += v.amount;
     }
 
     final names = {for (final i in open) i.id: i.name};
-    final events = UpcomingEvents.build(
+    final calendar = UpcomingEvents.build(
       investments: open,
       cashFlows: flows,
       today: today,
-    ).upcoming.take(maxUpcoming);
+    );
+    final events = calendar.upcoming.take(maxUpcoming);
 
     return HomeWidgetSnapshot._(
       HomeWidgetState.ready,
       netWorth: known
           ? formatCurrencyForCode(total, baseCurrency, decimalDigits: 0)
           : null,
+      awaitingValue: awaiting,
+      maturedOpen: calendar.matured.length,
       upcoming: [
         for (final e in events)
           HomeWidgetEvent(name: names[e.investmentId] ?? '', date: e.date),

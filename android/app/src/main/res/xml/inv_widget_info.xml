@@ -9,5 +9,5 @@
     android:minResizeHeight="40dp"
     android:maxResizeHeight="250dp"
     android:resizeMode="vertical"
-    android:updatePeriodMillis="0"
+    android:updatePeriodMillis="21600000"
     android:widgetCategory="home_screen" />

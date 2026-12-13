@@ -48,7 +48,7 @@ class InvWidgetProvider : AppWidgetProvider() {
         }
 
         private const val LIST_MIN_HEIGHT_DP = 110
-        private val ROWS = listOf(R.id.widget_row1, R.id.widget_row2, R.id.widget_row3)
+        private val ROWS = listOf(R.id.widget_row1, R.id.widget_row2, R.id.widget_row3, R.id.widget_row4)
 
         /** Whole days from today (phone's date) to [iso] (yyyy-MM-dd), or null. */
         private fun daysUntil(iso: String): Int? {
@@ -85,7 +85,9 @@ class InvWidgetProvider : AppWidgetProvider() {
             val state = prefs.getString("state", "signedOut")
             val title: String
             val line1: String
-            val lines = mutableListOf<String>()
+            val events = mutableListOf<String>()
+            var attention: String? = null
+            var netWorthUnknown = false
             when (state) {
                 "ready" -> {
                     title = context.getString(R.string.widget_net_worth)
@@ -94,8 +96,18 @@ class InvWidgetProvider : AppWidgetProvider() {
                     for (n in 1..3) {
                         val name = prefs.getString("name$n", null) ?: break
                         val date = prefs.getString("date$n", null) ?: break
-                        lines += context.getString(R.string.widget_event, name, countdown(context, date))
+                        // The app is not running to drop an event that has
+                        // passed since the last update, so it is dropped here.
+                        if ((daysUntil(date) ?: 0) < 0) continue
+                        events += context.getString(R.string.widget_event, name, countdown(context, date))
                     }
+                    val awaiting = prefs.getString("awaiting", null)?.toIntOrNull() ?: 0
+                    val matured = prefs.getString("matured", null)?.toIntOrNull() ?: 0
+                    val parts = mutableListOf<String>()
+                    if (awaiting > 0) parts += context.resources.getQuantityString(R.plurals.widget_awaiting, awaiting, awaiting)
+                    if (matured > 0) parts += context.resources.getQuantityString(R.plurals.widget_matured, matured, matured)
+                    if (parts.isNotEmpty()) attention = parts.joinToString(", ")
+                    netWorthUnknown = prefs.getString("netWorth", null) == null
                 }
                 "hidden" -> {
                     title = context.getString(R.string.widget_hidden_title)
@@ -108,6 +120,13 @@ class InvWidgetProvider : AppWidgetProvider() {
             }
             views.setTextViewText(R.id.widget_title, title)
             views.setTextViewText(R.id.widget_line1, line1)
+            // Rows: up to three events, then the attention line. The small size
+            // has one row: the attention line when the net worth is a dash
+            // (it says why), else the next event, else the attention line.
+            val lines = if (list) events + listOfNotNull(attention)
+            else listOfNotNull(
+                if (netWorthUnknown && attention != null) attention else events.firstOrNull() ?: attention
+            )
             if (list) {
                 for ((index, rowId) in ROWS.withIndex()) {
                     val text = lines.getOrNull(index)

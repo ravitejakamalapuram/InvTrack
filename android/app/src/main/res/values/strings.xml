@@ -14,4 +14,12 @@
     <string name="widget_hidden_title">Amounts hidden</string>
     <string name="widget_open_app_view">Open InvTrack to view</string>
     <string name="widget_open_app_signed_out">Open InvTrack to see your portfolio</string>
+    <plurals name="widget_awaiting">
+        <item quantity="one">%d needs a value</item>
+        <item quantity="other">%d need a value</item>
+    </plurals>
+    <plurals name="widget_matured">
+        <item quantity="one">%d matured, still open</item>
+        <item quantity="other">%d matured, still open</item>
+    </plurals>
 </resources>

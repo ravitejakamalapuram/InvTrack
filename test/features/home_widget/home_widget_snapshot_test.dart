@@ -127,6 +127,27 @@ void main() {
     expect(s.toMap().values.join(), isNot(contains('999')));
   });
 
+  test('counts investments awaiting a value and matured ones still open', () {
+    final s = _build(
+      investments: [
+        _inv('a'),
+        _inv('b', value: null),
+        _inv('c', value: null),
+        _inv('d', maturity: DateTime(2026, 12, 1)),
+        _inv('e', value: null, archived: true),
+      ],
+    );
+    expect(s.awaitingValue, 2);
+    expect(s.maturedOpen, 1);
+    expect(s.toMap()['awaiting'], '2');
+    expect(s.toMap()['matured'], '1');
+  });
+
+  test('no counts are sent when there is nothing to attend to', () {
+    final s = _build(investments: [_inv('a')]);
+    expect(s.toMap().keys, ['state', 'netWorth']);
+  });
+
   test('privacy mode carries no amount and no name at all', () {
     final s = _build(
       privacy: true,

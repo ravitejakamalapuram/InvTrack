@@ -51,4 +51,12 @@
         android:maxLines="1"
         android:textColor="@color/widget_text_muted"
         android:textSize="13sp" />
+    <TextView
+        android:id="@+id/widget_row4"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="4dp"
+        android:maxLines="1"
+        android:textColor="@color/widget_text_muted"
+        android:textSize="13sp" />
 </LinearLayout>
