@@ -101,6 +101,13 @@ class HandoverPdfService {
                     color: PdfColor.fromInt(0xFFDAD6FA),
                   ),
                 ),
+                pw.Text(
+                  l10n.handoverPdfStale,
+                  style: const pw.TextStyle(
+                    fontSize: 8.5,
+                    color: PdfColor.fromInt(0xFFDAD6FA),
+                  ),
+                ),
               ],
             ),
           ),
@@ -134,6 +141,85 @@ class HandoverPdfService {
               child: pw.Text(
                 l10n.handoverPdfAmountsLeftOut,
                 style: const pw.TextStyle(fontSize: 9, color: _muted),
+              ),
+            ),
+          ],
+          pw.SizedBox(height: 14),
+          _box(
+            l10n.handoverPdfFirstTitle,
+            bold,
+            pw.Column(
+              crossAxisAlignment: pw.CrossAxisAlignment.start,
+              children: [
+                for (final (i, step) in [
+                  l10n.handoverPdfFirst1,
+                  l10n.handoverPdfFirst2,
+                  l10n.handoverPdfFirst3,
+                  l10n.handoverPdfFirst4,
+                  l10n.handoverPdfFirst5,
+                ].indexed)
+                  pw.Padding(
+                    padding: const pw.EdgeInsets.only(bottom: 3),
+                    child: pw.Row(
+                      crossAxisAlignment: pw.CrossAxisAlignment.start,
+                      children: [
+                        pw.SizedBox(
+                          width: 14,
+                          child: pw.Text(
+                            '${i + 1}.',
+                            style: pw.TextStyle(font: bold, fontSize: 9.5),
+                          ),
+                        ),
+                        pw.Expanded(
+                          child: pw.Text(
+                            step,
+                            style: const pw.TextStyle(
+                              fontSize: 9.5,
+                              color: _ink,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+              ],
+            ),
+          ),
+          if (sheet.datesToActOn.isNotEmpty) ...[
+            pw.SizedBox(height: 10),
+            _box(
+              l10n.handoverPdfDatesTitle,
+              bold,
+              pw.Column(
+                children: [
+                  for (final h in sheet.datesToActOn)
+                    pw.Padding(
+                      padding: const pw.EdgeInsets.only(bottom: 3),
+                      child: pw.Row(
+                        children: [
+                          pw.SizedBox(
+                            width: 78,
+                            child: pw.Text(
+                              date(h.maturityDate!),
+                              style: pw.TextStyle(font: bold, fontSize: 9.5),
+                            ),
+                          ),
+                          pw.Expanded(
+                            child: pw.Text(
+                              '${h.name}'
+                              '${h.platform == null ? '' : ' · ${h.platform}'}'
+                              '${h.maturityDate!.isBefore(sheet.generatedOn) ? ' · ${l10n.handoverPdfOverdue}' : ''}'
+                              '${h.autoRenews ? ' · ${l10n.handoverPdfAutoRenews}' : ''}',
+                              style: const pw.TextStyle(
+                                fontSize: 9.5,
+                                color: _ink,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                ],
               ),
             ),
           ],
@@ -196,6 +282,27 @@ class HandoverPdfService {
   static const _muted = PdfColor.fromInt(0xFF57534E);
   static const _line = PdfColor.fromInt(0xFFE7E5E4);
   static const _soft = PdfColor.fromInt(0xFFF5F4FB);
+
+  pw.Widget _box(String title, pw.Font bold, pw.Widget child) => pw.Container(
+    width: double.infinity,
+    padding: const pw.EdgeInsets.all(12),
+    decoration: pw.BoxDecoration(
+      color: _soft,
+      border: pw.Border.all(color: _line, width: 0.5),
+      borderRadius: const pw.BorderRadius.all(pw.Radius.circular(8)),
+    ),
+    child: pw.Column(
+      crossAxisAlignment: pw.CrossAxisAlignment.start,
+      children: [
+        pw.Text(
+          title,
+          style: pw.TextStyle(font: bold, fontSize: 12, color: _ink),
+        ),
+        pw.SizedBox(height: 5),
+        child,
+      ],
+    ),
+  );
 
   pw.Widget _stat(String label, String value, pw.Font bold) => pw.Expanded(
     child: pw.Container(
@@ -321,6 +428,14 @@ class HandoverPdfService {
               child: pw.Text(
                 l10n.handoverPdfAsOf(date(h.valueDate!)),
                 style: const pw.TextStyle(fontSize: 7.5, color: _muted),
+              ),
+            ),
+          if (h.autoRenews)
+            pw.Padding(
+              padding: const pw.EdgeInsets.only(top: 4),
+              child: pw.Text(
+                l10n.handoverPdfAutoRenews,
+                style: pw.TextStyle(font: bold, fontSize: 8.5, color: _brand),
               ),
             ),
           if (h.notes != null)

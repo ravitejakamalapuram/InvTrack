@@ -16,6 +16,7 @@ class HandoverHolding {
     this.currentValue,
     this.valueDate,
     this.valueIsEstimate = false,
+    this.autoRenews = false,
     this.notes,
   });
 
@@ -37,6 +38,10 @@ class HandoverHolding {
   final double? currentValue;
   final DateTime? valueDate;
   final bool valueIsEstimate;
+
+  /// The investment renews by itself at maturity, so it locks in again unless
+  /// someone acts before the date.
+  final bool autoRenews;
   final String? notes;
 }
 
@@ -69,6 +74,11 @@ class HandoverSheet {
   final String? familyNote;
 
   List<HandoverHolding> get holdings => [for (final g in groups) ...g.holdings];
+
+  /// Holdings with a maturity date, nearest first. Overdue ones come first.
+  List<HandoverHolding> get datesToActOn =>
+      holdings.where((h) => h.maturityDate != null).toList()
+        ..sort((a, b) => a.maturityDate!.compareTo(b.maturityDate!));
 
   HandoverSheet withFamilyNote(String? note) {
     final trimmed = note?.trim();
@@ -191,6 +201,7 @@ abstract final class HandoverSheetBuilder {
       currentValue: value,
       valueDate: valueDate,
       valueIsEstimate: estimate,
+      autoRenews: i.autoRenewal ?? false,
       notes: !includeAmounts || notes == null || notes.isEmpty ? null : notes,
     );
   }

@@ -28,6 +28,7 @@ HandoverSheet _sheet({required bool amounts}) => HandoverSheet(
           typeLabel: 'Fixed Deposit',
           currency: 'INR',
           maturityDate: DateTime(2027, 3, 1),
+          autoRenews: true,
           invested: amounts ? 150000.5 : null,
           currentValue: amounts ? 161234.25 : null,
           valueDate: amounts ? DateTime(2026, 12, 1) : null,
@@ -84,6 +85,11 @@ void main() {
       expect(text, contains('No maturity date'));
       expect(text, contains('2 closed investments are not listed.'));
       expect(text, contains('Call Meera on 98765 43210'));
+      expect(text, contains('What to do first'));
+      expect(text, contains('death certificate'));
+      expect(text, contains('Dates to act on'));
+      expect(text, contains('Renews by itself at maturity'));
+      expect(text, contains('more than 6 months old'));
     },
   );
 
@@ -93,6 +99,7 @@ void main() {
     expect(text, contains('Tax saver FD'));
     expect(text, isNot(contains('₹')));
     expect(text, isNot(contains('Invested')));
+    expect(text, contains('What to do first'));
     expect(text, isNot(contains('Awaiting current value')));
   });
 }

@@ -34,6 +34,8 @@ Closed investments are left out.
 
 ## PDF (A4, one or more pages)
 
+Layout: a purple header band, three summary tiles (Holdings, Platforms, Next maturity), a "What to do first" box (five general steps: certified copies, do not use the person's logins or cards, write to each institution, act on the dates below, "general guidance, not legal advice"), a "Dates to act on" list (all maturities, nearest first; past ones tagged "Date has passed", auto-renewing ones tagged "Renews by itself at maturity"), then one card per holding grouped by platform, a notes box and page numbers. The header says "Ask for a newer copy if this sheet is more than 6 months old." The text version below shows the content, not the styling.
+
 ```
 Family handover sheet
 What I hold and where
