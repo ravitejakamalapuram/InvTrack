@@ -127,6 +127,13 @@ class FakeAnalyticsService implements AnalyticsService {
   );
 
   @override
+  Future<void> logImportPlatformRequested({required String platform}) =>
+      logEvent(
+        name: AnalyticsEvents.importPlatformRequested,
+        parameters: {'platform': platform},
+      );
+
+  @override
   Future<void> logTelegramInviteDismissed() =>
       logEvent(name: AnalyticsEvents.telegramInviteDismissed);
 

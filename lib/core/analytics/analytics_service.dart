@@ -149,6 +149,9 @@ class AnalyticsEvents {
 
   // Feature adoption
   static const String csvImportCompleted = 'csv_import_completed';
+
+  /// The platform a user would import statements from (A48 demand check).
+  static const String importPlatformRequested = 'import_platform_requested';
   static const String exportGenerated = 'export_generated';
 
   // Goals feature
@@ -600,6 +603,14 @@ class AnalyticsService {
       parameters: {'row_count': rowCount, 'success_count': successCount},
     );
   }
+
+  /// Log which platform's statements the user would import (A48, #809).
+  /// [platform] is a fixed `StatementPlatform.analyticsId`, never user text.
+  Future<void> logImportPlatformRequested({required String platform}) =>
+      logEvent(
+        name: AnalyticsEvents.importPlatformRequested,
+        parameters: {'platform': platform},
+      );
 
   /// Log export generated
   Future<void> logExportGenerated({required String format}) async {

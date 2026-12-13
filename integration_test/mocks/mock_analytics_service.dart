@@ -90,6 +90,10 @@ class FakeAnalyticsService implements AnalyticsService {
       _log('telegram_invite_tapped', {'source': source});
 
   @override
+  Future<void> logImportPlatformRequested({required String platform}) async =>
+      _log('import_platform_requested', {'platform': platform});
+
+  @override
   Future<void> logTelegramInviteDismissed() async =>
       _log('telegram_invite_dismissed', {});
 
