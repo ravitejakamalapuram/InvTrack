@@ -185,7 +185,7 @@ typedef _CsvRecord = ({int rowNumber, List<String> values, String? error});
 /// A quote opens or closes a quoted part wherever it appears in a cell, so
 /// `"Best" FD` is the cell `Best FD` and a space before a quoted cell does no
 /// harm; `""` inside quotes is a quote. A quoted cell may run onto the next
-/// lines (a note written over two lines). But when one of those lines would
+/// lines (a note written over two lines). But when the line it closes on would
 /// be a full record on its own ([isRecord], given the header), or the file
 /// ends inside the quote, the quote was never closed: that record's first
 /// line is reported as an "Unmatched quote" and the lines after it are read
@@ -202,13 +202,15 @@ List<_CsvRecord> _readCsvRecords(
   while (start < lines.length) {
     rowNumber++;
     final record = _readRecord(lines, start);
+    // A quote that closes on a line which is itself a full row was never a
+    // note: it was a stray quote, and that row must not be swallowed. A note
+    // that closes on plain text (`last line"`) is one record, even when a
+    // line inside it looks like a row.
     final runaway =
         record.open ||
         (header != null &&
-            [
-              for (var i = start + 1; i <= record.end; i++)
-                _readRecord([lines[i]], 0).cells,
-            ].any((cells) => isRecord(header!, cells)));
+            record.end > start &&
+            isRecord(header, _readRecord([lines[record.end]], 0).cells));
     if (runaway) {
       records.add((
         rowNumber: rowNumber,

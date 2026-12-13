@@ -147,6 +147,20 @@ void main() {
       expect(result.errors, ['Row 2: Unmatched quote']);
     });
 
+    test('a closed quoted note holding a row-like line stays one record', () {
+      final result = SimpleCsvParser.parseString(
+        '$notesHeader\n'
+        '2026-01-01,F,INVEST,100,"first line\n'
+        '2026-01-02,Example,INVEST,200\n'
+        'last line"',
+        baseCurrency: 'INR',
+      );
+
+      expect(result.rows.map((r) => r.investmentName).toList(), ['F']);
+      expect(result.rows.single.amount, 100);
+      expect(result.errors, isEmpty);
+    });
+
     test('a quoted word at the start of a note stays in that row', () {
       final result = SimpleCsvParser.parseString(
         '$notesHeader\n'
