@@ -725,10 +725,13 @@ class _DataManagementScreenState extends ConsumerState<DataManagementScreen> {
     final snapshots = ref.read(safetySnapshotStoreProvider);
     return () async {
       await documentStorageService.deleteAllUserDocuments();
-      await snapshots.deleteAll(ownerId: user.id);
-      // Also deletes the backups an unfinished guest merge was moving into
-      // this account, and what the device kept about them.
-      await guestBackups.deleteBackupsForAccountDeletion(user);
+      try {
+        await snapshots.deleteAll(ownerId: user.id);
+      } finally {
+        // Also deletes the backups an unfinished guest merge was moving into
+        // this account, and what the device kept about them.
+        await guestBackups.deleteBackupsForAccountDeletion(user);
+      }
     };
   }
 }

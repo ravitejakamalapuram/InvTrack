@@ -56,9 +56,21 @@ class _RestorePreviousVersionScreenState
       final bytes = await ref
           .read(safetySnapshotStoreProvider)
           .read(snapshot.path, ownerId: user.id);
+      // Save the current data first, without pruning, so a restore that fails
+      // halfway cannot push out the copy being restored. If that copy cannot
+      // be saved the restore does not start: it would be the only way back.
+      final saved = await ref
+          .read(safetySnapshotServiceProvider)
+          ?.capture(SafetySnapshotReason.replaceImport, prune: false);
+      if (saved != true) {
+        if (mounted) {
+          AppFeedback.showError(context, l10n.restoreSnapshotNoSafetyCopy);
+        }
+        return;
+      }
       final result = await ref
           .read(zipImportStateProvider.notifier)
-          .importFromZip(bytes, ImportStrategy.replace, pruneSnapshots: false);
+          .importFromZip(bytes, ImportStrategy.replace, takeSnapshot: false);
       if (!mounted) return;
       if (result.hasErrors) {
         AppFeedback.showError(
@@ -66,6 +78,13 @@ class _RestorePreviousVersionScreenState
           l10n.importCompletedWithErrors(
             importErrorText(l10n, result.errors.first),
           ),
+        );
+      } else if (result.warnings.isNotEmpty) {
+        // Part of the copy could not be brought back (for example an
+        // attachment file missing on this device): never plain success.
+        AppFeedback.showError(
+          context,
+          l10n.importedWithWarnings(result.warnings.length),
         );
       } else {
         AppFeedback.showSuccess(context, l10n.restoreSnapshotDone);

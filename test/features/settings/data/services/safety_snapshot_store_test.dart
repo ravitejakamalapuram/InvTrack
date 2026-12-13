@@ -164,4 +164,27 @@ void main() {
     expect(error.toString(), isNot(contains(base.path)));
     expect(error.toString(), isNot(contains('uidA')));
   });
+
+  test('the newest pre-import copy survives later deletes', () async {
+    final store = newStore(keep: 2);
+    await store.save(
+      bytes(0),
+      ownerId: 'uidA',
+      reason: SafetySnapshotReason.replaceImport,
+      now: t0,
+    );
+    for (var i = 1; i <= 3; i++) {
+      await store.save(
+        bytes(i),
+        ownerId: 'uidA',
+        reason: SafetySnapshotReason.deleteInvestment,
+        now: t0.add(Duration(hours: i)),
+      );
+    }
+
+    final listed = await store.list(ownerId: 'uidA');
+
+    expect(listed, hasLength(3));
+    expect(listed.last.reason, SafetySnapshotReason.replaceImport);
+  });
 }

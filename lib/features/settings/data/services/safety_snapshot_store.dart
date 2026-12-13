@@ -30,7 +30,8 @@ class SafetySnapshot {
   final SafetySnapshotReason reason;
 }
 
-/// Keeps the newest [keep] export ZIPs per account in app-private storage
+/// Keeps the newest [keep] export ZIPs per account (plus the newest one taken
+/// before a Replace import) in app-private storage
 /// under `<base>/safety_snapshots/<ownerId>`, so a Replace import or a delete
 /// can be undone.
 ///
@@ -163,7 +164,13 @@ class SafetySnapshotStore {
 
   Future<void> _prune(String ownerId) async {
     final all = await list(ownerId: ownerId);
+    // The newest copy from before a Replace import stays even when later
+    // deletes would push it out: it is the one that undoes the biggest change.
+    final pinned = all
+        .where((s) => s.reason == SafetySnapshotReason.replaceImport)
+        .firstOrNull;
     for (final old in all.skip(keep)) {
+      if (old.path == pinned?.path) continue;
       await delete(old.path, ownerId: ownerId);
     }
   }

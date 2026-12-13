@@ -7200,5 +7200,7 @@
   "restoreSnapshotDone": "Previous version restored",
   "@restoreSnapshotDone": {"description": "Shown after a saved copy was restored"},
   "restoreSnapshotFailed": "Couldn’t restore this version. Please try again.",
-  "@restoreSnapshotFailed": {"description": "Shown when a saved copy could not be read or restored"}
+  "@restoreSnapshotFailed": {"description": "Shown when a saved copy could not be read or restored"},
+  "restoreSnapshotNoSafetyCopy": "Couldn’t save a copy of your current data first, so nothing was changed. Please try again.",
+  "@restoreSnapshotNoSafetyCopy": {"description": "Shown when a restore is stopped because the safety copy of the current data could not be saved"}
 }

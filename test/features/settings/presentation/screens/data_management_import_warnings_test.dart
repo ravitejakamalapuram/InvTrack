@@ -34,7 +34,7 @@ class _FixedImport extends ZipImportNotifier {
   Future<ZipImportResult> importFromZip(
     Uint8List zipBytes,
     ImportStrategy strategy, {
-    bool pruneSnapshots = true,
+    bool takeSnapshot = true,
   }) async => result;
 }
 

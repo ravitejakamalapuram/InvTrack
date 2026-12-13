@@ -64,7 +64,7 @@ class ZipImportNotifier extends Notifier<AsyncValue<ZipImportResult?>> {
   Future<ZipImportResult> importFromZip(
     Uint8List zipBytes,
     ImportStrategy strategy, {
-    bool pruneSnapshots = true,
+    bool takeSnapshot = true,
   }) async {
     state = const AsyncValue.loading();
     try {
@@ -75,13 +75,12 @@ class ZipImportNotifier extends Notifier<AsyncValue<ZipImportResult?>> {
       // Replace deletes everything first: keep a copy to come back to.
       // A file the import rejects at once changes nothing, so it takes no
       // snapshot (each one would push an older copy out).
-      if (strategy == ImportStrategy.replace && _looksImportable(zipBytes)) {
+      if (takeSnapshot &&
+          strategy == ImportStrategy.replace &&
+          _looksImportable(zipBytes)) {
         await ref
             .read(safetySnapshotServiceProvider)
-            ?.capture(
-              SafetySnapshotReason.replaceImport,
-              prune: pruneSnapshots,
-            );
+            ?.capture(SafetySnapshotReason.replaceImport);
       }
       final result = await service.importFromZip(
         zipBytes,
