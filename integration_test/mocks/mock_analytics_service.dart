@@ -94,6 +94,18 @@ class FakeAnalyticsService implements AnalyticsService {
       _log('telegram_invite_dismissed', {});
 
   @override
+  Future<void> logShareAppTapped({
+    required String channel,
+    required bool includeXirr,
+  }) async => _log('share_app_tapped', {
+    'channel': channel,
+    'include_xirr': includeXirr ? 1 : 0,
+  });
+
+  @override
+  Future<void> logRateAppTapped() async => _log('rate_app_tapped', {});
+
+  @override
   Future<void> logDailyTipShown({required String tipId}) async =>
       _log('daily_tip_shown', {'tip_id': tipId});
 

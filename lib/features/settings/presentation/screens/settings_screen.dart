@@ -27,7 +27,9 @@ import 'package:inv_tracker/features/settings/presentation/screens/feature_flags
 import 'package:inv_tracker/features/settings/presentation/screens/notifications_settings_screen.dart';
 import 'package:inv_tracker/features/settings/presentation/screens/security_settings_screen.dart';
 import 'package:inv_tracker/features/settings/presentation/widgets/legacy_currency_backfill_initializer.dart';
+import 'package:inv_tracker/features/settings/presentation/providers/app_share_provider.dart';
 import 'package:inv_tracker/features/settings/presentation/widgets/privacy_settings_section.dart';
+import 'package:inv_tracker/features/settings/presentation/widgets/share_invtrack_sheet.dart';
 import 'package:inv_tracker/features/settings/presentation/widgets/settings_section.dart';
 import 'package:inv_tracker/features/settings/presentation/widgets/settings_tile.dart';
 import 'package:inv_tracker/features/settings/presentation/widgets/user_profile_card.dart';
@@ -174,6 +176,24 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                 ),
               ],
             ),
+
+          SettingsSection(
+            children: [
+              SettingsNavTile(
+                icon: Icons.star_outline,
+                iconColor: Colors.amber.shade800,
+                iconTint: Colors.amber,
+                title: l10n.rateInvTrack,
+                onTap: () => rateInvTrack(context, ref),
+              ),
+              SettingsNavTile(
+                icon: Icons.ios_share,
+                iconColor: Colors.green,
+                title: l10n.shareInvTrack,
+                onTap: () => showShareInvTrackSheet(context),
+              ),
+            ],
+          ),
 
           SettingsSection(
             children: [

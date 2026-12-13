@@ -131,6 +131,19 @@ class FakeAnalyticsService implements AnalyticsService {
       logEvent(name: AnalyticsEvents.telegramInviteDismissed);
 
   @override
+  Future<void> logShareAppTapped({
+    required String channel,
+    required bool includeXirr,
+  }) => logEvent(
+    name: AnalyticsEvents.shareAppTapped,
+    parameters: {'channel': channel, 'include_xirr': includeXirr ? 1 : 0},
+  );
+
+  @override
+  Future<void> logRateAppTapped() =>
+      logEvent(name: AnalyticsEvents.rateAppTapped);
+
+  @override
   Future<void> logDailyTipShown({required String tipId}) => logEvent(
     name: AnalyticsEvents.dailyTipShown,
     parameters: {'tip_id': tipId},

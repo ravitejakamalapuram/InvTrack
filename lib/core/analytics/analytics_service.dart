@@ -127,6 +127,8 @@ class AnalyticsEvents {
   static const String telegramInviteShown = 'telegram_invite_shown';
   static const String telegramInviteTapped = 'telegram_invite_tapped';
   static const String telegramInviteDismissed = 'telegram_invite_dismissed';
+  static const String shareAppTapped = 'share_app_tapped';
+  static const String rateAppTapped = 'rate_app_tapped';
   static const String dailyTipShown = 'daily_tip_shown';
   static const String dailyTipDismissed = 'daily_tip_dismissed';
 
@@ -576,6 +578,21 @@ class AnalyticsService {
   /// Log that the Telegram invite card was dismissed.
   Future<void> logTelegramInviteDismissed() =>
       logEvent(name: AnalyticsEvents.telegramInviteDismissed);
+
+  /// Log a tap on Share InvTrack. [channel] is `whatsapp` or `share_sheet`;
+  /// [includeXirr] says whether the percentage line was ticked (sent as 1/0).
+  /// The text, link and figure are never sent.
+  Future<void> logShareAppTapped({
+    required String channel,
+    required bool includeXirr,
+  }) => logEvent(
+    name: AnalyticsEvents.shareAppTapped,
+    parameters: {'channel': channel, 'include_xirr': includeXirr ? 1 : 0},
+  );
+
+  /// Log a tap on Rate InvTrack.
+  Future<void> logRateAppTapped() =>
+      logEvent(name: AnalyticsEvents.rateAppTapped);
 
   /// Log that the Overview daily tip was shown (once per process). [tipId] is
   /// a content id from the bundled tips file, never user data.

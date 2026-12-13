@@ -1,0 +1,204 @@
+// Rate and Share InvTrack: the sheet, the launchers and the privacy rules.
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:inv_tracker/core/analytics/analytics_service.dart';
+import 'package:inv_tracker/core/growth/app_share_links.dart';
+import 'package:inv_tracker/core/providers/shared_preferences_provider.dart';
+import 'package:inv_tracker/features/investment/domain/entities/investment_stats.dart';
+import 'package:inv_tracker/features/investment/presentation/utils/return_display.dart';
+import 'package:inv_tracker/features/settings/presentation/providers/app_share_provider.dart';
+import 'package:inv_tracker/features/settings/presentation/widgets/share_invtrack_sheet.dart';
+import 'package:inv_tracker/l10n/generated/app_localizations.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+import '../../../../mocks/mock_analytics_service.dart';
+
+// Demo figures only.
+final _display = ReturnDisplay.resolve(
+  stats: InvestmentStats(
+    totalInvested: 123456,
+    totalReturned: 145000,
+    netCashFlow: 21544,
+    absoluteReturn: 17.45,
+    moic: 1.1745,
+    xirr: 0.094,
+    cashFlowCount: 2,
+    firstCashFlowDate: DateTime(2024, 10, 1),
+    lastCashFlowDate: DateTime(2026, 10, 1),
+  ),
+  openStats: null,
+);
+
+class _Harness {
+  final launched = <Uri>[];
+  final systemShared = <String>[];
+  final analytics = FakeAnalyticsService();
+}
+
+Future<_Harness> _pump(
+  WidgetTester tester, {
+  ReturnDisplay? xirr,
+  bool privacy = false,
+  bool whatsappInstalled = true,
+  bool playInstalled = true,
+}) async {
+  SharedPreferences.setMockInitialValues({
+    if (privacy) 'privacy_mode_enabled': true,
+  });
+  final sp = await SharedPreferences.getInstance();
+  final h = _Harness();
+  final container = ProviderContainer(
+    overrides: [
+      sharedPreferencesProvider.overrideWithValue(sp),
+      analyticsServiceProvider.overrideWithValue(h.analytics),
+      // The real provider returns null in privacy mode; mirror that here.
+      shareableXirrProvider.overrideWithValue(privacy ? null : xirr),
+      appShareLauncherProvider.overrideWithValue((uri) async {
+        h.launched.add(uri);
+        if (uri.scheme == 'whatsapp') return whatsappInstalled;
+        if (uri.scheme == 'market') return playInstalled;
+        return true;
+      }),
+      systemShareProvider.overrideWithValue((text) async {
+        h.systemShared.add(text);
+      }),
+    ],
+  );
+  addTearDown(container.dispose);
+  await tester.binding.setSurfaceSize(const Size(800, 1600));
+  addTearDown(() => tester.binding.setSurfaceSize(null));
+  await tester.pumpWidget(
+    UncontrolledProviderScope(
+      container: container,
+      child: MaterialApp(
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: Scaffold(
+          body: Consumer(
+            builder: (context, ref, _) => Column(
+              children: [
+                TextButton(
+                  onPressed: () => showShareInvTrackSheet(context),
+                  child: const Text('open sheet'),
+                ),
+                TextButton(
+                  onPressed: () => rateInvTrack(context, ref),
+                  child: const Text('rate'),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    ),
+  );
+  return h;
+}
+
+Future<void> _openSheet(WidgetTester tester) async {
+  await tester.tap(find.text('open sheet'));
+  await tester.pumpAndSettle();
+}
+
+Map<String, String> _referrer(String text) => Uri.splitQueryString(
+  Uri.parse(text.split('\n').last).queryParameters['referrer']!,
+);
+
+void main() {
+  testWidgets('the XIRR switch is off by default and WhatsApp shares no '
+      'figure', (tester) async {
+    final h = await _pump(tester, xirr: _display);
+    await _openSheet(tester);
+
+    final tile = tester.widget<SwitchListTile>(find.byType(SwitchListTile));
+    expect(tile.value, isFalse);
+    expect(find.text('A percentage only, never amounts'), findsOneWidget);
+
+    await tester.tap(find.text('Share on WhatsApp'));
+    await tester.pumpAndSettle();
+
+    expect(h.launched.single.scheme, 'whatsapp');
+    final text = h.launched.single.queryParameters['text']!;
+    expect(text, isNot(contains('XIRR')));
+    expect(_referrer(text)['utm_medium'], 'whatsapp');
+    expect(h.analytics.loggedEvents.single.name, 'share_app_tapped');
+    expect(h.analytics.loggedEvents.single.parameters, {
+      'channel': 'whatsapp',
+      'include_xirr': 0,
+    });
+    expect(find.byType(ShareInvTrackSheet), findsNothing);
+  });
+
+  testWidgets('ticking the switch adds the percentage line only', (
+    tester,
+  ) async {
+    final h = await _pump(tester, xirr: _display);
+    await _openSheet(tester);
+    await tester.tap(find.byType(SwitchListTile));
+    await tester.pump();
+    await tester.tap(find.text('Share on WhatsApp'));
+    await tester.pumpAndSettle();
+
+    final text = h.launched.single.queryParameters['text']!;
+    expect(text, contains('My XIRR: +9.4%'));
+    for (final amount in ['123456', '123,456', '145000', '145,000']) {
+      expect(text, isNot(contains(amount)));
+    }
+    expect(h.analytics.loggedEvents.single.parameters!['include_xirr'], 1);
+  });
+
+  testWidgets('privacy mode: no switch, a hint, and no figure is shared', (
+    tester,
+  ) async {
+    final h = await _pump(tester, xirr: _display, privacy: true);
+    await _openSheet(tester);
+
+    expect(find.byType(SwitchListTile), findsNothing);
+    expect(
+      find.text('Turn off privacy mode to share your XIRR.'),
+      findsOneWidget,
+    );
+
+    await tester.tap(find.text('More apps'));
+    await tester.pumpAndSettle();
+    expect(h.systemShared.single, isNot(contains('XIRR')));
+    expect(_referrer(h.systemShared.single)['utm_medium'], 'share_sheet');
+  });
+
+  testWidgets('no shareable XIRR (not ready): no switch and no privacy hint', (
+    tester,
+  ) async {
+    await _pump(tester, xirr: null);
+    await _openSheet(tester);
+    expect(find.byType(SwitchListTile), findsNothing);
+    expect(
+      find.text('Turn off privacy mode to share your XIRR.'),
+      findsNothing,
+    );
+  });
+
+  testWidgets('WhatsApp missing falls back to the system share sheet', (
+    tester,
+  ) async {
+    final h = await _pump(tester, xirr: null, whatsappInstalled: false);
+    await _openSheet(tester);
+    await tester.tap(find.text('Share on WhatsApp'));
+    await tester.pumpAndSettle();
+
+    expect(h.systemShared, hasLength(1));
+    expect(_referrer(h.systemShared.single)['utm_medium'], 'share_sheet');
+    expect(find.byType(ShareInvTrackSheet), findsNothing);
+  });
+
+  testWidgets('Rate opens the Play app, else the web listing', (tester) async {
+    final h = await _pump(tester, playInstalled: false);
+    await tester.tap(find.text('rate'));
+    await tester.pumpAndSettle();
+
+    expect(h.launched.map((u) => u.scheme), ['market', 'https']);
+    expect(h.launched.last.queryParameters, {'id': invTrackPlayPackage});
+    expect(h.analytics.loggedEvents.single.name, 'rate_app_tapped');
+    expect(h.analytics.loggedEvents.single.parameters, isNull);
+  });
+}
