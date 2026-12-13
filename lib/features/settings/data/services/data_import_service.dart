@@ -9,6 +9,7 @@ import 'package:inv_tracker/core/logging/logger_service.dart';
 import 'package:inv_tracker/core/performance/performance_service.dart';
 import 'package:inv_tracker/core/utils/currency_utils.dart';
 import 'package:inv_tracker/core/utils/custom_type_label.dart';
+import 'package:inv_tracker/core/utils/flexible_date_reader.dart';
 import 'package:inv_tracker/core/utils/money_precision.dart';
 import 'package:inv_tracker/features/bulk_import/data/services/simple_csv_parser.dart';
 import 'package:inv_tracker/features/fire_number/domain/entities/fire_settings_entity.dart';
@@ -1104,6 +1105,12 @@ class DataImportService {
     final today = DateTime(now.year, now.month, now.day);
     final result = <(bool, String), List<_ImportedValuation>>{};
     final rowWarnings = <String>[];
+    // One reader for the whole Date column, so a file re-saved by Excel or
+    // Sheets (13/12/2026, 13-Dec-26, serial numbers) is read one consistent way.
+    final valuationDates = FlexibleDateReader.readColumn([
+      for (var i = 1; i < rows.length; i++)
+        dateCol < rows[i].length ? rows[i][dateCol].toString() : '',
+    ]);
     for (var i = 1; i < rows.length; i++) {
       final row = rows[i];
       String cell(int col) =>
@@ -1111,7 +1118,7 @@ class DataImportService {
       final name = cell(nameCol);
       if (name.isEmpty) continue;
       final value = double.tryParse(cell(valueCol));
-      final parsedDate = DateTime.tryParse(cell(dateCol));
+      final parsedDate = valuationDates[i - 1];
       // A backup leaves the currency empty when the investment never had a
       // stored one; the importing account's base currency applies, as for
       // cash flows and goals without one.

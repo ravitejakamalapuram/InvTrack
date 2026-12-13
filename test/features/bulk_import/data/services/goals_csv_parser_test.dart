@@ -2,6 +2,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:inv_tracker/features/bulk_import/data/services/simple_csv_parser.dart';
 
 void main() {
+  _goalDateTests();
   group('GoalsCsvParser', () {
     group('parseString - Basic Parsing', () {
       test('parses valid CSV with all required columns', () {
@@ -189,6 +190,33 @@ No Links,targetAmount,50000,,''';
         expect(result.rows.first.linkedInvestmentNames, isEmpty);
         expect(result.rows.first.linkedTypes, isEmpty);
       });
+    });
+  });
+}
+
+void _goalDateTests() {
+  group('GoalsCsvParser target dates from spreadsheets', () {
+    DateTime? date(String text) {
+      final csv =
+          'Name,Type,Target Amount,Target Date\nG,targetAmount,100,$text';
+      return GoalsCsvParser.parseString(csv).rows.single.targetDate;
+    }
+
+    test('reads ISO, day-first, month names and Excel serials', () {
+      expect(date('2030-04-01'), DateTime(2030, 4, 1));
+      expect(date('01/04/2030'), DateTime(2030, 4, 1));
+      expect(date('01-Apr-2030'), DateTime(2030, 4, 1));
+      expect(date('47574'), DateTime(2030, 4, 1));
+    });
+
+    test('one column is read one way: a 25/03 row makes 05/03 day-first', () {
+      final result = GoalsCsvParser.parseString(
+        'Name,Type,Target Amount,Target Date\n'
+        'A,targetAmount,100,05/03/2030\n'
+        'B,targetAmount,100,25/03/2030',
+      );
+      expect(result.rows[0].targetDate, DateTime(2030, 3, 5));
+      expect(result.rows[1].targetDate, DateTime(2030, 3, 25));
     });
   });
 }
