@@ -307,6 +307,34 @@ void main() {
     expect(later[10], '10.00');
   });
 
+  test('an earlier RETURN still decides the closing year', () async {
+    await repo.createInvestment(
+      _inv('x', 'Closed early', status: InvestmentStatus.closed),
+    );
+    await repo.addCashFlow(
+      _cf('20', 'x', CashFlowType.invest, 100, DateTime(2025, 1, 1)),
+    );
+    await repo.addCashFlow(
+      _cf('21', 'x', CashFlowType.returnFlow, 110, DateTime(2026, 3, 1)),
+    );
+    await repo.addCashFlow(
+      _cf('22', 'x', CashFlowType.income, 5, DateTime(2026, 5, 1)),
+    );
+    List<dynamic> rowFor(String summary) =>
+        _parse(summary).firstWhere((r) => r.first == 'Closed early');
+    final fy2526 = await service().buildCsv(
+      fyStart: DateTime(2025, 4, 1),
+      currency: 'INR',
+    );
+    expect(rowFor(fy2526.summary)[10], '10.00');
+    final fy2627 = await service().buildCsv(
+      fyStart: DateTime(2026, 4, 1),
+      currency: 'INR',
+    );
+    expect(rowFor(fy2627.summary)[5], '5.00');
+    expect(rowFor(fy2627.summary)[10], '', reason: 'it closed in FY 2025-26');
+  });
+
   test(
     'summary and transactions agree to the paisa after conversion',
     () async {
