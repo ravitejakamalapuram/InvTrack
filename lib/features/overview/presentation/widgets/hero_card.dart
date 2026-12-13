@@ -13,6 +13,7 @@ import 'package:inv_tracker/core/utils/currency_utils.dart';
 import 'package:inv_tracker/core/utils/text_measure.dart';
 import 'package:inv_tracker/core/widgets/compact_amount_text.dart';
 import 'package:inv_tracker/core/widgets/glass_card.dart';
+import 'package:inv_tracker/core/widgets/metric_with_tooltip.dart';
 import 'package:inv_tracker/core/widgets/privacy_mask.dart';
 import 'package:inv_tracker/core/widgets/privacy_toggle_button.dart';
 import 'package:inv_tracker/core/widgets/stat_columns.dart';
@@ -166,7 +167,7 @@ class HeroCardContent extends ConsumerWidget {
     // Privacy mode hides amounts from the screen reader as well.
     final semanticLabel = AccessibilityUtils.statCardLabel(
       title: showRealizedOnly
-          ? 'Realized Net Position'
+          ? l10n.heroRealizedNetPositionTitle
           : l10n.heroInvestedTitle,
       value: isPrivacyMode
           ? l10n.hiddenAmount
@@ -260,12 +261,30 @@ class HeroCardContent extends ConsumerWidget {
     return Row(
       children: [
         Expanded(
-          child: Text(
-            showRealizedOnly
-                ? 'Realized Net Position'
-                : AppLocalizations.of(context).heroInvestedTitle,
-            style: TextStyle(color: AppColors.heroSecondaryText, fontSize: 14),
-          ),
+          // The realised view's headline is a net position: an info icon
+          // explains it, with an example.
+          child: showRealizedOnly
+              ? Align(
+                  alignment: AlignmentDirectional.centerStart,
+                  child: MetricWithTooltip(
+                    label: AppLocalizations.of(
+                      context,
+                    ).heroRealizedNetPositionTitle,
+                    tooltip: AppLocalizations.of(context).netPositionTooltip,
+                    labelStyle: TextStyle(
+                      color: AppColors.heroSecondaryText,
+                      fontSize: 14,
+                    ),
+                    iconColor: AppColors.heroSecondaryText,
+                  ),
+                )
+              : Text(
+                  AppLocalizations.of(context).heroInvestedTitle,
+                  style: TextStyle(
+                    color: AppColors.heroSecondaryText,
+                    fontSize: 14,
+                  ),
+                ),
         ),
         if (isApproximate) ...[
           Semantics(
@@ -533,6 +552,7 @@ class HeroCardContent extends ConsumerWidget {
         _buildXirrStat(
           display.metricLabel(l10n),
           display.primaryText(l10n, showSign: false),
+          l10n.xirrTooltip,
         ),
         // Realised XIRR of closed investments after the expected one
         if (showRealised)
@@ -541,17 +561,25 @@ class HeroCardContent extends ConsumerWidget {
             ReturnDisplay.resolve(
               stats: closedStats,
             ).primaryText(l10n, showSign: false),
+            l10n.xirrTooltip,
           ),
       ],
     );
   }
 
-  StatColumn _buildXirrStat(String label, String value) {
+  StatColumn _buildXirrStat(String label, String value, String tooltip) {
+    final labelStyle = TextStyle(
+      color: AppColors.heroSecondaryText,
+      fontSize: 12,
+    );
     return StatColumn(
       labelText: label,
-      label: Text(
-        label,
-        style: TextStyle(color: AppColors.heroSecondaryText, fontSize: 12),
+      label: MetricWithTooltip(
+        label: label,
+        tooltip: tooltip,
+        labelStyle: labelStyle,
+        iconSize: 12,
+        iconColor: AppColors.heroSecondaryText,
       ),
       value: MaskedAmountText(
         text: value,
