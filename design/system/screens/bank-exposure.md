@@ -4,8 +4,7 @@ Text mock of a new read-only screen at `/held-with`, plus a one-line card on Ove
 
 ```
 <  Held with
-Open investments by the bank or platform you entered. Amounts are current
-values in INR.
+Open investments by the bank or platform you entered, at current value.
 
 [ ⚠ 1 bank is above the ₹5 lakh insured limit                         ]
 [   DICGC insures up to ₹5 lakh per depositor in each bank, interest   ]
@@ -53,7 +52,7 @@ Rules:
 - Open, not archived investments only (money rule 9); the screen says archived ones are left out when there are any. Closed ones hold nothing.
 - Each amount is the investment's current value from `lib/core/calculations` (`convertedTerminalValuesProvider`), converted to the base currency before it is added up (money rules 2 and 3). An investment with no current value shows "Awaiting current value" and is not counted, never as 0 (money rule 4).
 - Groups are the "Platform/Broker" text as entered, matched without regard to case or extra spaces ("hdfc bank " joins "HDFC Bank"). Names are never guessed or merged beyond that.
-- The insurance check counts fixed deposits in INR only. It compares their total at one bank with ₹5 lakh, converted to the base currency when that is not INR. If there is no rate, the check is skipped and the screen says so.
+- The insurance check counts fixed deposits in INR only, and runs in INR on their values before any conversion: their total at one bank is compared with ₹5 lakh, and the warning shows rupee amounts whatever the base currency. No exchange rate is needed, so rates cannot move it.
 - The wording says "if this is a bank": the app cannot tell a bank from an NBFC.
 - Privacy mode masks every amount, including spoken labels. Percentages and the warning stay, because they hold no amount.
 - Nothing is sent to Analytics except the screen view (`held_with`). Bank and platform names never leave the device.

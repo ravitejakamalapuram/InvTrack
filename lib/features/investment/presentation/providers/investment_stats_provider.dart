@@ -216,9 +216,15 @@ class ConvertedTerminalValues {
   /// Terminal inflows by investment id, in the snapshot's base currency.
   final Map<String, TerminalValues> byInvestment;
 
+  /// The same values before conversion, each in its own currency, for a
+  /// check that must run in one currency whatever the base (the INR
+  /// deposit-insurance check).
+  final Map<String, TerminalValues> unconverted;
+
   const ConvertedTerminalValues({
     required this.snapshot,
     required this.byInvestment,
+    this.unconverted = const {},
   });
 }
 
@@ -276,6 +282,7 @@ final convertedTerminalValuesProvider = FutureProvider<ConvertedTerminalValues>(
     }
     return ConvertedTerminalValues(
       snapshot: snapshot,
+      unconverted: values,
       byInvestment: {
         for (final MapEntry(:key, :value) in values.entries)
           key: value.flows.isEmpty

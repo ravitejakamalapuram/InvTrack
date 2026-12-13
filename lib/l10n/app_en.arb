@@ -7199,8 +7199,6 @@
   "@heldWithArchivedNote": {"description": "Footnote: archived investments are left out of the Held with screen"},
   "heldWithInsuranceNote": "Deposit insurance covers bank deposits only. Company and NBFC fixed deposits, P2P, bonds and funds are not insured by DICGC.",
   "@heldWithInsuranceNote": {"description": "Footnote on what deposit insurance covers"},
-  "heldWithNoRateNote": "The ₹5 lakh insurance check needs an INR exchange rate. It runs once one is available.",
-  "@heldWithNoRateNote": {"description": "Shown when the base currency is not INR and there is no INR rate, so the check is skipped"},
   "heldWithEmptyTitle": "Nothing held yet",
   "@heldWithEmptyTitle": {"description": "Empty state title of the Held with screen"},
   "heldWithEmptyHint": "Open investments show here, grouped by the bank or platform they are with.",
@@ -7216,5 +7214,7 @@
   "heldWithCardLargest": "Largest: {name}, {percent} of your money",
   "@heldWithCardLargest": {"description": "Overview card line naming the bank or platform holding the most", "placeholders": {"name": {"type": "String"}, "percent": {"type": "String"}}},
   "heldWithCardSemantics": "Held with. {line}",
-  "@heldWithCardSemantics": {"description": "Screen-reader label of the Overview card that opens the Held with screen", "placeholders": {"line": {"type": "String"}}}
+  "@heldWithCardSemantics": {"description": "Screen-reader label of the Overview card that opens the Held with screen", "placeholders": {"line": {"type": "String"}}},
+  "heldWithRowSemantics": "{name}, {value}",
+  "@heldWithRowSemantics": {"description": "Screen-reader label of one investment row on the Held with screen: its name and current value (or that it is hidden or awaited)", "placeholders": {"name": {"type": "String"}, "value": {"type": "String"}}}
 }

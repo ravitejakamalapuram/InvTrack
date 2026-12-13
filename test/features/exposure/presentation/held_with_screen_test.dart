@@ -34,7 +34,7 @@ class _Privacy extends PrivacyModeNotifier {
   bool build() => on;
 }
 
-HeldWithExposure _exposure({double? cover = dicgcCoverInr}) =>
+HeldWithExposure _exposure({Map<String, double>? inBase}) =>
     HeldWithExposureBuilder.build(
       investments: [
         _inv('a', 'HDFC FD 2025', platform: 'HDFC Bank'),
@@ -47,8 +47,8 @@ HeldWithExposure _exposure({double? cover = dicgcCoverInr}) =>
         ),
         _inv('d', 'Old bond', type: InvestmentType.bonds),
       ],
-      valuesInBase: {'a': 410000, 'b': 230210, 'c': 310000},
-      coverInBase: cover,
+      valuesInBase: inBase ?? {'a': 410000, 'b': 230210, 'c': 310000},
+      valuesInInr: {'a': 410000, 'b': 230210, 'c': 310000},
     );
 
 Future<void> _pump(
@@ -57,6 +57,7 @@ Future<void> _pump(
   HeldWithExposure exposure, {
   bool privacy = false,
   int archived = 0,
+  String currency = 'INR',
 }) async {
   // Tall enough for every group: the list builds rows lazily.
   tester.view.physicalSize = const Size(1080, 4800);
@@ -82,7 +83,7 @@ Future<void> _pump(
     ProviderScope(
       overrides: [
         privacyModeProvider.overrideWith(() => _Privacy(privacy)),
-        currencyCodeProvider.overrideWithValue('INR'),
+        currencyCodeProvider.overrideWithValue(currency),
         heldWithExposureProvider.overrideWithValue(AsyncData(exposure)),
         heldWithArchivedCountProvider.overrideWithValue(archived),
       ],
@@ -147,12 +148,23 @@ void main() {
       semantics.dispose();
     });
 
-    testWidgets('says when the check could not run for lack of a rate', (
+    testWidgets('the insurance warning stays in INR with another base', (
       tester,
     ) async {
-      await _pump(tester, const HeldWithScreen(), _exposure(cover: null));
-      expect(find.textContaining('needs an INR exchange rate'), findsOne);
-      expect(find.textContaining('insured limit'), findsNothing);
+      await _pump(
+        tester,
+        const HeldWithScreen(),
+        _exposure(inBase: {'a': 4920, 'b': 2762.52, 'c': 3720}),
+        currency: 'USD',
+      );
+      expect(find.text('\$7,683'), findsWidgets);
+      expect(
+        find.text(
+          '₹6,40,210 in fixed deposits, ₹1,40,210 above the ₹5 lakh cover '
+          'if this is a bank',
+        ),
+        findsOne,
+      );
     });
 
     testWidgets('tapping an investment opens it', (tester) async {
@@ -191,11 +203,39 @@ void main() {
           _inv('b', 'B', platform: 'Grip', type: InvestmentType.bonds),
         ],
         valuesInBase: {'a': 300000, 'b': 100000},
-        coverInBase: dicgcCoverInr,
+        valuesInInr: {'a': 300000, 'b': 100000},
       );
       await _pump(tester, const HeldWithCard(), e);
       expect(find.text('Largest: SBI, 75% of your money'), findsOne);
       expect(find.textContaining('₹'), findsNothing);
+    });
+
+    testWidgets('counts banks when more than one is above the cover', (
+      tester,
+    ) async {
+      final e = HeldWithExposureBuilder.build(
+        investments: [
+          _inv('a', 'A', platform: 'SBI'),
+          _inv('b', 'B', platform: 'Axis'),
+        ],
+        valuesInBase: {'a': 600000, 'b': 700000},
+        valuesInInr: {'a': 600000, 'b': 700000},
+      );
+      await _pump(tester, const HeldWithCard(), e);
+      expect(
+        find.text('2 banks have deposits above the ₹5 lakh insured limit'),
+        findsOne,
+      );
+    });
+
+    testWidgets('hidden while nothing has a value yet', (tester) async {
+      final e = HeldWithExposureBuilder.build(
+        investments: [_inv('a', 'A', platform: 'SBI')],
+        valuesInBase: const {},
+        valuesInInr: const {},
+      );
+      await _pump(tester, const HeldWithCard(), e);
+      expect(find.text('Held with'), findsNothing);
     });
 
     testWidgets('hidden when no investment has a bank or platform', (
@@ -204,7 +244,7 @@ void main() {
       final e = HeldWithExposureBuilder.build(
         investments: [_inv('a', 'A')],
         valuesInBase: {'a': 900000},
-        coverInBase: dicgcCoverInr,
+        valuesInInr: {'a': 900000},
       );
       await _pump(tester, const HeldWithCard(), e);
       expect(find.text('Held with'), findsNothing);

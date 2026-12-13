@@ -12,6 +12,7 @@ class HeldWithHolding {
     required this.investment,
     required this.value,
     required this.countsForInsurance,
+    this.valueInr,
   });
 
   final InvestmentEntity investment;
@@ -23,6 +24,10 @@ class HeldWithHolding {
   /// Whether this holding counts toward the deposit-insurance check: an INR
   /// fixed deposit.
   final bool countsForInsurance;
+
+  /// Its current value in INR, before any conversion, when it counts toward
+  /// the check and has one.
+  final double? valueInr;
 }
 
 /// Open investments with one bank or platform, or with none recorded.
@@ -46,34 +51,31 @@ class HeldWithGroup {
   /// Sum of the known values, in the base currency.
   final double total;
 
-  /// Sum of the INR fixed deposits' values, in the base currency.
+  /// Sum of the INR fixed deposits' values, in INR and never converted: the
+  /// check compares INR with INR, so exchange rates cannot move it.
   final double insuredDepositTotal;
 
   /// [total] as a fraction (0 to 1) of all known values on the screen.
   final double share;
 
-  /// How far [insuredDepositTotal] is above the deposit-insurance cover, in
-  /// the base currency, or null when it is not above it, the check could
-  /// not run, or the group has no name.
+  /// How far [insuredDepositTotal] is above [dicgcCoverInr], in INR, or null
+  /// when it is not above it or the group has no name.
   final double? amountAboveCover;
 
   bool get isAboveCover => amountAboveCover != null;
 
   int get missingValueCount => holdings.where((h) => h.value == null).length;
+
+  /// INR fixed deposits here with no value: the check counts only the
+  /// others, so the real total may be higher.
+  int get uncheckedDepositCount =>
+      holdings.where((h) => h.countsForInsurance && h.valueInr == null).length;
 }
 
 class HeldWithExposure {
-  const HeldWithExposure({
-    required this.groups,
-    required this.total,
-    required this.coverInBase,
-  });
+  const HeldWithExposure({required this.groups, required this.total});
 
-  static const empty = HeldWithExposure(
-    groups: [],
-    total: 0,
-    coverInBase: null,
-  );
+  static const empty = HeldWithExposure(groups: [], total: 0);
 
   /// Named groups by [HeldWithGroup.total], largest first, then the group
   /// with no name.
@@ -81,12 +83,6 @@ class HeldWithExposure {
 
   /// Sum of every known value, in the base currency.
   final double total;
-
-  /// The deposit-insurance cover in the base currency, or null when it
-  /// could not be converted, so the check did not run.
-  final double? coverInBase;
-
-  bool get insuranceChecked => coverInBase != null;
 
   List<HeldWithGroup> get named => [
     for (final g in groups)
@@ -108,12 +104,12 @@ class HeldWithExposure {
 /// the base currency (money rules 2 and 3); it computes no value itself.
 abstract final class HeldWithExposureBuilder {
   /// [valuesInBase] holds the current value in the base currency of each
-  /// investment that has one. [coverInBase] is [dicgcCoverInr] in the base
-  /// currency, or null when there is no rate.
+  /// investment that has one. [valuesInInr] holds the unconverted INR value
+  /// of each INR investment that has one; only fixed deposits are read.
   static HeldWithExposure build({
     required List<InvestmentEntity> investments,
     required Map<String, double> valuesInBase,
-    required double? coverInBase,
+    required Map<String, double> valuesInInr,
   }) {
     final open = investments.where((i) => i.isOpen && !i.isArchived);
 
@@ -126,24 +122,22 @@ abstract final class HeldWithExposureBuilder {
         final counts = spellings.putIfAbsent(key!, () => {});
         counts[name] = (counts[name] ?? 0) + 1;
       }
+      final insured =
+          i.type == InvestmentType.fixedDeposit &&
+          i.currency.toUpperCase() == 'INR';
       byKey
           .putIfAbsent(key, () => [])
           .add(
             HeldWithHolding(
               investment: i,
               value: valuesInBase[i.id],
-              countsForInsurance:
-                  i.type == InvestmentType.fixedDeposit &&
-                  i.currency.toUpperCase() == 'INR',
+              countsForInsurance: insured,
+              valueInr: insured ? valuesInInr[i.id] : null,
             ),
           );
     }
     if (byKey.isEmpty) {
-      return HeldWithExposure(
-        groups: const [],
-        total: 0,
-        coverInBase: coverInBase,
-      );
+      return HeldWithExposure.empty;
     }
 
     double sumOf(Iterable<HeldWithHolding> hs) =>
@@ -156,9 +150,11 @@ abstract final class HeldWithExposureBuilder {
     HeldWithGroup group(String? key, List<HeldWithHolding> holdings) {
       holdings.sort(_byValue);
       final groupTotal = sumOf(holdings);
-      final deposits = sumOf(holdings.where((h) => h.countsForInsurance));
-      final above = key != null && coverInBase != null
-          ? FinancialCalculator.roundMoney(deposits - coverInBase)
+      final deposits = FinancialCalculator.roundMoney(
+        holdings.fold(0.0, (s, h) => s + (h.valueInr ?? 0)),
+      );
+      final above = key != null
+          ? FinancialCalculator.roundMoney(deposits - dicgcCoverInr)
           : 0.0;
       return HeldWithGroup(
         name: key == null ? null : _spelling(spellings[key]!),
@@ -180,7 +176,6 @@ abstract final class HeldWithExposureBuilder {
         if (byKey.containsKey(null)) group(null, byKey[null]!),
       ],
       total: total,
-      coverInBase: coverInBase,
     );
   }
 

@@ -34,7 +34,7 @@ void main() {
             inv('c', platform: 'SBI'),
           ],
           valuesInBase: {'a': 410000, 'b': 230210.55, 'c': 500000},
-          coverInBase: dicgcCoverInr,
+          valuesInInr: {'a': 410000, 'b': 230210.55, 'c': 500000},
         );
 
         final hdfc = e.groups.first;
@@ -66,7 +66,8 @@ void main() {
           'p2p': 400000,
           'usd': 400000,
         },
-        coverInBase: dicgcCoverInr,
+        // The bond and P2P are in INR too; only the FD may count.
+        valuesInInr: {'fd': 300000, 'bond': 400000, 'p2p': 400000},
       );
 
       final axis = e.groups.single;
@@ -75,25 +76,38 @@ void main() {
       expect(axis.isAboveCover, isFalse);
     });
 
-    test('compares with the cover converted to the base currency', () {
-      // Base USD at ₹83.25 = 1 USD: ₹5 lakh is 6006.006006 USD.
-      final e = HeldWithExposureBuilder.build(
-        investments: [inv('a', platform: 'ICICI')],
-        valuesInBase: {'a': 6100},
-        coverInBase: 500000 / 83.25,
-      );
-      expect(e.groups.single.amountAboveCover, 93.99);
-    });
+    test(
+      'checks in INR, so the base-currency value and rates cannot move it',
+      () {
+        // Base USD: ₹5,00,000.01 of INR FDs shows as ~6,006 USD, but the check
+        // compares INR with INR and flags exactly one paisa.
+        final e = HeldWithExposureBuilder.build(
+          investments: [inv('a', platform: 'ICICI')],
+          valuesInBase: {'a': 6006.01},
+          valuesInInr: {'a': 500000.01},
+        );
+        final g = e.groups.single;
+        expect(g.insuredDepositTotal, 500000.01);
+        expect(g.amountAboveCover, 0.01);
+      },
+    );
 
-    test('skips the check when the cover has no rate', () {
-      final e = HeldWithExposureBuilder.build(
-        investments: [inv('a', platform: 'ICICI')],
-        valuesInBase: {'a': 900000},
-        coverInBase: null,
-      );
-      expect(e.insuranceChecked, isFalse);
-      expect(e.groups.single.isAboveCover, isFalse);
-    });
+    test(
+      'an INR FD with no value is not checked and is counted as unchecked',
+      () {
+        final e = HeldWithExposureBuilder.build(
+          investments: [
+            inv('a', platform: 'ICICI'),
+            inv('b', platform: 'ICICI'),
+          ],
+          valuesInBase: {'a': 900000},
+          valuesInInr: {'a': 400000},
+        );
+        final g = e.groups.single;
+        expect(g.isAboveCover, isFalse);
+        expect(g.uncheckedDepositCount, 1);
+      },
+    );
 
     test(
       'groups names regardless of case and spaces, using the commonest spelling',
@@ -106,7 +120,7 @@ void main() {
             inv('d', platform: 'HDFC'),
           ],
           valuesInBase: {'a': 1, 'b': 1, 'c': 1, 'd': 1},
-          coverInBase: dicgcCoverInr,
+          valuesInInr: const {},
         );
         expect(e.groups.map((g) => g.name), ['HDFC Bank', 'HDFC']);
         expect(e.groups.first.holdings, hasLength(3));
@@ -123,7 +137,7 @@ void main() {
             inv('c', platform: 'Small Bank'),
           ],
           valuesInBase: {'a': 600000, 'b': 600000, 'c': 10},
-          coverInBase: dicgcCoverInr,
+          valuesInInr: {'a': 600000, 'b': 600000, 'c': 10},
         );
         expect(e.groups.map((g) => g.name), ['Small Bank', null]);
         expect(e.groups.last.total, 1200000);
@@ -139,7 +153,7 @@ void main() {
           inv('some', platform: 'SBI', name: 'Zzz'),
         ],
         valuesInBase: {'some': 1000},
-        coverInBase: dicgcCoverInr,
+        valuesInInr: const {},
       );
       final sbi = e.groups.single;
       expect(sbi.total, 1000);
@@ -156,7 +170,7 @@ void main() {
           inv('archived', platform: 'SBI', archived: true),
         ],
         valuesInBase: {'open': 1, 'closed': 900000, 'archived': 900000},
-        coverInBase: dicgcCoverInr,
+        valuesInInr: {'open': 1, 'closed': 900000, 'archived': 900000},
       );
       expect(e.groups.single.holdings.map((h) => h.investment.id), ['open']);
       expect(e.total, 1);
@@ -166,14 +180,14 @@ void main() {
       final e = HeldWithExposureBuilder.build(
         investments: [inv('a', platform: 'SBI')],
         valuesInBase: const {},
-        coverInBase: dicgcCoverInr,
+        valuesInInr: const {},
       );
       expect(e.groups.single.share, 0);
       expect(
         HeldWithExposureBuilder.build(
           investments: const [],
           valuesInBase: const {},
-          coverInBase: dicgcCoverInr,
+          valuesInInr: const {},
         ).groups,
         isEmpty,
       );
@@ -187,7 +201,7 @@ void main() {
           inv('c', platform: 'C'),
         ],
         valuesInBase: {'a': 5, 'b': 5, 'c': 9},
-        coverInBase: dicgcCoverInr,
+        valuesInInr: const {},
       );
       expect(e.groups.map((g) => g.name), ['C', 'A', 'B']);
     });

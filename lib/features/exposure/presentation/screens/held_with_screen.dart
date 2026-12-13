@@ -107,14 +107,6 @@ class _HeldWithList extends ConsumerWidget {
         ),
       ),
       if (above > 0) () => _CoverBanner(count: above),
-      if (hasDeposits && !exposure.insuranceChecked)
-        () => Padding(
-          padding: const EdgeInsets.only(bottom: AppSpacing.md),
-          child: Text(
-            l10n.heldWithNoRateNote,
-            style: AppTypography.small.copyWith(color: muted),
-          ),
-        ),
       for (final g in exposure.groups) () => _GroupCard(group: g),
       () => Padding(
         padding: const EdgeInsets.only(top: AppSpacing.sm),
@@ -299,9 +291,19 @@ class _GroupCard extends ConsumerWidget {
                     child: Text(
                       isPrivate
                           ? l10n.heldWithGroupAboveCoverPrivate
+                          // The rule is in INR, so these are too, whatever
+                          // the base currency.
                           : l10n.heldWithGroupAboveCover(
-                              format.format(group.insuredDepositTotal),
-                              format.format(group.amountAboveCover),
+                              formatCurrency(
+                                group.insuredDepositTotal,
+                                '₹',
+                                'en_IN',
+                              ),
+                              formatCurrency(
+                                group.amountAboveCover!,
+                                '₹',
+                                'en_IN',
+                              ),
                             ),
                       style: AppTypography.small.copyWith(
                         color: _warningText(isDark),
@@ -361,7 +363,7 @@ class _HoldingRow extends ConsumerWidget {
 
     return Semantics(
       button: true,
-      label: '$name, $spokenValue',
+      label: l10n.heldWithRowSemantics(name, spokenValue),
       excludeSemantics: true,
       child: InkWell(
         onTap: () => context.push('/investments/${holding.investment.id}'),
@@ -380,9 +382,12 @@ class _HoldingRow extends ConsumerWidget {
               ),
               const SizedBox(width: AppSpacing.sm),
               if (value == null)
-                Text(
-                  l10n.returnAwaitingCurrentValue,
-                  style: AppTypography.small.copyWith(color: muted),
+                Flexible(
+                  child: Text(
+                    l10n.returnAwaitingCurrentValue,
+                    style: AppTypography.small.copyWith(color: muted),
+                    textAlign: TextAlign.end,
+                  ),
                 )
               else
                 MaskedAmountText(
