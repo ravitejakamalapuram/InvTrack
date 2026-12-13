@@ -255,18 +255,24 @@ class TaxYearExportService {
     // unrelated flow cannot block it: the year's flows, plus for an
     // investment that closes in the year its earlier INVEST, RETURN and FEE.
     final toConvert = <CashFlowEntity>[];
-    // Flows after the year are kept unconverted: the statement reads only
-    // their dates (to tell which year an investment closed in) and never
-    // adds their amounts.
+    // Every other flow of a covered investment is kept unconverted: the
+    // statement reads only its date, to tell which year the investment
+    // closed in (the last RETURN of the whole history), and never adds its
+    // amount (an amount is added only for an investment that closes in the
+    // year, and those were converted above).
     final datesOnly = <CashFlowEntity>[];
     for (final f in settled) {
       if (!covered.contains(f.investmentId)) continue;
       final day = DateTime(f.date.year, f.date.month, f.date.day);
-      if (!day.isBefore(end)) {
-        datesOnly.add(f);
-      } else if (!day.isBefore(start) ||
-          (closing.contains(f.investmentId) && f.type != CashFlowType.income)) {
+      final inYear = !day.isBefore(start) && day.isBefore(end);
+      final forClosing =
+          day.isBefore(end) &&
+          closing.contains(f.investmentId) &&
+          f.type != CashFlowType.income;
+      if (inYear || forClosing) {
         toConvert.add(f);
+      } else {
+        datesOnly.add(f);
       }
     }
     final converted = [
