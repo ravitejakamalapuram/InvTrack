@@ -1,0 +1,213 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
+import 'package:inv_tracker/core/providers/privacy_mode_provider.dart';
+import 'package:inv_tracker/core/utils/currency_utils.dart';
+import 'package:inv_tracker/features/exposure/domain/held_with_exposure.dart';
+import 'package:inv_tracker/features/exposure/presentation/providers/held_with_provider.dart';
+import 'package:inv_tracker/features/exposure/presentation/screens/held_with_screen.dart';
+import 'package:inv_tracker/features/exposure/presentation/widgets/held_with_card.dart';
+import 'package:inv_tracker/features/investment/domain/entities/investment_entity.dart';
+import 'package:inv_tracker/l10n/generated/app_localizations.dart';
+
+InvestmentEntity _inv(
+  String id,
+  String name, {
+  String? platform,
+  InvestmentType type = InvestmentType.fixedDeposit,
+}) => InvestmentEntity(
+  id: id,
+  name: name,
+  type: type,
+  status: InvestmentStatus.open,
+  createdAt: DateTime(2026, 1, 1),
+  updatedAt: DateTime(2026, 1, 1),
+  platform: platform,
+  currency: 'INR',
+);
+
+class _Privacy extends PrivacyModeNotifier {
+  final bool on;
+  _Privacy(this.on);
+  @override
+  bool build() => on;
+}
+
+HeldWithExposure _exposure({double? cover = dicgcCoverInr}) =>
+    HeldWithExposureBuilder.build(
+      investments: [
+        _inv('a', 'HDFC FD 2025', platform: 'HDFC Bank'),
+        _inv('b', 'HDFC Tax Saver', platform: 'HDFC Bank'),
+        _inv(
+          'c',
+          'P2P pool',
+          platform: 'LenDenClub',
+          type: InvestmentType.p2pLending,
+        ),
+        _inv('d', 'Old bond', type: InvestmentType.bonds),
+      ],
+      valuesInBase: {'a': 410000, 'b': 230210, 'c': 310000},
+      coverInBase: cover,
+    );
+
+Future<void> _pump(
+  WidgetTester tester,
+  Widget home,
+  HeldWithExposure exposure, {
+  bool privacy = false,
+  int archived = 0,
+}) async {
+  // Tall enough for every group: the list builds rows lazily.
+  tester.view.physicalSize = const Size(1080, 4800);
+  tester.view.devicePixelRatio = 2;
+  addTearDown(tester.view.reset);
+  final router = GoRouter(
+    routes: [
+      GoRoute(
+        path: '/',
+        builder: (_, _) => home is HeldWithScreen
+            ? home
+            : Scaffold(body: SingleChildScrollView(child: home)),
+      ),
+      GoRoute(path: '/held-with', builder: (_, _) => const HeldWithScreen()),
+      GoRoute(
+        path: '/investments/:id',
+        builder: (_, s) =>
+            Scaffold(body: Text('detail ${s.pathParameters['id']}')),
+      ),
+    ],
+  );
+  await tester.pumpWidget(
+    ProviderScope(
+      overrides: [
+        privacyModeProvider.overrideWith(() => _Privacy(privacy)),
+        currencyCodeProvider.overrideWithValue('INR'),
+        heldWithExposureProvider.overrideWithValue(AsyncData(exposure)),
+        heldWithArchivedCountProvider.overrideWithValue(archived),
+      ],
+      child: MaterialApp.router(
+        routerConfig: router,
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+      ),
+    ),
+  );
+  await tester.pumpAndSettle();
+}
+
+void main() {
+  group('HeldWithScreen', () {
+    testWidgets('groups by bank and warns above the ₹5 lakh cover', (
+      tester,
+    ) async {
+      final semantics = tester.ensureSemantics();
+      await _pump(tester, const HeldWithScreen(), _exposure(), archived: 2);
+
+      expect(find.text('1 bank is above the ₹5 lakh insured limit'), findsOne);
+      expect(find.text('HDFC Bank'), findsOne);
+      expect(find.text('₹6,40,210'), findsWidgets);
+      expect(
+        find.text(
+          '₹6,40,210 in fixed deposits, ₹1,40,210 above the ₹5 lakh cover '
+          'if this is a bank',
+        ),
+        findsOne,
+      );
+      expect(find.text('Not recorded'), findsOne);
+      expect(find.text('Awaiting current value'), findsOne);
+      expect(find.text('Archived investments are not included.'), findsOne);
+      expect(
+        find.bySemanticsLabel('HDFC Bank, 6.4 lakh rupees, 67% of your money'),
+        findsOne,
+      );
+      semantics.dispose();
+    });
+
+    testWidgets('privacy mode hides every amount, spoken ones included', (
+      tester,
+    ) async {
+      final semantics = tester.ensureSemantics();
+      await _pump(tester, const HeldWithScreen(), _exposure(), privacy: true);
+
+      expect(find.textContaining('6,40,210'), findsNothing);
+      expect(find.textContaining('1,40,210'), findsNothing);
+      expect(
+        find.text(
+          'Fixed deposits here are above the ₹5 lakh cover if this is a bank',
+        ),
+        findsOne,
+      );
+      expect(
+        find.bySemanticsLabel('HDFC Bank, Hidden amount, 67% of your money'),
+        findsOne,
+      );
+      expect(find.bySemanticsLabel('HDFC FD 2025, Hidden amount'), findsOne);
+      expect(find.bySemanticsLabel(RegExp('rupees')), findsNothing);
+      semantics.dispose();
+    });
+
+    testWidgets('says when the check could not run for lack of a rate', (
+      tester,
+    ) async {
+      await _pump(tester, const HeldWithScreen(), _exposure(cover: null));
+      expect(find.textContaining('needs an INR exchange rate'), findsOne);
+      expect(find.textContaining('insured limit'), findsNothing);
+    });
+
+    testWidgets('tapping an investment opens it', (tester) async {
+      await _pump(tester, const HeldWithScreen(), _exposure());
+      await tester.tap(find.text('P2P pool'));
+      await tester.pumpAndSettle();
+      expect(find.text('detail c'), findsOne);
+    });
+
+    testWidgets('empty state with nothing open', (tester) async {
+      await _pump(tester, const HeldWithScreen(), HeldWithExposure.empty);
+      expect(find.text('Nothing held yet'), findsOne);
+    });
+  });
+
+  group('HeldWithCard', () {
+    testWidgets('names the bank above the cover and opens the screen', (
+      tester,
+    ) async {
+      await _pump(tester, const HeldWithCard(), _exposure());
+      expect(
+        find.text('HDFC Bank: deposits above the ₹5 lakh insured limit'),
+        findsOne,
+      );
+      await tester.tap(find.byType(HeldWithCard));
+      await tester.pumpAndSettle();
+      expect(find.byType(HeldWithScreen), findsOne);
+    });
+
+    testWidgets('otherwise shows the largest share, with no amount', (
+      tester,
+    ) async {
+      final e = HeldWithExposureBuilder.build(
+        investments: [
+          _inv('a', 'A', platform: 'SBI'),
+          _inv('b', 'B', platform: 'Grip', type: InvestmentType.bonds),
+        ],
+        valuesInBase: {'a': 300000, 'b': 100000},
+        coverInBase: dicgcCoverInr,
+      );
+      await _pump(tester, const HeldWithCard(), e);
+      expect(find.text('Largest: SBI, 75% of your money'), findsOne);
+      expect(find.textContaining('₹'), findsNothing);
+    });
+
+    testWidgets('hidden when no investment has a bank or platform', (
+      tester,
+    ) async {
+      final e = HeldWithExposureBuilder.build(
+        investments: [_inv('a', 'A')],
+        valuesInBase: {'a': 900000},
+        coverInBase: dicgcCoverInr,
+      );
+      await _pump(tester, const HeldWithCard(), e);
+      expect(find.text('Held with'), findsNothing);
+    });
+  });
+}

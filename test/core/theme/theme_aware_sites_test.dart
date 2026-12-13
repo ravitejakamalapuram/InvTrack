@@ -147,6 +147,8 @@ const _bright = <String, int>{
   // The tint of the danger-zone tile and the Replace option, the amber
   // snackbar fill and the amber button fill.
   'lib/features/settings/presentation/screens/data_management_screen.dart': 4,
+  // The share bar of a bank above the deposit-insurance cover.
+  'lib/features/exposure/presentation/screens/held_with_screen.dart': 1,
 };
 
 /// Sites not yet fixed, by file: how many are left. Raising a number, or adding
