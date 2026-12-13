@@ -1,5 +1,7 @@
 # Upcoming: maturity and payout calendar (#939, #938)
 
+Visual mock: [upcoming-calendar.html](upcoming-calendar.html) (open in a browser).
+
 Text mock of a new read-only screen at `/upcoming`, plus a one-line card on Overview. Built from existing parts: `GlassCard`, `EmptyStateWidget`, `TonalIconAction`, `MaskedAmountText`. No new token and no new shared widget.
 
 ```
