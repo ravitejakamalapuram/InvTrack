@@ -93,7 +93,10 @@ class _HeldWithList extends ConsumerWidget {
         ? AppColors.textSecondaryDark
         : AppColors.textSecondaryLight;
     final archived = ref.watch(heldWithArchivedCountProvider);
-    final above = exposure.aboveCover.length;
+    // Privacy mode hides the warning too: "above ₹5 lakh" tells an onlooker
+    // how much is held (owner decision on #1288).
+    final isPrivate = ref.watch(privacyModeProvider);
+    final above = isPrivate ? 0 : exposure.aboveCover.length;
     final hasDeposits = exposure.groups.any(
       (g) => g.holdings.any((h) => h.countsForInsurance),
     );
@@ -206,6 +209,8 @@ class _GroupCard extends ConsumerWidget {
     final l10n = AppLocalizations.of(context);
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final isPrivate = ref.watch(privacyModeProvider);
+    // Privacy mode hides the warning, which would reveal a lower bound.
+    final warn = group.isAboveCover && !isPrivate;
     final format = ref.watch(currencyFormatProvider);
     final symbol = ref.watch(currencySymbolProvider);
     final currencyLocale = ref.watch(currencyLocaleProvider);
@@ -267,7 +272,7 @@ class _GroupCard extends ConsumerWidget {
                 child: LinearProgressIndicator(
                   value: group.share.clamp(0.0, 1.0),
                   minHeight: 6,
-                  color: group.isAboveCover
+                  color: warn
                       ? (isDark
                             ? AppColors.warningDark
                             : AppColors.warningLight)
@@ -276,7 +281,7 @@ class _GroupCard extends ConsumerWidget {
                 ),
               ),
             ),
-            if (group.isAboveCover) ...[
+            if (warn) ...[
               const SizedBox(height: AppSpacing.sm),
               Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -289,22 +294,12 @@ class _GroupCard extends ConsumerWidget {
                   const SizedBox(width: AppSpacing.xs),
                   Expanded(
                     child: Text(
-                      isPrivate
-                          ? l10n.heldWithGroupAboveCoverPrivate
-                          // The rule is in INR, so these are too, whatever
-                          // the base currency.
-                          : l10n.heldWithGroupAboveCover(
-                              formatCurrency(
-                                group.insuredDepositTotal,
-                                '₹',
-                                'en_IN',
-                              ),
-                              formatCurrency(
-                                group.amountAboveCover!,
-                                '₹',
-                                'en_IN',
-                              ),
-                            ),
+                      // The rule is in INR, so these are too, whatever
+                      // the base currency.
+                      l10n.heldWithGroupAboveCover(
+                        formatCurrency(group.insuredDepositTotal, '₹', 'en_IN'),
+                        formatCurrency(group.amountAboveCover!, '₹', 'en_IN'),
+                      ),
                       style: AppTypography.small.copyWith(
                         color: _warningText(isDark),
                       ),

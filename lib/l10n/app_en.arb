@@ -7187,8 +7187,6 @@
   "@heldWithCoverExplainer": {"description": "Explains the Indian bank deposit insurance limit under the warning banner"},
   "heldWithGroupAboveCover": "{deposits} in fixed deposits, {above} above the ₹5 lakh cover if this is a bank",
   "@heldWithGroupAboveCover": {"description": "Warning on one bank: its INR fixed deposits and how much is above the deposit-insurance cover. Amounts are formatted", "placeholders": {"deposits": {"type": "String"}, "above": {"type": "String"}}},
-  "heldWithGroupAboveCoverPrivate": "Fixed deposits here are above the ₹5 lakh cover if this is a bank",
-  "@heldWithGroupAboveCoverPrivate": {"description": "Warning on one bank in privacy mode, with no amounts"},
   "heldWithNotRecorded": "Not recorded",
   "@heldWithNotRecorded": {"description": "Group heading for investments with no bank or platform entered"},
   "heldWithNotRecordedHint": "Add the bank or platform when you edit an investment.",

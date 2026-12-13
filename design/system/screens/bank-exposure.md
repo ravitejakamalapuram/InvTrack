@@ -54,6 +54,6 @@ Rules:
 - Groups are the "Platform/Broker" text as entered, matched without regard to case or extra spaces ("hdfc bank " joins "HDFC Bank"). Names are never guessed or merged beyond that.
 - The insurance check counts fixed deposits in INR only, and runs in INR on their values before any conversion: their total at one bank is compared with ₹5 lakh, and the warning shows rupee amounts whatever the base currency. No exchange rate is needed, so rates cannot move it.
 - The wording says "if this is a bank": the app cannot tell a bank from an NBFC.
-- Privacy mode masks every amount, including spoken labels. Percentages and the warning stay, because they hold no amount.
+- Privacy mode masks every amount, including spoken labels, and hides the ₹5 lakh warning everywhere (banner, group line, amber bar, Overview card): "above ₹5 lakh" would tell an onlooker how much is held. Percentages stay.
 - Nothing is sent to Analytics except the screen view (`held_with`). Bank and platform names never leave the device.
 - Read-only: tapping an investment opens it. Nothing is created or changed here.

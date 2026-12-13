@@ -133,12 +133,9 @@ void main() {
 
       expect(find.textContaining('6,40,210'), findsNothing);
       expect(find.textContaining('1,40,210'), findsNothing);
-      expect(
-        find.text(
-          'Fixed deposits here are above the ₹5 lakh cover if this is a bank',
-        ),
-        findsOne,
-      );
+      // The warning is hidden too: it would reveal a lower bound.
+      expect(find.textContaining('₹5 lakh'), findsNothing);
+      expect(find.bySemanticsLabel(RegExp('₹5 lakh')), findsNothing);
       expect(
         find.bySemanticsLabel('HDFC Bank, Hidden amount, 67% of your money'),
         findsOne,
@@ -208,6 +205,14 @@ void main() {
       await _pump(tester, const HeldWithCard(), e);
       expect(find.text('Largest: SBI, 75% of your money'), findsOne);
       expect(find.textContaining('₹'), findsNothing);
+    });
+
+    testWidgets('privacy mode hides the warning and shows the share', (
+      tester,
+    ) async {
+      await _pump(tester, const HeldWithCard(), _exposure(), privacy: true);
+      expect(find.textContaining('₹5 lakh'), findsNothing);
+      expect(find.text('Largest: HDFC Bank, 67% of your money'), findsOne);
     });
 
     testWidgets('counts banks when more than one is above the cover', (

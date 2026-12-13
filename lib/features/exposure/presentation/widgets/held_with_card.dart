@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
+import 'package:inv_tracker/core/providers/privacy_mode_provider.dart';
 import 'package:inv_tracker/core/theme/app_colors.dart';
 import 'package:inv_tracker/core/theme/app_spacing.dart';
 import 'package:inv_tracker/core/theme/app_typography.dart';
@@ -10,8 +11,9 @@ import 'package:inv_tracker/features/exposure/presentation/providers/held_with_p
 import 'package:inv_tracker/l10n/generated/app_localizations.dart';
 
 /// Overview entry to the "Held with" screen: a bank above the ₹5 lakh
-/// deposit-insurance cover, or else the largest bank or platform's share.
-/// Hidden until an open investment has a bank or platform. No amounts.
+/// deposit-insurance cover (not in privacy mode), or else the largest bank or
+/// platform's share. Hidden until an open investment has a bank or platform.
+/// No amounts.
 class HeldWithCard extends ConsumerWidget {
   const HeldWithCard({super.key});
 
@@ -27,7 +29,9 @@ class HeldWithCard extends ConsumerWidget {
     final muted = isDark
         ? AppColors.textSecondaryDark
         : AppColors.textSecondaryLight;
-    final above = data.aboveCover;
+    // Privacy mode hides the warning: "above ₹5 lakh" tells an onlooker how
+    // much is held (owner decision on #1288).
+    final above = ref.watch(privacyModeProvider) ? const [] : data.aboveCover;
     final largest = data.named.first;
     final String line;
     if (above.length == 1) {
