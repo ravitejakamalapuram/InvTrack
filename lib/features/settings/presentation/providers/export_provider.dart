@@ -27,9 +27,9 @@ class ExportNotifier extends Notifier<AsyncValue<void>> {
     state = const AsyncValue.loading();
     try {
       await ref.read(exportServiceProvider).exportToCsv();
-      state = const AsyncValue.data(null);
+      if (ref.mounted) state = const AsyncValue.data(null);
     } catch (e, st) {
-      state = AsyncValue.error(e, st);
+      if (ref.mounted) state = AsyncValue.error(e, st);
     }
   }
 }
@@ -63,10 +63,10 @@ class TaxYearExportNotifier extends Notifier<AsyncValue<void>> {
       final years = await ref
           .read(taxYearExportServiceProvider)
           .availableYears();
-      state = const AsyncValue.data(null);
+      if (ref.mounted) state = const AsyncValue.data(null);
       return years;
     } catch (e, st) {
-      state = AsyncValue.error(e, st);
+      if (ref.mounted) state = AsyncValue.error(e, st);
       return null;
     }
   }
@@ -84,9 +84,9 @@ class TaxYearExportNotifier extends Notifier<AsyncValue<void>> {
             currency: ref.read(currencyCodeProvider),
             shareText: shareText,
           );
-      state = const AsyncValue.data(null);
+      if (ref.mounted) state = const AsyncValue.data(null);
     } catch (e, st) {
-      state = AsyncValue.error(e, st);
+      if (ref.mounted) state = AsyncValue.error(e, st);
     }
   }
 }

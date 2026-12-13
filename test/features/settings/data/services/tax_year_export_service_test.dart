@@ -274,6 +274,68 @@ void main() {
     },
   );
 
+  test('a later RETURN moves the closing result to the later year', () async {
+    await repo.createInvestment(
+      _inv(
+        'loan',
+        'Loan',
+        type: InvestmentType.p2pLending,
+        status: InvestmentStatus.closed,
+      ),
+    );
+    await repo.addCashFlow(
+      _cf('7', 'loan', CashFlowType.invest, 100, DateTime(2025, 1, 1)),
+    );
+    await repo.addCashFlow(
+      _cf('8', 'loan', CashFlowType.returnFlow, 40, DateTime(2026, 3, 1)),
+    );
+    await repo.addCashFlow(
+      _cf('9', 'loan', CashFlowType.returnFlow, 70, DateTime(2026, 4, 10)),
+    );
+    final fy2526 = await service().buildCsv(
+      fyStart: DateTime(2025, 4, 1),
+      currency: 'INR',
+    );
+    final loanRow = _parse(fy2526.summary).firstWhere((r) => r.first == 'Loan');
+    expect(loanRow[6], '40.00');
+    expect(loanRow[10], '', reason: 'it closes in FY 2026-27');
+    final fy2627 = await service().buildCsv(
+      fyStart: DateTime(2026, 4, 1),
+      currency: 'INR',
+    );
+    final later = _parse(fy2627.summary).firstWhere((r) => r.first == 'Loan');
+    expect(later[10], '10.00');
+  });
+
+  test(
+    'summary and transactions agree to the paisa after conversion',
+    () async {
+      await repo.createInvestment(_inv('u2', 'USD two', currency: 'USD'));
+      for (final id in ['10', '11']) {
+        await repo.addCashFlow(
+          _cf(
+            id,
+            'u2',
+            CashFlowType.income,
+            0.0125,
+            DateTime(2025, 6, 1),
+            currency: 'USD',
+          ),
+        );
+      }
+      final files = await service().buildCsv(
+        fyStart: DateTime(2025, 4, 1),
+        currency: 'INR',
+      );
+      final row = _parse(files.summary).firstWhere((r) => r.first == 'USD two');
+      final txs = _parse(
+        files.transactions,
+      ).where((r) => r[1] == 'USD two').toList();
+      final sum = txs.fold<double>(0, (t, r) => t + double.parse('${r[6]}'));
+      expect(double.parse('${row[5]}'), closeTo(sum, 1e-9));
+    },
+  );
+
   test('strictConverter fails when conversion is unavailable', () async {
     final convert = strictConverter(CurrencyConverterModule(null), 'INR');
     final inr = _cf('a', 'x', CashFlowType.income, 1, DateTime(2025, 5, 1));

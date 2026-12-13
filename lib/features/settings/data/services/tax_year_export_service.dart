@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:csv/csv.dart';
+import 'package:inv_tracker/core/calculations/settled_cash_flows.dart';
 import 'package:inv_tracker/core/calculations/tax_year_statement.dart';
 import 'package:inv_tracker/core/calculations/modules/currency_module.dart';
 import 'package:inv_tracker/core/services/currency_conversion_service.dart';
@@ -48,7 +49,7 @@ abstract final class TaxYearCsv {
 
   /// One line per investment, then totals and notes.
   static String summary(TaxYearStatement statement, String currency) {
-    final lastDay = statement.end.subtract(const Duration(days: 1));
+    final lastDay = DateTime(statement.end.year, statement.end.month, 0);
     final yearNote =
         '${financialYearLabel(statement.start)}: '
         '${_date(statement.start)} to ${_date(lastDay)}.';
@@ -198,14 +199,28 @@ class TaxYearExportService {
   _load() async {
     final active = await _repository.getAllInvestments();
     final archived = await _repository.watchArchivedInvestments().first;
-    final flows = <CashFlowEntity>[];
-    for (final inv in active) {
-      flows.addAll(await _repository.getCashFlowsByInvestment(inv.id));
-    }
+    // One entry per investment and per flow: an archive on another device
+    // between the two reads can return the same record twice.
+    final investments = <String, InvestmentEntity>{
+      for (final i in [...active, ...archived]) i.id: i,
+    };
+    final flows = <String, CashFlowEntity>{
+      for (final f in await _repository.getAllCashFlows()) f.id: f,
+    };
     for (final inv in archived) {
-      flows.addAll(await _repository.getArchivedCashFlowsByInvestment(inv.id));
+      for (final f in await _repository.getArchivedCashFlowsByInvestment(
+        inv.id,
+      )) {
+        flows[f.id] = f;
+      }
     }
-    return (investments: [...active, ...archived], flows: flows);
+    return (
+      investments: investments.values.toList(),
+      flows: [
+        for (final f in flows.values)
+          if (investments.containsKey(f.investmentId)) f,
+      ],
+    );
   }
 
   /// The financial years the user can export, newest first.
@@ -221,22 +236,45 @@ class TaxYearExportService {
   }) async {
     final data = await _load();
     final today = _now();
-    // Convert only what this year needs: the flows, up to the year's end,
-    // of the investments it covers.
+    final start = FinancialYear.startOf(fyStart);
+    final end = DateTime(start.year + 1, DateTime.april);
     final covered = TaxYearStatement.coveredInvestmentIds(
       fyStart: fyStart,
       investments: data.investments,
       cashFlows: data.flows,
       today: today,
     );
-    final end = DateTime(FinancialYear.startOf(fyStart).year + 1, 4);
-    final needed = [
-      for (final f in data.flows)
-        if (covered.contains(f.investmentId) &&
-            DateTime(f.date.year, f.date.month, f.date.day).isBefore(end))
-          f,
+    final closing = TaxYearStatement.closingInYearIds(
+      fyStart: fyStart,
+      investments: data.investments,
+      cashFlows: data.flows,
+      today: today,
+    );
+    final settled = SettledCashFlows.upTo(data.flows, today);
+    // Convert only the amounts the statement uses, so a missing rate on an
+    // unrelated flow cannot block it: the year's flows, plus for an
+    // investment that closes in the year its earlier INVEST, RETURN and FEE.
+    final toConvert = <CashFlowEntity>[];
+    // Flows after the year are kept unconverted: the statement reads only
+    // their dates (to tell which year an investment closed in) and never
+    // adds their amounts.
+    final datesOnly = <CashFlowEntity>[];
+    for (final f in settled) {
+      if (!covered.contains(f.investmentId)) continue;
+      final day = DateTime(f.date.year, f.date.month, f.date.day);
+      if (!day.isBefore(end)) {
+        datesOnly.add(f);
+      } else if (!day.isBefore(start) ||
+          (closing.contains(f.investmentId) && f.type != CashFlowType.income)) {
+        toConvert.add(f);
+      }
+    }
+    final converted = [
+      for (final f in await _convertToBase(toConvert))
+        // One rounding policy for both files: the paisa.
+        f.copyWith(amount: (f.amount * 100).roundToDouble() / 100),
+      ...datesOnly,
     ];
-    final converted = await _convertToBase(needed);
     final statement = TaxYearStatement.build(
       fyStart: fyStart,
       investments: [

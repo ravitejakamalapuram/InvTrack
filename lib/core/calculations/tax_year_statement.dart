@@ -308,6 +308,30 @@ class TaxYearStatement {
     };
   }
 
+  /// The investments whose closing result belongs to the year starting
+  /// [fyStart] (they closed in it). Their earlier INVEST, RETURN and FEE
+  /// flows are needed to work the result out.
+  static Set<String> closingInYearIds({
+    required DateTime fyStart,
+    required List<InvestmentEntity> investments,
+    required List<CashFlowEntity> cashFlows,
+    required DateTime today,
+  }) {
+    final start = FinancialYear.startOf(fyStart);
+    final end = DateTime(start.year + 1, DateTime.april);
+    final byInvestment = <String, List<CashFlowEntity>>{};
+    for (final flow in SettledCashFlows.upTo(cashFlows, today)) {
+      byInvestment.putIfAbsent(flow.investmentId, () => []).add(flow);
+    }
+    return {
+      for (final investment in investments)
+        if (_closedOn(investment, byInvestment[investment.id] ?? const [])
+            case final closedOn?
+            when FinancialYear.contains(start, end, closedOn))
+          investment.id,
+    };
+  }
+
   static bool _covers(
     InvestmentEntity investment,
     List<CashFlowEntity> flows,
