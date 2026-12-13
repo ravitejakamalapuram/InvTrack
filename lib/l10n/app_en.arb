@@ -6770,6 +6770,79 @@
   "@monthlyRecapUpdate": {
     "description": "Button that opens the investment to add a current value"
   },
+  "monthlyRecapShareTooltip": "Share this month",
+  "@monthlyRecapShareTooltip": {
+    "description": "Tooltip of the share button on the monthly recap"
+  },
+  "digestShareTitle": "Your {month}",
+  "@digestShareTitle": {
+    "description": "Title on the shareable monthly card, e.g. Your October",
+    "placeholders": {
+      "month": { "type": "String" }
+    }
+  },
+  "digestShareUp": "Payouts up {percent}%",
+  "@digestShareUp": {
+    "description": "Headline of the share card when payouts rose; percent may be 999+",
+    "placeholders": {
+      "percent": { "type": "String" }
+    }
+  },
+  "digestShareDown": "Payouts down {percent}%",
+  "@digestShareDown": {
+    "description": "Headline of the share card when payouts fell",
+    "placeholders": {
+      "percent": { "type": "String" }
+    }
+  },
+  "digestShareSame": "Same as {previous}",
+  "@digestShareSame": {
+    "description": "Headline of the share card when payouts did not change; previous is a month name",
+    "placeholders": {
+      "previous": { "type": "String" }
+    }
+  },
+  "digestShareUnknown": "Your payouts this month",
+  "@digestShareUnknown": {
+    "description": "Headline of the share card when the month before has nothing to compare with"
+  },
+  "digestShareFirst": "First month with payouts",
+  "@digestShareFirst": {
+    "description": "Headline of the share card when the month before had no payouts"
+  },
+  "digestShareOtherTypes": "Other types",
+  "@digestShareOtherTypes": {
+    "description": "Row on the share card folding the smaller investment types"
+  },
+  "digestShareMixRowSemantics": "{type} {percent} percent",
+  "@digestShareMixRowSemantics": {
+    "description": "Screen reader text of one type row on the share card",
+    "placeholders": {
+      "type": { "type": "String" },
+      "percent": { "type": "int" }
+    }
+  },
+  "digestShareSemantics": "Share preview. {month}. {headline}. {mix}",
+  "@digestShareSemantics": {
+    "description": "Screen reader text of the share card preview",
+    "placeholders": {
+      "month": { "type": "String" },
+      "headline": { "type": "String" },
+      "mix": { "type": "String" }
+    }
+  },
+  "digestShareCaption": "My {month} on InvTrack: {headline}",
+  "@digestShareCaption": {
+    "description": "Text shared with the card image; never an amount",
+    "placeholders": {
+      "month": { "type": "String" },
+      "headline": { "type": "String" }
+    }
+  },
+  "digestShareFailed": "Could not share. Please try again.",
+  "@digestShareFailed": {
+    "description": "Snackbar when sharing the monthly card failed"
+  },
   "monthlyRecapArchivedNote": "Archived investments are not included.",
   "@monthlyRecapArchivedNote": {
     "description": "Footer note on the monthly recap (money rule 9)"
