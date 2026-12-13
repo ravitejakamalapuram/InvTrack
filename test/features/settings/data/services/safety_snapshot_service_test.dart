@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 import 'dart:typed_data';
 
@@ -76,6 +77,39 @@ void main() {
       () async => _export(),
     ).capture(SafetySnapshotReason.replaceImport);
 
+    expect(taken, isFalse);
+  });
+
+  test(
+    'prune false keeps copies past the limit, the next snapshot prunes',
+    () async {
+      final small = SafetySnapshotStore(() async => base, keep: 2);
+      final svc = SafetySnapshotService(
+        store: small,
+        ownerId: 'uidA',
+        export: () async => _export(),
+      );
+      await svc.capture(SafetySnapshotReason.deleteInvestment);
+      await Future<void>.delayed(const Duration(milliseconds: 2));
+      await svc.capture(SafetySnapshotReason.deleteInvestment);
+      await Future<void>.delayed(const Duration(milliseconds: 2));
+      await svc.capture(SafetySnapshotReason.replaceImport, prune: false);
+      expect(await small.list(ownerId: 'uidA'), hasLength(3));
+
+      await Future<void>.delayed(const Duration(milliseconds: 2));
+      await svc.capture(SafetySnapshotReason.deleteInvestment);
+
+      expect(await small.list(ownerId: 'uidA'), hasLength(2));
+    },
+  );
+
+  test('a hung export times out and returns false', () async {
+    final taken = await SafetySnapshotService(
+      store: store,
+      ownerId: 'uidA',
+      export: () => Completer<ZipExport>().future,
+      captureTimeout: const Duration(milliseconds: 20),
+    ).capture(SafetySnapshotReason.replaceImport);
     expect(taken, isFalse);
   });
 }

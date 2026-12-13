@@ -58,7 +58,7 @@ class _RestorePreviousVersionScreenState
           .read(snapshot.path, ownerId: user.id);
       final result = await ref
           .read(zipImportStateProvider.notifier)
-          .importFromZip(bytes, ImportStrategy.replace);
+          .importFromZip(bytes, ImportStrategy.replace, pruneSnapshots: false);
       if (!mounted) return;
       if (result.hasErrors) {
         AppFeedback.showError(

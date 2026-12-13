@@ -13,6 +13,7 @@ class SafetySnapshotService {
     required SafetySnapshotStore store,
     required String ownerId,
     required Future<ZipExport> Function() export,
+    this.captureTimeout = const Duration(seconds: 30),
   }) : _store = store,
        _ownerId = ownerId,
        _export = export;
@@ -21,13 +22,25 @@ class SafetySnapshotService {
   final String _ownerId;
   final Future<ZipExport> Function() _export;
 
+  final Duration captureTimeout;
+
   /// Whether a snapshot was saved. Never throws.
-  Future<bool> capture(SafetySnapshotReason reason) async {
+  ///
+  /// [prune] false keeps older copies even past the limit: a restore uses it,
+  /// so a restore that fails halfway cannot push out the copy being restored.
+  /// The next normal snapshot prunes.
+  Future<bool> capture(SafetySnapshotReason reason, {bool prune = true}) async {
     try {
-      final export = await _export();
+      // A hung export (offline, slow storage) must not hold the delete.
+      final export = await _export().timeout(captureTimeout);
       // Nothing to protect: an empty snapshot would only push a useful one out.
       if (export.investments == 0 && export.goals == 0) return false;
-      await _store.save(export.bytes, ownerId: _ownerId, reason: reason);
+      await _store.save(
+        export.bytes,
+        ownerId: _ownerId,
+        reason: reason,
+        prune: prune,
+      );
       return true;
     } catch (e) {
       // Type only: messages and paths can hold ids (rule 7).

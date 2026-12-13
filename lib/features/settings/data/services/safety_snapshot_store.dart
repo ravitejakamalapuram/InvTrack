@@ -79,6 +79,7 @@ class SafetySnapshotStore {
     required String ownerId,
     required SafetySnapshotReason reason,
     DateTime? now,
+    bool prune = true,
   }) async {
     final directory = await _ownerDirectory(ownerId);
     final createdAt = (now ?? DateTime.now()).toUtc();
@@ -100,7 +101,7 @@ class SafetySnapshotStore {
         reason: reason,
       );
     });
-    await _prune(ownerId);
+    if (prune) await _prune(ownerId);
     return saved;
   }
 

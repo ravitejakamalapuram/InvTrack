@@ -1,5 +1,6 @@
 import 'dart:typed_data';
 
+import 'package:archive/archive.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:inv_tracker/core/di/database_module.dart';
 import 'package:inv_tracker/core/performance/performance_provider.dart';
@@ -62,8 +63,9 @@ class ZipImportNotifier extends Notifier<AsyncValue<ZipImportResult?>> {
   /// Import data from a ZIP file
   Future<ZipImportResult> importFromZip(
     Uint8List zipBytes,
-    ImportStrategy strategy,
-  ) async {
+    ImportStrategy strategy, {
+    bool pruneSnapshots = true,
+  }) async {
     state = const AsyncValue.loading();
     try {
       final service = ref.read(dataImportServiceProvider);
@@ -71,10 +73,15 @@ class ZipImportNotifier extends Notifier<AsyncValue<ZipImportResult?>> {
         throw Exception('User not authenticated');
       }
       // Replace deletes everything first: keep a copy to come back to.
-      if (strategy == ImportStrategy.replace) {
+      // A file the import rejects at once changes nothing, so it takes no
+      // snapshot (each one would push an older copy out).
+      if (strategy == ImportStrategy.replace && _looksImportable(zipBytes)) {
         await ref
             .read(safetySnapshotServiceProvider)
-            ?.capture(SafetySnapshotReason.replaceImport);
+            ?.capture(
+              SafetySnapshotReason.replaceImport,
+              prune: pruneSnapshots,
+            );
       }
       final result = await service.importFromZip(
         zipBytes,
@@ -93,5 +100,17 @@ class ZipImportNotifier extends Notifier<AsyncValue<ZipImportResult?>> {
   /// Reset the import state
   void reset() {
     state = const AsyncValue.data(null);
+  }
+
+  /// The checks the import makes first (a readable ZIP with metadata.json).
+  static bool _looksImportable(Uint8List zipBytes) {
+    try {
+      return ZipDecoder()
+              .decodeBytes(zipBytes, verify: true)
+              .findFile('metadata.json') !=
+          null;
+    } catch (_) {
+      return false;
+    }
   }
 }
