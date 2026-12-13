@@ -41,7 +41,7 @@ Have a statement from a platform?
 Thanks. We'll build the most requested platform first.
 ```
 
-The button is gone for the rest of the visit. Nothing is saved on the device; leaving and reopening the screen shows the button again (Analytics counts users, so a second tap does not double count a person).
+The button is gone for the rest of the visit. Nothing is saved on the device; leaving and reopening the screen shows the button again, so the same person can answer twice. Read the result as unique users, not as an event count. The thanks line is a live region, so a screen reader announces it.
 
 ## Rules
 

@@ -26,6 +26,9 @@ class _StatementPlatformPollCardState
 
   Future<void> _choose() async {
     final l10n = AppLocalizations.of(context);
+    // Read before the await: the answer is counted even if the screen closes
+    // while the sheet is open.
+    final analytics = ref.read(analyticsServiceProvider);
     final platform = await showModalBottomSheet<StatementPlatform>(
       context: context,
       isScrollControlled: true,
@@ -63,11 +66,9 @@ class _StatementPlatformPollCardState
         ),
       ),
     );
-    if (platform == null || !mounted) return;
-    setState(() => _answered = true);
-    await ref
-        .read(analyticsServiceProvider)
-        .logImportPlatformRequested(platform: platform.analyticsId);
+    if (platform == null) return;
+    if (mounted) setState(() => _answered = true);
+    await analytics.logImportPlatformRequested(platform: platform.analyticsId);
   }
 
   @override
@@ -87,11 +88,14 @@ class _StatementPlatformPollCardState
               ),
             ),
             const SizedBox(height: AppSpacing.xs),
-            Text(
-              _answered
-                  ? l10n.importPlatformPollThanks
-                  : l10n.importPlatformPollBody,
-              style: AppTypography.caption,
+            Semantics(
+              liveRegion: _answered,
+              child: Text(
+                _answered
+                    ? l10n.importPlatformPollThanks
+                    : l10n.importPlatformPollBody,
+                style: AppTypography.caption,
+              ),
             ),
             if (!_answered) ...[
               const SizedBox(height: AppSpacing.xs),
@@ -114,5 +118,7 @@ String platformLabel(StatementPlatform platform, AppLocalizations l10n) =>
     switch (platform) {
       StatementPlatform.bankFd => l10n.importPlatformBankFd,
       StatementPlatform.incomeTaxAis => l10n.importPlatformIncomeTaxAis,
-      _ => l10n.importPlatformOther,
+      StatementPlatform.other => l10n.importPlatformOther,
+      // Brand-named platforms never reach here (brandName is set).
+      _ => platform.analyticsId,
     };

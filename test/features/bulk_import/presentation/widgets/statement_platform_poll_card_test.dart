@@ -116,6 +116,35 @@ void main() {
     expect(analytics.loggedEvents.single.parameters, {'platform': 'other'});
   });
 
+  testWidgets('a generic option sends its own id and the thanks is announced', (
+    tester,
+  ) async {
+    await pumpCard(tester);
+
+    await tester.tap(find.text(_l10n.importPlatformPollButton));
+    await tester.pumpAndSettle();
+    final fd = find.text(_l10n.importPlatformBankFd);
+    await tester.scrollUntilVisible(
+      fd,
+      200,
+      scrollable: find.descendant(
+        of: find.byType(BottomSheet),
+        matching: find.byType(Scrollable),
+      ),
+    );
+    await tester.tap(fd);
+    await tester.pumpAndSettle();
+
+    expect(analytics.loggedEvents.single.parameters, {'platform': 'bank_fd'});
+    expect(
+      tester.getSemantics(find.text(_l10n.importPlatformPollThanks)),
+      matchesSemantics(
+        label: _l10n.importPlatformPollThanks,
+        isLiveRegion: true,
+      ),
+    );
+  });
+
   testWidgets('closing the sheet without a choice logs nothing', (
     tester,
   ) async {
