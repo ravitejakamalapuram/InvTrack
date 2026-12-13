@@ -44,7 +44,7 @@ void main() {
       );
       addTearDown(container.dispose);
       container.listen(allCashFlowsStreamProvider, (_, _) {});
-      await Future<void>.delayed(Duration.zero);
+    await Future<void>.delayed(Duration.zero);
 
       final ids = container
           .read(validCashFlowsProvider)

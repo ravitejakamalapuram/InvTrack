@@ -17,11 +17,7 @@ class _PrivacyOff extends PrivacyModeNotifier {
   bool build() => false;
 }
 
-Future<void> _pump(
-  WidgetTester tester,
-  Widget child,
-  List<Override> overrides,
-) async {
+Future<void> _pump(WidgetTester tester, Widget child, List<Override> overrides) async {
   await tester.pumpWidget(
     ProviderScope(
       overrides: [
