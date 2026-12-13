@@ -81,43 +81,21 @@ class UpcomingScreen extends ConsumerWidget {
           final muted = isDark
               ? AppColors.textSecondaryDark
               : AppColors.textSecondaryLight;
-          // Lightweight entries; widgets are built lazily by the builder.
-          final items = <Widget Function()>[
-            () => Padding(
-              padding: const EdgeInsets.only(bottom: AppSpacing.md),
-              child: Text(
-                l10n.upcomingNote,
-                style: AppTypography.small.copyWith(color: muted),
-              ),
-            ),
+          // Lightweight entries only; widgets and date labels are built
+          // lazily by the builder.
+          final items = <_Entry>[
+            const _Entry.note(),
+            if (events.matured.isNotEmpty) const _Entry.maturedHeading(),
+            for (final e in events.matured) _Entry.event(e, matured: true),
           ];
-          if (events.matured.isNotEmpty) {
-            items.add(() => _Heading(l10n.upcomingMaturedHeading));
-            for (final e in events.matured) {
-              items.add(
-                () => _EventRow(
-                  event: e,
-                  name: data.investments[e.investmentId]?.name ?? '',
-                  locale: locale,
-                  matured: true,
-                ),
-              );
-            }
-          }
-          String? month;
+          DateTime? month;
           for (final e in events.upcoming) {
-            final label = DateFormat.yMMMM(locale).format(e.date);
-            if (label != month) {
-              month = label;
-              items.add(() => _Heading(label));
+            final first = DateTime(e.date.year, e.date.month);
+            if (first != month) {
+              month = first;
+              items.add(_Entry.month(first));
             }
-            items.add(
-              () => _EventRow(
-                event: e,
-                name: data.investments[e.investmentId]?.name ?? '',
-                locale: locale,
-              ),
-            );
+            items.add(_Entry.event(e));
           }
           return ListView.builder(
             padding: const EdgeInsetsDirectional.fromSTEB(
@@ -127,12 +105,53 @@ class UpcomingScreen extends ConsumerWidget {
               AppSpacing.xxl,
             ),
             itemCount: items.length,
-            itemBuilder: (context, i) => items[i](),
+            itemBuilder: (context, i) {
+              final item = items[i];
+              switch (item.kind) {
+                case _EntryKind.note:
+                  return Padding(
+                    padding: const EdgeInsets.only(bottom: AppSpacing.md),
+                    child: Text(
+                      l10n.upcomingNote,
+                      style: AppTypography.small.copyWith(color: muted),
+                    ),
+                  );
+                case _EntryKind.maturedHeading:
+                  return _Heading(l10n.upcomingMaturedHeading);
+                case _EntryKind.month:
+                  return _Heading(DateFormat.yMMMM(locale).format(item.month!));
+                case _EntryKind.event:
+                  final e = item.event!;
+                  return _EventRow(
+                    event: e,
+                    name: data.investments[e.investmentId]?.name ?? '',
+                    locale: locale,
+                    matured: item.matured,
+                  );
+              }
+            },
           );
         },
       ),
     );
   }
+}
+
+enum _EntryKind { note, maturedHeading, month, event }
+
+/// One list position, without any widget: built lazily by the list.
+class _Entry {
+  final _EntryKind kind;
+  final DateTime? month;
+  final UpcomingEvent? event;
+  final bool matured;
+
+  const _Entry.note() : this._(_EntryKind.note);
+  const _Entry.maturedHeading() : this._(_EntryKind.maturedHeading);
+  const _Entry.month(DateTime month) : this._(_EntryKind.month, month: month);
+  const _Entry.event(UpcomingEvent event, {bool matured = false})
+    : this._(_EntryKind.event, event: event, matured: matured);
+  const _Entry._(this.kind, {this.month, this.event, this.matured = false});
 }
 
 class _Heading extends StatelessWidget {
