@@ -40,6 +40,8 @@ dependencies:
   riverpod_annotation: ^3.0.3  # Latest v3 (matches pre-upgrade)
   path_provider: ^2.1.5
   path: ^1.9.0
+  # Grapheme-safe text caps in the domain layer; Flutter already pins it.
+  characters: ^1.4.0
   flutter_secure_storage: ^10.0.0
   google_sign_in: ^7.2.0
   fl_chart: ^1.1.1

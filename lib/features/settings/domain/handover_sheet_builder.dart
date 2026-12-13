@@ -1,5 +1,6 @@
 import 'package:inv_tracker/core/calculations/current_value_calculator.dart';
 import 'package:inv_tracker/core/calculations/financial_calculator.dart';
+import 'package:inv_tracker/core/calculations/settled_cash_flows.dart';
 import 'package:inv_tracker/features/investment/domain/entities/handover_details.dart';
 import 'package:inv_tracker/features/investment/domain/entities/investment_entity.dart';
 import 'package:inv_tracker/features/investment/domain/entities/investment_valuation_snapshot.dart';
@@ -118,8 +119,9 @@ abstract final class HandoverSheetBuilder {
     String? familyNote,
     bool includeClaimGuidance = false,
   }) {
+    // A payment saved with a future date does not count until its day.
     final byInvestment = <String, List<CashFlowEntity>>{};
-    for (final cf in cashFlows) {
+    for (final cf in SettledCashFlows.upTo(cashFlows, asOf)) {
       byInvestment.putIfAbsent(cf.investmentId, () => []).add(cf);
     }
 

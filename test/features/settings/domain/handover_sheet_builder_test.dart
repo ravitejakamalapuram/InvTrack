@@ -110,6 +110,22 @@ void main() {
     expect(sheet.holdings.single.valueIsEstimate, isFalse);
   });
 
+  test('a payment dated today counts; one dated tomorrow does not', () {
+    final sheet = HandoverSheetBuilder.build(
+      investments: [inv('a', 'FD')],
+      cashFlows: [
+        cf('a', CashFlowType.invest, 1000, date: DateTime(2026, 12, 13)),
+        cf('a', CashFlowType.income, 10, date: DateTime(2026, 12, 13)),
+        cf('a', CashFlowType.invest, 500, date: DateTime(2026, 12, 14)),
+      ],
+      asOf: DateTime(2026, 12, 13, 9),
+      includeAmounts: true,
+    );
+    final h = sheet.holdings.single;
+    expect(h.invested, 1000);
+    expect(h.currentValue, 1000);
+  });
+
   test('mixed-currency cash flows give no invested figure (money rule 2)', () {
     final sheet = HandoverSheetBuilder.build(
       investments: [inv('a', 'FD')],

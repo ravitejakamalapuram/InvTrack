@@ -95,4 +95,56 @@ void main() {
     await notifier().mergeInvestments([plain.id, withDetails.id], 'Both');
     expect(repo.investments.single.handover, details);
   });
+
+  test(
+    'a merge across institutions keeps the nominee, not the account',
+    () async {
+      final bankA = await notifier().addInvestment(
+        name: 'At Bank A',
+        type: InvestmentType.fixedDeposit,
+        currency: 'INR',
+        platform: 'Bank A',
+      );
+      final bankB = await notifier().addInvestment(
+        name: 'At Bank B',
+        type: InvestmentType.fixedDeposit,
+        currency: 'INR',
+        platform: 'Bank B',
+      );
+      await repo.setHandoverDetails(
+        bankB.id,
+        const HandoverDetails(
+          nominee: 'Meera',
+          accountLast4: '9012',
+          papersLocation: 'Locker',
+          contact: 'Branch 080',
+        ),
+      );
+      await notifier().mergeInvestments([bankA.id, bankB.id], 'Both');
+      final merged = repo.investments.single;
+      expect(merged.platform, 'Bank A');
+      expect(
+        merged.handover,
+        const HandoverDetails(nominee: 'Meera', papersLocation: 'Locker'),
+      );
+    },
+  );
+
+  test('a merge at one institution keeps all the details', () async {
+    final first = await notifier().addInvestment(
+      name: 'FD 1',
+      type: InvestmentType.fixedDeposit,
+      currency: 'INR',
+      platform: 'Bank B',
+    );
+    final second = await notifier().addInvestment(
+      name: 'FD 2',
+      type: InvestmentType.fixedDeposit,
+      currency: 'INR',
+      platform: 'bank b ',
+    );
+    await repo.setHandoverDetails(second.id, details);
+    await notifier().mergeInvestments([first.id, second.id], 'Both');
+    expect(repo.investments.single.handover, details);
+  });
 }

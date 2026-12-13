@@ -239,12 +239,17 @@ class FirestoreInvestmentRepository implements InvestmentRepository {
 
   @override
   Future<void> setHandoverDetails(String id, HandoverDetails details) async {
-    await _executeWrite(
-      () => _investmentsRef.doc(id).update({
-        ...details.toFirestore(),
-        'updatedAt': FieldValue.serverTimestamp(),
-      }),
-    );
+    final pending = _investmentsRef.doc(id).update({
+      ...details.toFirestore(),
+      'updatedAt': FieldValue.serverTimestamp(),
+    });
+    try {
+      await pending.timeout(_writeTimeout);
+    } on TimeoutException {
+      // Saved in the local cache (offline). A later rejection still reaches
+      // onWriteRejected, so the details are not lost without notice.
+      await _executeLocalWrite(() => pending);
+    }
   }
 
   @override
@@ -259,6 +264,7 @@ class FirestoreInvestmentRepository implements InvestmentRepository {
             investmentToFirestore(
               investment,
               preserveCurrentValue: preserveCurrentValue,
+              keepStoredHandover: true,
             ),
           ),
     );
@@ -649,6 +655,7 @@ class FirestoreInvestmentRepository implements InvestmentRepository {
             investmentToFirestore(
               investment,
               preserveCurrentValue: preserveCurrentValue,
+              keepStoredHandover: true,
             ),
           ),
     );
@@ -1000,9 +1007,14 @@ class FirestoreInvestmentRepository implements InvestmentRepository {
   /// update keeps whatever is stored: the pair mirrors the latest valuation
   /// snapshot and a stale copy must not overwrite it.
   @visibleForTesting
+  ///
+  /// With [keepStoredHandover] the handover fields are left out, so an edit
+  /// made from an older copy cannot undo details saved since on another
+  /// device; only setHandoverDetails writes them on an existing investment.
   static Map<String, dynamic> investmentToFirestore(
     InvestmentEntity investment, {
     bool preserveCurrentValue = false,
+    bool keepStoredHandover = false,
   }) {
     final data = {
       'name': investment.name,
@@ -1048,10 +1060,11 @@ class FirestoreInvestmentRepository implements InvestmentRepository {
           : null,
     };
     // Handover details are written only when the entity carries them (a
-    // restore or an import). An edit sends an entity without them and must
-    // leave the stored ones alone; setHandoverDetails writes and clears them.
+    // create, a restore or an import) and the write is not an edit.
     final handover = investment.handover;
-    if (handover != null) data.addAll(handover.toFirestore());
+    if (handover != null && !keepStoredHandover) {
+      data.addAll(handover.toFirestore());
+    }
     if (preserveCurrentValue) {
       data.remove('currentValue');
       data.remove('currentValueDate');

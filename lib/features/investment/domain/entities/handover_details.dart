@@ -1,5 +1,6 @@
-// Flutter re-exports package:characters.
-import 'package:flutter/widgets.dart' show StringCharacters;
+import 'dart:convert' show utf8;
+
+import 'package:characters/characters.dart';
 
 /// What a family needs to claim one investment: who the nominee is, how the
 /// institution finds the account, where the papers are and whom to call.
@@ -17,6 +18,20 @@ class HandoverDetails {
   });
 
   static const maxTextLength = 200;
+
+  /// The most UTF-8 bytes a text field keeps. `firestore.rules` allows 800
+  /// for each field, and no way of counting a string (code points, UTF-16
+  /// units or bytes) gives more than its UTF-8 bytes, so text cut here always
+  /// passes the rule.
+  static const maxTextBytes = 800;
+
+  /// Every Firestore field name, for writes that must leave them alone.
+  static const firestoreKeys = [
+    nomineeKey,
+    accountLast4Key,
+    papersKey,
+    contactKey,
+  ];
 
   /// Firestore field names. Flat fields, so `update()` writes and clears
   /// them without touching the rest of the investment.
@@ -58,11 +73,18 @@ class HandoverDetails {
     final t = raw?.trim();
     if (t == null || t.isEmpty) return null;
     // Count characters as the text field does, so an emoji is never cut in
-    // half.
-    final chars = t.characters;
-    return chars.length <= maxTextLength
-        ? t
-        : chars.take(maxTextLength).toString();
+    // half, and stop before the bytes pass what the rules accept.
+    final kept = StringBuffer();
+    var count = 0;
+    var bytes = 0;
+    for (final c in t.characters) {
+      final size = utf8.encode(c).length;
+      if (count == maxTextLength || bytes + size > maxTextBytes) break;
+      kept.write(c);
+      count++;
+      bytes += size;
+    }
+    return kept.toString();
   }
 
   bool get isEmpty =>

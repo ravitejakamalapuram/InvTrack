@@ -28,6 +28,7 @@ import 'package:inv_tracker/features/goals/domain/entities/goal_progress.dart';
 import 'package:inv_tracker/features/goals/presentation/providers/goal_progress_provider.dart';
 import 'package:inv_tracker/features/goals/presentation/providers/goals_provider.dart';
 import 'package:inv_tracker/features/investment/domain/entities/custom_investment_type_entity.dart';
+import 'package:inv_tracker/features/investment/domain/entities/handover_details.dart';
 import 'package:inv_tracker/features/investment/domain/entities/metal.dart';
 import 'package:inv_tracker/features/investment/domain/entities/unit_holding.dart';
 import 'package:inv_tracker/features/investment/domain/models/custom_type_catalog.dart';
@@ -1006,6 +1007,34 @@ class InvestmentNotifier extends Notifier<AsyncValue<void>> {
         return null;
       }
 
+      final mergedPlatform = firstSet((i) => i.platform);
+      // An account number and a contact belong to one institution, so the
+      // details come from the first source at the merged platform (or with no
+      // platform). From a source at another institution only the nominee and
+      // the papers come along: its account must not show under this one.
+      HandoverDetails? mergedHandover() {
+        String? key(String? p) {
+          final t = p?.trim().toLowerCase();
+          return t == null || t.isEmpty ? null : t;
+        }
+
+        final target = key(mergedPlatform);
+        for (final inv in toMerge) {
+          final place = key(inv.platform);
+          if (inv.handover != null &&
+              (place == null || target == null || place == target)) {
+            return inv.handover;
+          }
+        }
+        final other = firstSet((i) => i.handover);
+        if (other == null) return null;
+        final kept = HandoverDetails(
+          nominee: other.nominee,
+          papersLocation: other.papersLocation,
+        );
+        return kept.isEmpty ? null : kept;
+      }
+
       // A merged Other investment keeps the custom type of the first source
       // that has one.
       final customTypeSource = finalType == InvestmentType.other
@@ -1061,9 +1090,8 @@ class InvestmentNotifier extends Notifier<AsyncValue<void>> {
         maturityDate: latestMaturity,
         expectedRate: firstSet((i) => i.expectedRate),
         incomeFrequency: firstSet((i) => i.incomeFrequency),
-        platform: firstSet((i) => i.platform),
-        // The nominee, papers and contact of the first source that has them.
-        handover: firstSet((i) => i.handover),
+        platform: mergedPlatform,
+        handover: mergedHandover(),
         // The first precious-metals source decides; a record saved before the
         // choice counts as gold, as everywhere else.
         metal: finalType == InvestmentType.gold
