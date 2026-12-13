@@ -528,6 +528,16 @@ void main() {
       expect(all, contains(investmentDocs['investments/$id']));
     });
 
+    // #1283: an empty or partial cache must not orphan server-side flows.
+    test('deletes cash flows only the server holds', () async {
+      final remote = _MockDoc();
+      stubDocs('cashflows', id, [], serverRefs: [remote]);
+
+      expect(await repository.bulkDelete([id]), 1);
+
+      expect(deletedPerBatch.expand((d) => d), contains(remote));
+    });
+
     test('deletes snapshots only the server holds', () async {
       final remote = _MockDoc();
       stubDocs('cashflows', id, []);
