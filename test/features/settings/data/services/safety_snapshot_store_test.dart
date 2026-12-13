@@ -5,7 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:inv_tracker/features/settings/data/services/safety_snapshot_store.dart';
 import 'package:path/path.dart' as path;
 
-/// Safety snapshots are the only way back from a Replace import or a delete,
+/// Safety snapshots are the only way back from a Replace import,
 /// and each one holds a person's whole portfolio. They live in app-private
 /// storage, belong to one account, and only the newest few are kept.
 void main() {

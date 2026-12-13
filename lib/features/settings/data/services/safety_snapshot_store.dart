@@ -4,8 +4,8 @@ import 'dart:typed_data';
 import 'package:inv_tracker/core/error/app_exception.dart';
 import 'package:path/path.dart' as path;
 
-/// Why a safety snapshot was taken (today only a Replace import). Only these names reach the file name; they
-/// say what the user was about to do, never what the data held.
+/// Why a safety snapshot was taken (today only a Replace import). Only these
+/// names reach the file name; they say what the user was about to do, never what the data held.
 enum SafetySnapshotReason {
   /// A Replace import (also used when a snapshot is restored).
   replaceImport,
@@ -25,8 +25,8 @@ class SafetySnapshot {
 }
 
 /// Keeps the newest [keep] export ZIPs per account in app-private storage
-/// under `<base>/safety_snapshots/<ownerId>`, so a Replace import or a delete
-/// can be undone.
+/// under `<base>/safety_snapshots/<ownerId>`, so a Replace import can be
+/// undone.
 ///
 /// A snapshot holds the person's whole portfolio, so it is listed, read and
 /// deleted only by its owner. Android Auto Backup is off for this app, so the
@@ -95,7 +95,12 @@ class SafetySnapshotStore {
         reason: reason,
       );
     });
-    if (prune) await _prune(ownerId);
+    if (prune) {
+      // The copy is saved; a failed clean-up must not make the save fail.
+      try {
+        await _prune(ownerId);
+      } catch (_) {}
+    }
     return saved;
   }
 

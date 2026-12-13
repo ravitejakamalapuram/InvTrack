@@ -3,7 +3,7 @@ import 'package:inv_tracker/features/settings/data/services/data_export_service.
 import 'package:inv_tracker/features/settings/data/services/safety_snapshot_store.dart';
 
 /// Saves a copy of the account to this device just before something the app
-/// cannot undo: a Replace import or a delete. The user can bring the copy back
+/// cannot undo: a Replace import. The user can bring the copy back
 /// from Settings, Data Management, Restore a previous version.
 ///
 /// A snapshot is a safety net, not a gate: if it cannot be taken (offline,
@@ -31,7 +31,7 @@ class SafetySnapshotService {
   /// The next normal snapshot prunes.
   Future<bool> capture(SafetySnapshotReason reason, {bool prune = true}) async {
     try {
-      // A hung export (offline, slow storage) must not hold the delete.
+      // A hung export (offline, slow storage) must not hold the import.
       final export = await _export().timeout(captureTimeout);
       // Nothing to protect: an empty snapshot would only push a useful one out.
       if (export.investments == 0 && export.goals == 0) return false;

@@ -7183,7 +7183,7 @@
   "@restorePreviousVersionSubtitle": {"description": "Subtitle of the settings row for restoring a previous version"},
   "restorePreviousVersionIntro": "InvTrack saves a copy of your data on this device before you replace it with an import. The last 5 copies are kept. They stay on this phone only, and are removed when you sign out, clear app data or uninstall.",
   "@restorePreviousVersionIntro": {"description": "Explains the automatic copies at the top of the restore screen"},
-  "restorePreviousVersionEmpty": "No saved copies yet. One is saved automatically before you replace your data or delete investments.",
+  "restorePreviousVersionEmpty": "No saved copies yet. One is saved automatically before you replace your data with an import.",
   "@restorePreviousVersionEmpty": {"description": "Empty state of the restore screen"},
   "snapshotReasonReplaceImport": "Before importing a backup",
   "@snapshotReasonReplaceImport": {"description": "Label of a saved copy taken before a Replace import"},

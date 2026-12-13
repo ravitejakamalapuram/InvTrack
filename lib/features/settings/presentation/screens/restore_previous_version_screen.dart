@@ -12,8 +12,8 @@ import 'package:inv_tracker/features/settings/presentation/utils/import_error_te
 import 'package:inv_tracker/l10n/generated/app_localizations.dart';
 import 'package:intl/intl.dart';
 
-/// Lists the copies InvTrack saved on this device before a Replace import or
-/// a delete, and brings one back. Restoring is a Replace import, which first
+/// Lists the copies InvTrack saved on this device before a Replace import,
+/// and brings one back. Restoring is a Replace import, which first
 /// saves a copy of the current data, so a restore can be undone too.
 ///
 /// Shows dates and reasons only, never amounts or names (rules 7 and 8).
