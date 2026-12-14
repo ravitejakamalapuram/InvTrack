@@ -89,15 +89,11 @@ class HomeWidgetSnapshot {
   /// Compact, in the currency's own number style (lakh and crore for INR).
   /// A currency we have no symbol for is shown by its code, never by another
   /// currency's symbol.
-  static String _formatAmount(double amount, String currency) {
+  static String _formatAmount(double amount, String currency, String locale) {
     final symbol = getValidCurrencyCodes().contains(currency)
         ? getCurrencySymbol(currency)
         : currency;
-    return formatCompactCurrency(
-      amount,
-      symbol: symbol,
-      locale: getCurrencyLocale(currency),
-    );
+    return formatCompactCurrency(amount, symbol: symbol, locale: locale);
   }
 
   factory HomeWidgetSnapshot.build({
@@ -107,6 +103,7 @@ class HomeWidgetSnapshot {
     required Iterable<CashFlowEntity> cashFlows,
     required Iterable<InvestmentValuationSnapshot> snapshots,
     required String baseCurrency,
+    required String locale,
     required DateTime today,
   }) {
     if (!signedIn) return signedOut;
@@ -156,7 +153,7 @@ class HomeWidgetSnapshot {
 
     return HomeWidgetSnapshot._(
       HomeWidgetState.ready,
-      netWorth: known ? _formatAmount(total, baseCurrency) : null,
+      netWorth: known ? _formatAmount(total, baseCurrency, locale) : null,
       awaitingValue: awaiting,
       maturedOpen: calendar.matured.length,
       maturities: [

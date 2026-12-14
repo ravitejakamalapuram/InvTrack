@@ -59,6 +59,7 @@ HomeWidgetSnapshot _build({
   ],
   snapshots: const [],
   baseCurrency: 'INR',
+  locale: 'en_IN',
   today: DateTime(2026, 12, 13),
 );
 

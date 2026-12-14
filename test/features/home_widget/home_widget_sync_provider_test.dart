@@ -30,6 +30,7 @@ void main() {
       overrides: [
         homeWidgetSinkProvider.overrideWithValue(sink),
         currencyCodeProvider.overrideWithValue('INR'),
+        currencyLocaleProvider.overrideWithValue('en_IN'),
         isAuthenticatedProvider.overrideWithValue(signedIn),
         privacyModeProvider.overrideWith(() => _Privacy(privacy)),
         allInvestmentsProvider.overrideWith(
@@ -71,6 +72,7 @@ void main() {
         overrides: [
           homeWidgetSinkProvider.overrideWithValue(sink),
           currencyCodeProvider.overrideWithValue('INR'),
+          currencyLocaleProvider.overrideWithValue('en_IN'),
           isAuthenticatedProvider.overrideWithValue(true),
           privacyModeProvider.overrideWith(() => _Privacy(false)),
           allInvestmentsProvider.overrideWith(

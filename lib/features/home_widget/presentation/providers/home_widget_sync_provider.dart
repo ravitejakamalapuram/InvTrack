@@ -42,6 +42,7 @@ final homeWidgetSyncProvider = Provider<void>((ref) {
         cashFlows: flows.requireValue,
         snapshots: snapshots.requireValue,
         baseCurrency: ref.watch(currencyCodeProvider),
+        locale: ref.watch(currencyLocaleProvider),
         today: today,
       );
     }
