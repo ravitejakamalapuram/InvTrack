@@ -34,6 +34,16 @@ import 'package:inv_tracker/features/settings/presentation/widgets/settings_sect
 import 'package:inv_tracker/features/settings/presentation/widgets/settings_tile.dart';
 import 'package:inv_tracker/features/settings/presentation/widgets/user_profile_card.dart';
 
+/// Opens the Share InvTrack sheet; the route is owned here, not by the sheet.
+Future<void> showShareInvTrackSheet(BuildContext context) =>
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      showDragHandle: true,
+      builder: (sheetContext) =>
+          ShareInvTrackSheet(onShared: () => Navigator.of(sheetContext).pop()),
+    );
+
 /// Main settings hub screen with navigation to sub-sections.
 class SettingsScreen extends ConsumerStatefulWidget {
   const SettingsScreen({super.key});

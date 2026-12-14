@@ -11,16 +11,11 @@ import 'package:inv_tracker/core/theme/app_typography.dart';
 import 'package:inv_tracker/features/settings/presentation/providers/app_share_provider.dart';
 import 'package:inv_tracker/l10n/generated/app_localizations.dart';
 
-Future<void> showShareInvTrackSheet(BuildContext context) =>
-    showModalBottomSheet<void>(
-      context: context,
-      isScrollControlled: true,
-      showDragHandle: true,
-      builder: (_) => const ShareInvTrackSheet(),
-    );
-
 class ShareInvTrackSheet extends ConsumerStatefulWidget {
-  const ShareInvTrackSheet({super.key});
+  const ShareInvTrackSheet({super.key, required this.onShared});
+
+  /// Called once something opened, so the screen that owns the route closes it.
+  final VoidCallback onShared;
 
   @override
   ConsumerState<ShareInvTrackSheet> createState() => _ShareInvTrackSheetState();
@@ -34,7 +29,6 @@ class _ShareInvTrackSheetState extends ConsumerState<ShareInvTrackSheet> {
 
   Future<void> _share(ShareChannel channel) async {
     if (_busy) return;
-    final navigator = Navigator.of(context);
     setState(() {
       _busy = true;
       _failed = false;
@@ -47,7 +41,7 @@ class _ShareInvTrackSheetState extends ConsumerState<ShareInvTrackSheet> {
     );
     if (!mounted) return;
     if (opened) {
-      navigator.pop();
+      widget.onShared();
     } else {
       setState(() {
         _busy = false;

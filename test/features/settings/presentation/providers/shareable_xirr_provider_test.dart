@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:inv_tracker/core/calculations/xirr_solver.dart';
@@ -42,6 +44,7 @@ class _SampleOn extends SampleDataModeNotifier {
 
 Future<ProviderContainer> _container({
   required InvestmentStats global,
+  bool openPending = false,
   InvestmentStats? open,
   bool privacy = false,
   bool sample = false,
@@ -55,7 +58,9 @@ Future<ProviderContainer> _container({
       sharedPreferencesProvider.overrideWithValue(sp),
       multiCurrencyGlobalStatsProvider.overrideWith((ref) async => global),
       multiCurrencyOpenStatsProvider.overrideWith(
-        (ref) async => open ?? InvestmentStats.empty(),
+        (ref) => openPending
+            ? Completer<InvestmentStats>().future
+            : Future.value(open ?? InvestmentStats.empty()),
       ),
       if (sample) sampleDataModeProvider.overrideWith(_SampleOn.new),
     ],
@@ -63,7 +68,7 @@ Future<ProviderContainer> _container({
   addTearDown(c.dispose);
   // Let both async stats providers resolve.
   await c.read(multiCurrencyGlobalStatsProvider.future);
-  await c.read(multiCurrencyOpenStatsProvider.future);
+  if (!openPending) await c.read(multiCurrencyOpenStatsProvider.future);
   return c;
 }
 
@@ -88,6 +93,13 @@ void main() {
 
   test('open investments awaiting a value: nothing to share', () async {
     final c = await _container(global: _awaiting, open: _awaiting);
+    expect(c.read(shareableXirrProvider), isNull);
+  });
+
+  test('open stats still loading: nothing to share yet', () async {
+    final c = await _container(global: _paidOut, openPending: true);
+    expect(c.read(multiCurrencyGlobalStatsProvider).hasValue, isTrue);
+    expect(c.read(multiCurrencyOpenStatsProvider).hasValue, isFalse);
     expect(c.read(shareableXirrProvider), isNull);
   });
 

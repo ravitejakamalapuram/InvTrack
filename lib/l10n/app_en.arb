@@ -6890,6 +6890,16 @@
     "description": "Snackbar when neither WhatsApp nor the system share sheet could open"
   },
 
+  "shareFaqQuestion": "How do I share InvTrack with a friend?",
+  "@shareFaqQuestion": {
+    "description": "FAQ question about Settings > Share InvTrack"
+  },
+
+  "shareFaqAnswer": "Open Settings and tap Share InvTrack. WhatsApp is the main option; More apps opens the system share sheet, and it also opens if WhatsApp is not installed. You can tick Include my XIRR to add one line with your return as a percentage. It never shows amounts, and it is offered only when your XIRR is ready (not while an open investment still awaits a current value). It is hidden while Privacy mode is on. The box is unticked every time you open the sheet.",
+  "@shareFaqAnswer": {
+    "description": "FAQ answer about sharing InvTrack and the optional XIRR line"
+  },
+
   "rateOpenFailed": "Could not open Google Play.",
   "@rateOpenFailed": {
     "description": "Snackbar when the Play listing cannot be opened"

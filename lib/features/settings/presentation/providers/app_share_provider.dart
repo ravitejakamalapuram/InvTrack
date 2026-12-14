@@ -17,8 +17,15 @@ import 'package:url_launcher/url_launcher.dart';
 
 /// Opens a URL outside the app; tests replace it. False when nothing handled it.
 final appShareLauncherProvider = Provider<Future<bool> Function(Uri)>(
-  (ref) =>
-      (uri) => launchUrl(uri, mode: LaunchMode.externalApplication),
+  (ref) => (uri) async {
+    try {
+      return await launchUrl(uri, mode: LaunchMode.externalApplication);
+    } catch (_) {
+      // Android can throw when no app handles the link; same as "not opened",
+      // so the WhatsApp and Play fallbacks still run.
+      return false;
+    }
+  },
 );
 
 /// Opens the system share sheet with a text; tests replace it.
@@ -33,9 +40,14 @@ final systemShareProvider = Provider<Future<void> Function(String)>(
 final shareableXirrProvider = Provider<ReturnDisplay?>((ref) {
   if (ref.watch(privacyModeProvider)) return null;
   if (ref.watch(sampleDataModeProvider).isActive) return null;
-  final global = ref.watch(multiCurrencyGlobalStatsProvider).value;
-  if (global == null || !global.hasData) return null;
-  final open = ref.watch(multiCurrencyOpenStatsProvider).value;
+  // Both inputs must be ready: without the open subset the awaiting-value
+  // check is skipped and a figure could be offered too early.
+  final globalAsync = ref.watch(multiCurrencyGlobalStatsProvider);
+  final openAsync = ref.watch(multiCurrencyOpenStatsProvider);
+  if (!globalAsync.hasValue || !openAsync.hasValue) return null;
+  final global = globalAsync.requireValue;
+  final open = openAsync.requireValue;
+  if (!global.hasData) return null;
   final display = ReturnDisplay.resolve(stats: global, openStats: open);
   return AppShareMessage.canShareXirr(display) ? display : null;
 });
@@ -50,11 +62,15 @@ Future<bool> shareInvTrack(
   required bool includeXirr,
 }) async {
   final l10n = AppLocalizations.of(context);
+  // Everything is read from ref before the first await: the sheet may be
+  // dismissed while sharing is pending, and a disposed ref throws.
+  final analytics = ref.read(analyticsServiceProvider);
+  final launch = ref.read(appShareLauncherProvider);
+  final systemShare = ref.read(systemShareProvider);
   // The figure is read now, never carried over from when the sheet opened.
   final xirr = includeXirr ? ref.read(shareableXirrProvider) : null;
 
-  Future<bool> log(ShareChannel used) => ref
-      .read(analyticsServiceProvider)
+  Future<bool> log(ShareChannel used) => analytics
       .logShareAppTapped(channel: used.medium, includeXirr: xirr != null)
       .then((_) => true);
 
@@ -65,9 +81,7 @@ Future<bool> shareInvTrack(
         channel: ShareChannel.whatsapp,
         xirr: xirr,
       );
-      if (await ref.read(appShareLauncherProvider)(
-        AppShareLinks.whatsAppShare(text),
-      )) {
+      if (await launch(AppShareLinks.whatsAppShare(text))) {
         await log(ShareChannel.whatsapp);
         return true;
       }
@@ -77,7 +91,7 @@ Future<bool> shareInvTrack(
       channel: ShareChannel.shareSheet,
       xirr: xirr,
     );
-    await ref.read(systemShareProvider)(text);
+    await systemShare(text);
     await log(ShareChannel.shareSheet);
     return true;
   } catch (_) {
