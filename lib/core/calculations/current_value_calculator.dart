@@ -356,7 +356,7 @@ class CurrentValueCalculator {
     if (investment.isClosed) {
       final closedAt = investment.closedAt;
       var closeDay = closedAt == null ? lastFlow : _dateOnly(closedAt);
-      final soldOn = _soldOn(investment, all);
+      final soldOn = _soldOn(investment, all, own);
       if (soldOn != null && (closeDay == null || soldOn.isBefore(closeDay))) {
         closeDay = soldOn;
       }
@@ -811,13 +811,15 @@ class CurrentValueCalculator {
   /// (all dates), or null when they do not show one: the day of its last
   /// INVEST or RETURN, when more came back than went in that day (or only
   /// RETURNs, with no INVEST). Null for principal in more than one
-  /// currency. A lending
+  /// currency. An opening baseline among [snapshots] counts as principal
+  /// still owed. A lending
   /// type, carried at outstanding principal, is repaid only once all its
   /// principal has come back; until then it is a write-off, held until it
   /// was closed. A market type may be sold at a loss.
   static DateTime? _soldOn(
     InvestmentEntity investment,
     List<CashFlowEntity> flows,
+    List<InvestmentValuationSnapshot> snapshots,
   ) {
     // Amounts in different currencies cannot be compared (money rule 2):
     // the user's own closing date stands.
@@ -838,9 +840,25 @@ class CurrentValueCalculator {
     final net = FinancialCalculator.roundMoney(_principalChange(thatDay));
     final investedThatDay = thatDay.any((cf) => cf.type == CashFlowType.invest);
     if (net > 0 || (net == 0 && investedThatDay)) return null;
-    if (estimableTypes.contains(investment.type) &&
-        FinancialCalculator.roundMoney(_principalChange(flows)) > 0) {
-      return null;
+    if (estimableTypes.contains(investment.type)) {
+      // An opening baseline is principal with no INVEST behind it: what is
+      // still owed is the baseline plus the principal moved after it.
+      final baseline = ValuationSnapshotSelector.openingBaseline(
+        snapshots,
+        investmentId: investment.id,
+        currency: investment.currency,
+      );
+      final baseDay = baseline == null
+          ? null
+          : _dateOnly(baseline.effectiveDate);
+      final owed = baseline == null
+          ? _principalChange(flows)
+          : baseline.amount +
+                _principalChange([
+                  for (final cf in flows)
+                    if (_dateOnly(cf.date).isAfter(baseDay!)) cf,
+                ]);
+      if (FinancialCalculator.roundMoney(owed) > 0) return null;
     }
     return last;
   }

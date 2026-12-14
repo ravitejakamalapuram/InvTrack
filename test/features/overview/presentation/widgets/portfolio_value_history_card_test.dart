@@ -1,12 +1,14 @@
 // The "Portfolio value over time" card: gaps are explained, not drawn as
 // zero; notes appear only when they apply; privacy mode hides every amount,
 // including the screen reader label (money rule 8).
+import 'package:fl_chart/fl_chart.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/intl.dart';
 import 'package:inv_tracker/core/providers/privacy_mode_provider.dart';
 import 'package:inv_tracker/core/utils/accessibility_utils.dart';
+import 'package:inv_tracker/core/utils/currency_utils.dart';
 import 'package:inv_tracker/features/investment/presentation/providers/investment_providers.dart';
 import 'package:inv_tracker/features/overview/presentation/providers/portfolio_value_history_provider.dart';
 import 'package:inv_tracker/features/overview/presentation/widgets/portfolio_value_history_card.dart';
@@ -48,6 +50,8 @@ Future<void> _pump(
   PortfolioValueSeries series, {
   bool privacy = false,
   bool archived = false,
+  String baseCurrency = 'INR',
+  Object? error,
 }) async {
   await tester.pumpWidget(
     ProviderScope(
@@ -55,7 +59,11 @@ Future<void> _pump(
         privacyModeProvider.overrideWith(
           privacy ? _PrivacyOn.new : _PrivacyOff.new,
         ),
-        portfolioValueHistoryProvider.overrideWith((ref) async => series),
+        currencyCodeProvider.overrideWith((ref) => baseCurrency),
+        portfolioValueHistoryProvider.overrideWith((ref) async {
+          if (error != null) throw error;
+          return series;
+        }),
         archivedInvestmentsProvider.overrideWith(
           (ref) => Stream.value(archived ? [testInvestment('x')] : []),
         ),
@@ -259,5 +267,84 @@ void main() {
     await tester.tap(find.text('All'));
     await tester.pumpAndSettle();
     expect(find.text('Other currencies at today’s rates.'), findsOneWidget);
+  });
+
+  testWidgets('a load failure shows an error with Retry', (tester) async {
+    await _pump(
+      tester,
+      PortfolioValueSeries.empty,
+      error: StateError('offline'),
+    );
+    expect(find.text('Portfolio value over time'), findsOneWidget);
+    expect(find.text('Failed to load chart data'), findsOneWidget);
+    expect(find.text('Retry'), findsOneWidget);
+  });
+
+  testWidgets('a series in the previous base currency is not shown', (
+    tester,
+  ) async {
+    await _pump(
+      tester,
+      PortfolioValueSeries(points: _points(3), currency: 'USD'),
+    );
+    expect(find.text('Portfolio value over time'), findsNothing);
+  });
+
+  testWidgets('a last-known rate is named as such, not as today’s', (
+    tester,
+  ) async {
+    await _pump(
+      tester,
+      PortfolioValueSeries(
+        points: [
+          PortfolioValueChartPoint(
+            date: DateTime(2026, 4, 20),
+            isToday: true,
+            value: 100000,
+            isEstimate: false,
+            converted: true,
+            staleRate: true,
+          ),
+        ],
+        currency: 'INR',
+      ),
+    );
+    expect(
+      find.text(
+        'Other currencies at the last known rates: today’s could not be '
+        'fetched.',
+      ),
+      findsOneWidget,
+    );
+    expect(find.text('Other currencies at today’s rates.'), findsNothing);
+  });
+
+  testWidgets('switching range while a point is touched does not throw', (
+    tester,
+  ) async {
+    await _pump(tester, PortfolioValueSeries(points: _points(15)));
+    await tester.tap(find.text('All'));
+    await tester.pumpAndSettle();
+    // Hold a touch on the last point of All, then switch to 1Y.
+    final chart = find.byType(LineChart);
+    final box = tester.getRect(chart);
+    final gesture = await tester.startGesture(
+      Offset(box.right - 2, box.center.dy),
+    );
+    await tester.pump();
+    await tester.tap(find.text('1Y'));
+    await tester.pump();
+    expect(tester.takeException(), isNull);
+    await gesture.up();
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('range chips keep a 44dp touch target', (tester) async {
+    await _pump(tester, PortfolioValueSeries(points: _points(15)));
+    for (final chip in tester.widgetList<ChoiceChip>(find.byType(ChoiceChip))) {
+      final size = tester.getSize(find.byWidget(chip));
+      expect(size.height, greaterThanOrEqualTo(44));
+    }
   });
 }

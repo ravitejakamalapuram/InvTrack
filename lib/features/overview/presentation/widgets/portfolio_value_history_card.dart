@@ -40,16 +40,23 @@ class _PortfolioValueHistoryCardState
   @override
   Widget build(BuildContext context) {
     final seriesAsync = ref.watch(portfolioValueHistoryProvider);
+    final l10n = AppLocalizations.of(context);
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     if (seriesAsync.hasError && !seriesAsync.isLoading) {
-      // Hidden like the other Overview charts, but never silently: no
-      // amounts or names go to the log (money rule 7).
+      // No amounts or names go to the log (money rule 7).
       _logError(seriesAsync.error!, seriesAsync.stackTrace);
+      return _buildError(l10n, isDark);
     }
     final series = seriesAsync.value;
     if (series == null || series.points.isEmpty) return const SizedBox.shrink();
+    // Right after a switch of base currency the previous series (in the old
+    // currency) is still here while the new one loads: never show it under
+    // the new symbol.
+    if (series.currency != null &&
+        series.currency != ref.watch(currencyCodeProvider)) {
+      return const SizedBox.shrink();
+    }
 
-    final l10n = AppLocalizations.of(context);
-    final isDark = Theme.of(context).brightness == Brightness.dark;
     final isPrivacyMode = ref.watch(privacyModeProvider);
     final hasArchived =
         ref.watch(archivedInvestmentsProvider).value?.isNotEmpty ?? false;
@@ -101,14 +108,12 @@ class _PortfolioValueHistoryCardState
                   label: Text(l10n.portfolioValueRangeYear),
                   selected: !_showAll,
                   onSelected: (_) => setState(() => _showAll = false),
-                  visualDensity: VisualDensity.compact,
                 ),
                 const SizedBox(width: 6),
                 ChoiceChip(
                   label: Text(l10n.portfolioValueRangeAll),
                   selected: _showAll,
                   onSelected: (_) => setState(() => _showAll = true),
-                  visualDensity: VisualDensity.compact,
                 ),
               ],
             ],
@@ -131,6 +136,9 @@ class _PortfolioValueHistoryCardState
               child: SizedBox(
                 height: 180,
                 child: LineChart(
+                  // A new range starts with no touch: a touched index from
+                  // the longer range must never reach the shorter one.
+                  key: ValueKey(points.length),
                   _chartData(context, points, isDark, isPrivacyMode, l10n),
                 ),
               ),
@@ -140,7 +148,9 @@ class _PortfolioValueHistoryCardState
           if (unconverted > 0)
             _note(l10n.portfolioValueUnconverted(unconverted), secondary),
           if (hasEstimate) _note(l10n.portfolioValueEstimates, secondary),
-          if (points.any((p) => p.converted))
+          if (points.any((p) => p.staleRate))
+            _note(l10n.portfolioValueLastKnownRates, secondary)
+          else if (points.any((p) => p.converted))
             _note(l10n.portfolioValueTodaysRates, secondary),
           if (hasArchived) _note(l10n.portfolioValueArchivedNote, secondary),
         ],
@@ -158,6 +168,42 @@ class _PortfolioValueHistoryCardState
       error: error,
       stackTrace: stackTrace,
       metadata: {'widget': 'PortfolioValueHistoryCard'},
+    );
+  }
+
+  Widget _buildError(AppLocalizations l10n, bool isDark) {
+    final secondary = isDark
+        ? AppColors.textSecondaryDark
+        : AppColors.textSecondaryLight;
+    return GlassCard(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            l10n.portfolioValueTitle,
+            style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 16),
+          ),
+          const SizedBox(height: 12),
+          Row(
+            children: [
+              ExcludeSemantics(
+                child: Icon(Icons.error_outline, size: 20, color: secondary),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  l10n.failedToLoadChartData,
+                  style: TextStyle(color: secondary, fontSize: 13),
+                ),
+              ),
+              TextButton(
+                onPressed: () => ref.invalidate(portfolioValueHistoryProvider),
+                child: Text(l10n.retry),
+              ),
+            ],
+          ),
+        ],
+      ),
     );
   }
 

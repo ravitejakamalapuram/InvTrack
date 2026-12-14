@@ -399,6 +399,40 @@ void main() {
     expect(points.map((p) => p.heldCount), [1, 1, 1, 0]);
   });
 
+  test('a part-repaid loan tracked from a baseline is held until it closed '
+      '(CodeRabbit on #1286)', () {
+    // As the app writes it: the pair mirrors the snapshot, in one batch.
+    final loan = InvestmentEntity(
+      id: 'i1',
+      name: 'i1',
+      type: InvestmentType.p2pLending,
+      status: InvestmentStatus.closed,
+      createdAt: DateTime(2024),
+      updatedAt: DateTime.utc(2026, 1, 1),
+      closedAt: DateTime(2026, 4, 15),
+      currency: 'INR',
+      currentValue: 100000,
+      currentValueDate: DateTime(2026, 1, 1),
+    );
+    final points = _build(
+      [loan],
+      [testFlow('i1', CashFlowType.returnFlow, 10000, DateTime(2026, 2, 10))],
+      snapshots: {
+        'i1': [
+          testSnapshot(
+            'base',
+            amount: 100000,
+            date: DateTime(2026, 1, 1),
+            provenance: ValuationProvenance.openingBaseline,
+          ),
+        ],
+      },
+    );
+    // A carrying value rolls forward: 1,00,000 less the 10,000 repaid.
+    expect(points.map(_inr), [100000.0, 90000.0, 90000.0, 0.0]);
+    expect(points.map((p) => p.heldCount), [1, 1, 1, 0]);
+  });
+
   test('archived investments are left out (money rule 9)', () {
     final archived = testInvestment(
       'i1',

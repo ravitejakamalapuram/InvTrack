@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:inv_tracker/core/calculations/calculation_engine_provider.dart';
 import 'package:inv_tracker/core/calculations/portfolio_value_history.dart';
 import 'package:inv_tracker/core/utils/async_value_utils.dart';
+import 'package:inv_tracker/core/utils/batch_currency_converter.dart';
 import 'package:inv_tracker/core/utils/currency_utils.dart';
 import 'package:inv_tracker/features/investment/domain/entities/investment_valuation_snapshot.dart';
 import 'package:inv_tracker/features/investment/presentation/providers/investment_providers.dart';
@@ -32,6 +33,9 @@ class PortfolioValueChartPoint {
   /// Whether [value] includes amounts converted at today's rates.
   final bool converted;
 
+  /// Whether one of those rates is the last known one, not today's.
+  final bool staleRate;
+
   const PortfolioValueChartPoint({
     required this.date,
     required this.isToday,
@@ -39,6 +43,7 @@ class PortfolioValueChartPoint {
     required this.isEstimate,
     this.unconverted = false,
     this.converted = false,
+    this.staleRate = false,
   });
 }
 
@@ -46,7 +51,11 @@ class PortfolioValueChartPoint {
 class PortfolioValueSeries {
   final List<PortfolioValueChartPoint> points;
 
-  const PortfolioValueSeries({required this.points});
+  /// The base currency the values are in. A series in another currency
+  /// (the user just switched) is never shown under the new symbol.
+  final String? currency;
+
+  const PortfolioValueSeries({required this.points, this.currency});
 
   static const empty = PortfolioValueSeries(points: []);
 
@@ -110,12 +119,16 @@ final portfolioValueHistoryProvider = FutureProvider<PortfolioValueSeries>((
   final history = cashFlows.length < _isolateMinFlows
       ? _buildHistory(args)
       : await compute(_buildHistory, args);
-  if (history.isEmpty) return PortfolioValueSeries.empty;
+  if (history.isEmpty) {
+    return PortfolioValueSeries(points: const [], currency: baseCurrency);
+  }
 
   // Today's rate for each other currency, fetched once. A currency with no
   // rate leaves its points unknown rather than show a native amount under
-  // the base symbol (money rule 2).
+  // the base symbol (money rule 2). When today's rate cannot be fetched,
+  // the last known one is used and the card says so.
   final rates = <String, double?>{};
+  final staleRates = <String>{};
   for (final point in history) {
     if (!point.isComplete) continue;
     for (final currency in point.totalsByCurrency.keys) {
@@ -123,12 +136,22 @@ final portfolioValueHistoryProvider = FutureProvider<PortfolioValueSeries>((
       double? rate;
       if (engine.currency.isAvailable) {
         try {
-          rate = await engine.currency.rateToday(
+          rate = await engine.currency.convert(
+            amount: 1,
             from: currency,
             to: baseCurrency,
+            fallbackStrategy: ConversionFallbackStrategy.throwError,
           );
         } catch (_) {
-          rate = null;
+          try {
+            rate = await engine.currency.getLastKnownRate(
+              from: currency,
+              to: baseCurrency,
+            );
+            if (rate != null) staleRates.add(currency);
+          } catch (_) {
+            rate = null;
+          }
         }
       }
       rates[currency] = rate != null && rate.isFinite && rate > 0 ? rate : null;
@@ -165,8 +188,11 @@ final portfolioValueHistoryProvider = FutureProvider<PortfolioValueSeries>((
         converted:
             value != null &&
             point.totalsByCurrency.keys.any((c) => c != baseCurrency),
+        staleRate:
+            value != null &&
+            point.totalsByCurrency.keys.any(staleRates.contains),
       ),
     );
   }
-  return PortfolioValueSeries(points: points);
+  return PortfolioValueSeries(points: points, currency: baseCurrency);
 });
