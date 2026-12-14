@@ -178,8 +178,8 @@ void main() {
           _inv('i$d', maturity: DateTime(2026, 12, 13 + d)),
       ],
     );
-    expect(s.upcoming.length, HomeWidgetSnapshot.maxStored);
-    expect(s.toMap().containsKey('name${HomeWidgetSnapshot.maxStored}'), true);
+    expect(s.upcoming.length, 12);
+    expect(s.toMap().containsKey('name12'), true);
   });
 
   test('sends future maturity dates so the phone can count matured ones', () {

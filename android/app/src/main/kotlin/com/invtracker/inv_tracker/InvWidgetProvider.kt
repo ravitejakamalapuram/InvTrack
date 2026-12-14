@@ -33,7 +33,6 @@ class InvWidgetProvider : AppWidgetProvider() {
 
     companion object {
         private const val PREFS = "inv_home_widget"
-        private const val MAX_STORED = 10 // events the app sends (Dart: maxStored)
         private const val MAX_SHOWN = 3
 
         /** Replaces everything stored, then redraws every placed widget. */
@@ -49,7 +48,7 @@ class InvWidgetProvider : AppWidgetProvider() {
             for (id in ids) manager.updateAppWidget(id, render(context, manager, id))
         }
 
-        private const val LIST_MIN_HEIGHT_DP = 130 // title, value and four rows need about 126dp
+        private const val LIST_MIN_HEIGHT_DP = 140 // title, value and four one-line rows need about 126dp
         private val ROWS = listOf(R.id.widget_row1, R.id.widget_row2, R.id.widget_row3, R.id.widget_row4)
 
         /** Whole days from today (phone's date) to [iso] (yyyy-MM-dd), or null. */
@@ -95,7 +94,7 @@ class InvWidgetProvider : AppWidgetProvider() {
                     title = context.getString(R.string.widget_net_worth)
                     line1 = prefs.getString("netWorth", null)
                         ?: context.getString(R.string.widget_no_value)
-                    for (n in 1..MAX_STORED) {
+                    for (n in 1..Int.MAX_VALUE) {
                         val name = prefs.getString("name$n", null) ?: break
                         val date = prefs.getString("date$n", null) ?: break
                         // The app is not running to drop an event that has

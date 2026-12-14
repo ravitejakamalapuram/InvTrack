@@ -34,7 +34,9 @@ class HomeWidgetSnapshot {
   /// when it cannot be stated honestly (money rule 4).
   final String? netWorth;
 
-  /// The next payouts and maturities, earliest first, at most [maxUpcoming].
+  /// Every payout and maturity still ahead, earliest first. The widget shows
+  /// three; sending all lets the phone pick the next three after some pass
+  /// while the app is closed.
   /// Names and dates only, never an amount.
   final List<HomeWidgetEvent> upcoming;
 
@@ -57,10 +59,6 @@ class HomeWidgetSnapshot {
     this.maturedOpen = 0,
     this.maturities = const [],
   });
-
-  /// How many events are stored. The widget shows three; the rest let the
-  /// phone pick the next three when some pass while the app is closed.
-  static const maxStored = 10;
 
   static const signedOut = HomeWidgetSnapshot._(HomeWidgetState.signedOut);
   static const hidden = HomeWidgetSnapshot._(HomeWidgetState.hidden);
@@ -149,7 +147,7 @@ class HomeWidgetSnapshot {
       cashFlows: flows,
       today: today,
     );
-    final events = calendar.upcoming.take(maxStored);
+    final events = calendar.upcoming;
 
     return HomeWidgetSnapshot._(
       HomeWidgetState.ready,
