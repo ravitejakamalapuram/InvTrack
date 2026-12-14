@@ -15,17 +15,23 @@ import 'package:inv_tracker/l10n/generated/app_localizations.dart';
 import 'package:share_plus/share_plus.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+/// Wraps a URL launcher so a thrown failure counts as "not opened".
+/// Android can throw when no app handles the link; the WhatsApp and Play
+/// fallbacks rely on a plain `false`.
+Future<bool> Function(Uri) launchSafely(Future<bool> Function(Uri) launch) =>
+    (uri) async {
+      try {
+        return await launch(uri);
+      } catch (_) {
+        return false;
+      }
+    };
+
 /// Opens a URL outside the app; tests replace it. False when nothing handled it.
 final appShareLauncherProvider = Provider<Future<bool> Function(Uri)>(
-  (ref) => (uri) async {
-    try {
-      return await launchUrl(uri, mode: LaunchMode.externalApplication);
-    } catch (_) {
-      // Android can throw when no app handles the link; same as "not opened",
-      // so the WhatsApp and Play fallbacks still run.
-      return false;
-    }
-  },
+  (ref) => launchSafely(
+    (uri) => launchUrl(uri, mode: LaunchMode.externalApplication),
+  ),
 );
 
 /// Opens the system share sheet with a text; tests replace it.

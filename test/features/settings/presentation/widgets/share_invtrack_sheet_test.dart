@@ -55,6 +55,7 @@ Future<_Harness> _pump(
   bool privacy = false,
   bool whatsappInstalled = true,
   bool playInstalled = true,
+  bool launcherThrows = false,
 }) async {
   SharedPreferences.setMockInitialValues({
     if (privacy) 'privacy_mode_enabled': true,
@@ -69,12 +70,18 @@ Future<_Harness> _pump(
       shareableXirrProvider.overrideWith(
         (ref) => privacy ? null : ref.watch(_xirrSourceProvider),
       ),
-      appShareLauncherProvider.overrideWithValue((uri) async {
-        h.launched.add(uri);
-        if (uri.scheme == 'whatsapp') return whatsappInstalled;
-        if (uri.scheme == 'market') return playInstalled;
-        return true;
-      }),
+      // The real wrapper around a platform launcher that may throw.
+      appShareLauncherProvider.overrideWithValue(
+        launchSafely((uri) async {
+          h.launched.add(uri);
+          if (launcherThrows && uri.scheme != 'https') {
+            throw Exception('no activity found to handle $uri');
+          }
+          if (uri.scheme == 'whatsapp') return whatsappInstalled;
+          if (uri.scheme == 'market') return playInstalled;
+          return true;
+        }),
+      ),
       systemShareProvider.overrideWithValue((text) async {
         if (h.shareSheetThrows) throw Exception('no share sheet');
         h.systemShared.add(text);
@@ -267,5 +274,44 @@ void main() {
     expect(h.launched.last.queryParameters, {'id': invTrackPlayPackage});
     expect(h.analytics.loggedEvents.single.name, 'rate_app_tapped');
     expect(h.analytics.loggedEvents.single.parameters, isNull);
+  });
+
+  testWidgets('a launcher that throws still falls back to the share sheet', (
+    tester,
+  ) async {
+    final h = await _pump(tester, launcherThrows: true);
+    await _openSheet(tester);
+    await tester.tap(find.text('Share on WhatsApp'));
+    await tester.pumpAndSettle();
+
+    expect(h.launched.single.scheme, 'whatsapp');
+    expect(h.systemShared, hasLength(1));
+    expect(
+      h.analytics.loggedEvents.single.parameters!['channel'],
+      'share_sheet',
+    );
+    expect(find.byType(ShareInvTrackSheet), findsNothing);
+  });
+
+  testWidgets('Rate falls back to the web listing when the Play app throws', (
+    tester,
+  ) async {
+    final h = await _pump(tester, launcherThrows: true);
+    await tester.tap(find.text('rate'));
+    await tester.pumpAndSettle();
+
+    expect(h.launched.map((u) => u.scheme), ['market', 'https']);
+    expect(find.text('Could not open Google Play.'), findsNothing);
+  });
+
+  test('launchSafely keeps the result and turns a throw into false', () async {
+    expect(await launchSafely((_) async => true)(Uri.parse('x:y')), isTrue);
+    expect(await launchSafely((_) async => false)(Uri.parse('x:y')), isFalse);
+    expect(
+      await launchSafely((_) async => throw Exception('boom'))(
+        Uri.parse('x:y'),
+      ),
+      isFalse,
+    );
   });
 }
