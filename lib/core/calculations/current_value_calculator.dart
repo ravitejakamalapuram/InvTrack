@@ -809,7 +809,9 @@ class CurrentValueCalculator {
 
   /// The day [investment] was sold or repaid, from its cash flows [flows]
   /// (all dates), or null when they do not show one: the day of its last
-  /// INVEST or RETURN, when more came back than went in that day. A lending
+  /// INVEST or RETURN, when more came back than went in that day (or only
+  /// RETURNs, with no INVEST). Null for principal in more than one
+  /// currency. A lending
   /// type, carried at outstanding principal, is repaid only once all its
   /// principal has come back; until then it is a write-off, held until it
   /// was closed. A market type may be sold at a loss.
@@ -817,6 +819,9 @@ class CurrentValueCalculator {
     InvestmentEntity investment,
     List<CashFlowEntity> flows,
   ) {
+    // Amounts in different currencies cannot be compared (money rule 2):
+    // the user's own closing date stands.
+    if (_sharedCurrency(flows.where(_isPrincipal)) == null) return null;
     DateTime? last;
     for (final cf in flows) {
       if (!_isPrincipal(cf)) continue;
@@ -828,10 +833,11 @@ class CurrentValueCalculator {
       for (final cf in flows)
         if (_dateOnly(cf.date) == last) cf,
     ];
-    // Money is compared to the paisa, so float noise cannot decide it.
-    if (FinancialCalculator.roundMoney(_principalChange(thatDay)) > 0) {
-      return null;
-    }
+    // Money is compared to the paisa, so float noise cannot decide it. A
+    // day with as much put in as taken out is a rollover, not a sale.
+    final net = FinancialCalculator.roundMoney(_principalChange(thatDay));
+    final investedThatDay = thatDay.any((cf) => cf.type == CashFlowType.invest);
+    if (net > 0 || (net == 0 && investedThatDay)) return null;
     if (estimableTypes.contains(investment.type) &&
         FinancialCalculator.roundMoney(_principalChange(flows)) > 0) {
       return null;

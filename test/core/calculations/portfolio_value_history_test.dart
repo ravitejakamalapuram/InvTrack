@@ -345,6 +345,60 @@ void main() {
     expect(points.map(_inr), [100000.0, 100000.0, 100000.0, 0.0]);
   });
 
+  test('a market holding sold at a loss ends on the sale day', () {
+    final points = _build(
+      [closedOn('i1', InvestmentType.stocks, DateTime(2026, 4, 15))],
+      [
+        testFlow('i1', CashFlowType.invest, 100000, DateTime(2026, 1, 10)),
+        testFlow('i1', CashFlowType.returnFlow, 80000, DateTime(2026, 2, 10)),
+      ],
+    );
+    expect(points.map((p) => p.heldCount), [1, 0, 0, 0]);
+  });
+
+  test('a market holding rolled over on one day is not sold', () {
+    final points = _build(
+      [closedOn('i1', InvestmentType.stocks, DateTime(2026, 4, 15))],
+      [
+        testFlow('i1', CashFlowType.invest, 100000, DateTime(2026, 1, 10)),
+        testFlow('i1', CashFlowType.returnFlow, 100000, DateTime(2026, 2, 10)),
+        testFlow('i1', CashFlowType.invest, 100000, DateTime(2026, 2, 10)),
+      ],
+    );
+    expect(points.map((p) => p.heldCount), [1, 1, 1, 0]);
+  });
+
+  test('a loan repaid in full ends on repayment, even if closed later', () {
+    final points = _build(
+      [closedOn('i1', InvestmentType.p2pLending, DateTime(2026, 4, 15))],
+      [
+        testFlow('i1', CashFlowType.invest, 100000, DateTime(2026, 1, 10)),
+        testFlow('i1', CashFlowType.returnFlow, 100000, DateTime(2026, 2, 10)),
+        testFlow('i1', CashFlowType.income, 5000, DateTime(2026, 3, 1)),
+      ],
+    );
+    expect(points.map(_inr), [100000.0, 0.0, 0.0, 0.0]);
+  });
+
+  test('principal in two currencies leaves the closing date to the user', () {
+    final points = _build(
+      [closedOn('i1', InvestmentType.p2pLending, DateTime(2026, 4, 15))],
+      [
+        testFlow(
+          'i1',
+          CashFlowType.invest,
+          1000,
+          DateTime(2026, 1, 10),
+          currency: 'USD',
+        ),
+        testFlow('i1', CashFlowType.returnFlow, 2000, DateTime(2026, 2, 10)),
+      ],
+    );
+    // Held (with no value: its principal is in two currencies) until the
+    // day it was closed, never read as repaid from raw amounts.
+    expect(points.map((p) => p.heldCount), [1, 1, 1, 0]);
+  });
+
   test('archived investments are left out (money rule 9)', () {
     final archived = testInvestment(
       'i1',
