@@ -134,6 +134,24 @@ void main() {
     expect(saved.accountLast4, '9012');
   });
 
+  testWidgets('the editor never takes more than a field can save', (
+    tester,
+  ) async {
+    await _pump(tester, privacy: false);
+    await tester.tap(find.text('Bank FD'));
+    await tester.pumpAndSettle();
+    const family = '👨‍👩‍👧‍👦'; // 1 character, 25 UTF-8 bytes
+    final papers = find.widgetWithText(TextField, 'Where the papers are');
+    await tester.enterText(papers, family * 200);
+    final shown = tester.widget<TextField>(papers).controller!.text;
+    // What the field shows is what is saved: nothing is cut off later.
+    expect(shown, family * 32);
+    expect(
+      HandoverDetails.fromInput(papersLocation: shown).papersLocation,
+      shown,
+    );
+  });
+
   testWidgets('a failed load says so and can be retried', (tester) async {
     await _pump(tester, privacy: false, failFirstLoad: true);
     expect(find.text('Could not load your investments.'), findsOneWidget);

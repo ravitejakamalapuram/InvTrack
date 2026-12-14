@@ -127,6 +127,14 @@ void main() {
         merged.handover,
         const HandoverDetails(nominee: 'Meera', papersLocation: 'Locker'),
       );
+      // Bank B's account and contact are kept, labelled with Bank B.
+      expect(
+        merged.notes,
+        contains(
+          'Family details from At Bank B (Bank B): '
+          'account ending 9012; contact Branch 080',
+        ),
+      );
     },
   );
 

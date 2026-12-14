@@ -16,6 +16,9 @@ import 'package:inv_tracker/features/investment/domain/entities/investment_entit
 class _Store extends Fake implements FirebaseFirestore {
   final updates = <String, List<Map<String, dynamic>>>{};
 
+  /// Each document as the server holds it after the updates so far.
+  final docs = <String, Map<String, dynamic>>{};
+
   /// Completes the pending server answer of every write.
   Completer<void> serverAnswer = Completer<void>()..complete();
 
@@ -55,6 +58,8 @@ class _Doc extends Fake implements DocumentReference<Map<String, dynamic>> {
     store.updates
         .putIfAbsent(path, () => [])
         .add(data.map((k, v) => MapEntry(k.toString(), v)));
+    final doc = store.docs.putIfAbsent(path, () => {});
+    data.forEach((k, v) => doc[k.toString()] = v);
     await store.serverAnswer.future;
   }
 }
@@ -100,6 +105,24 @@ void main() {
       expect(w['name'], 'FD');
     }
   });
+
+  test(
+    'details saved on another device survive an edit from an older copy',
+    () async {
+      // This device read the investment with the old details (see _inv); then
+      // another device saved new ones; then this device saves an edit.
+      const newer = HandoverDetails(
+        nominee: 'New nominee',
+        accountLast4: '4321',
+      );
+      await repository.setHandoverDetails('inv-1', newer);
+      await repository.updateInvestment(_inv());
+
+      final doc = store.docs['investments/inv-1']!;
+      expect(doc['name'], 'FD');
+      expect(HandoverDetails.fromMap(doc), newer);
+    },
+  );
 
   test('an archived edit leaves them alone too', () async {
     await repository.updateArchivedInvestment(_inv());

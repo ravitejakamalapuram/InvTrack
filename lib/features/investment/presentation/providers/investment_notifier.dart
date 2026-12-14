@@ -3,6 +3,7 @@
 library;
 
 import 'dart:async';
+import 'dart:convert' show utf8;
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:inv_tracker/core/calculations/settled_cash_flows.dart';
@@ -1011,7 +1012,8 @@ class InvestmentNotifier extends Notifier<AsyncValue<void>> {
       // An account number and a contact belong to one institution, so the
       // details come from the first source at the merged platform (or with no
       // platform). From a source at another institution only the nominee and
-      // the papers come along: its account must not show under this one.
+      // the papers come along: its account must not show under this one (it
+      // is kept in the notes below instead).
       HandoverDetails? mergedHandover() {
         String? key(String? p) {
           final t = p?.trim().toLowerCase();
@@ -1033,6 +1035,29 @@ class InvestmentNotifier extends Notifier<AsyncValue<void>> {
           papersLocation: other.papersLocation,
         );
         return kept.isEmpty ? null : kept;
+      }
+
+      final handover = mergedHandover();
+      // The account and contact of a source at another institution are not
+      // lost with it: they go into the merged notes, labelled with where they
+      // belong. The notes stay within the 2000 the rules allow.
+      var mergedNotes = 'Merged from: ${toMerge.map((i) => i.name).join(', ')}';
+      for (final inv in toMerge) {
+        final d = inv.handover;
+        if (d == null || identical(d, handover) || d == handover) continue;
+        final parts = [
+          if (d.accountLast4 != null) 'account ending ${d.accountLast4}',
+          if (d.contact != null) 'contact ${d.contact}',
+        ];
+        if (parts.isEmpty) continue;
+        final place = inv.platform?.trim();
+        final line =
+            '\nFamily details from ${inv.name}'
+            '${place == null || place.isEmpty ? '' : ' ($place)'}: '
+            '${parts.join('; ')}';
+        if (utf8.encode(mergedNotes + line).length <= 2000) {
+          mergedNotes += line;
+        }
       }
 
       // A merged Other investment keeps the custom type of the first source
@@ -1080,7 +1105,7 @@ class InvestmentNotifier extends Notifier<AsyncValue<void>> {
         status: toMerge.any((i) => i.status == InvestmentStatus.open)
             ? InvestmentStatus.open
             : InvestmentStatus.closed,
-        notes: 'Merged from: ${toMerge.map((i) => i.name).join(', ')}',
+        notes: mergedNotes,
         createdAt: now,
         updatedAt: now,
         currency: mergedCurrency,
@@ -1091,7 +1116,7 @@ class InvestmentNotifier extends Notifier<AsyncValue<void>> {
         expectedRate: firstSet((i) => i.expectedRate),
         incomeFrequency: firstSet((i) => i.incomeFrequency),
         platform: mergedPlatform,
-        handover: mergedHandover(),
+        handover: handover,
         // The first precious-metals source decides; a record saved before the
         // choice counts as gold, as everywhere else.
         metal: finalType == InvestmentType.gold

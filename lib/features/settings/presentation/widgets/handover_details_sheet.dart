@@ -1,4 +1,7 @@
+import 'dart:convert' show utf8;
+
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:inv_tracker/core/theme/app_spacing.dart';
 import 'package:inv_tracker/core/theme/app_typography.dart';
 import 'package:inv_tracker/features/investment/domain/entities/handover_details.dart';
@@ -65,6 +68,9 @@ class _HandoverDetailsSheetState extends State<HandoverDetailsSheet> {
       controller: c,
       keyboardType: keyboard,
       maxLength: HandoverDetails.maxTextLength,
+      // Also stop at the bytes a field can store, so nothing typed is cut
+      // off when it is saved.
+      inputFormatters: const [_Utf8ByteLimit(HandoverDetails.maxTextBytes)],
       textCapitalization: capitalization,
       decoration: InputDecoration(
         labelText: label,
@@ -131,6 +137,34 @@ class _HandoverDetailsSheetState extends State<HandoverDetailsSheet> {
           ],
         ),
       ),
+    );
+  }
+}
+
+/// Cuts the text, by whole characters, to at most [maxBytes] in UTF-8, so the
+/// field shows exactly what will be saved.
+class _Utf8ByteLimit extends TextInputFormatter {
+  const _Utf8ByteLimit(this.maxBytes);
+  final int maxBytes;
+
+  @override
+  TextEditingValue formatEditUpdate(
+    TextEditingValue oldValue,
+    TextEditingValue newValue,
+  ) {
+    if (utf8.encode(newValue.text).length <= maxBytes) return newValue;
+    final kept = StringBuffer();
+    var bytes = 0;
+    for (final c in newValue.text.characters) {
+      final size = utf8.encode(c).length;
+      if (bytes + size > maxBytes) break;
+      kept.write(c);
+      bytes += size;
+    }
+    final text = kept.toString();
+    return TextEditingValue(
+      text: text,
+      selection: TextSelection.collapsed(offset: text.length),
     );
   }
 }
