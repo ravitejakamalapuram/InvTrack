@@ -982,6 +982,7 @@ class NotificationService with NotificationPreferencesMixin {
     );
     if (!enabled) {
       await cancelActivationSequence();
+      await _investmentHandler.cancelAllFinishSetupReminders();
     }
   }
 

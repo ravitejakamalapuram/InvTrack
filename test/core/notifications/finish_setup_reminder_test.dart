@@ -2,6 +2,8 @@
 // later ("Finish setting up <name>"). The first cash flow, closing, archiving
 // or deleting the investment, or a sign-out removes it; a re-sync keeps it for
 // an investment that still has no cash flow; imports never get one.
+import 'dart:async';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:inv_tracker/core/notifications/notification_payload.dart';
 import 'package:inv_tracker/core/notifications/notification_service.dart';
@@ -181,6 +183,8 @@ void main() {
     });
 
     test('drops it when the investment is closed, archived or gone', () async {
+      // A tracked entry missing from the snapshot is kept for 10 minutes.
+      fakeNow = createdAt.add(const Duration(minutes: 11));
       for (final list in [
         [investment(id, status: InvestmentStatus.closed)],
         [investment(id, archived: true)],
@@ -212,6 +216,146 @@ void main() {
         investment(id),
       ], lastIncomeDates: const {});
       expect(pendingSetup(), hasLength(1));
+    });
+  });
+
+  group('serialised changes and the activation switch', () {
+    test(
+      'a sync held mid-loop does not lose a nudge scheduled meanwhile',
+      () async {
+        await schedule();
+        final hold = Completer<void>();
+        plugin.holdSchedules = hold;
+
+        final sync = service.rescheduleAllNotifications(
+          [investment(id)],
+          lastIncomeDates: const {},
+          investmentIdsWithCashFlows: const {},
+        );
+        await Future<void>.delayed(Duration.zero);
+        final scheduled = service.scheduleFinishSetupReminder(
+          investmentId: 'inv-other',
+          investmentName: 'Other FD',
+          createdAt: createdAt,
+        );
+        await Future<void>.delayed(Duration.zero);
+        hold.complete();
+        await Future.wait([sync, scheduled]);
+
+        final ids = pendingSetup().map((n) => n.id).toSet();
+        expect(ids, contains(NotificationIds.finishSetupReminder('inv-other')));
+        expect(ids, contains(NotificationIds.finishSetupReminder(id)));
+        // Still tracked: a later sync that knows about it keeps it.
+        plugin.scheduledNotifications.clear();
+        await service.rescheduleAllNotifications(
+          [investment(id), investment('inv-other')],
+          lastIncomeDates: const {},
+          investmentIdsWithCashFlows: const {},
+        );
+        expect(pendingSetup(), hasLength(2));
+      },
+    );
+
+    test(
+      'keeps a fresh entry missing from the snapshot, drops an old one',
+      () async {
+        await schedule();
+        fakeNow = createdAt.add(const Duration(minutes: 9));
+        await service.rescheduleAllNotifications(
+          <InvestmentEntity>[],
+          lastIncomeDates: const {},
+          investmentIdsWithCashFlows: const {},
+        );
+        expect(pendingSetup(), hasLength(1));
+        fakeNow = createdAt.add(const Duration(minutes: 11));
+        await service.rescheduleAllNotifications(
+          <InvestmentEntity>[],
+          lastIncomeDates: const {},
+          investmentIdsWithCashFlows: const {},
+        );
+        expect(pendingSetup(), isEmpty);
+      },
+    );
+
+    test(
+      'turning activation nudges off cancels them and forgets the map',
+      () async {
+        await schedule();
+        await service.setActivationNotificationsEnabled(false);
+        expect(pendingSetup(), isEmpty);
+        expect(
+          prefs.getString(NotificationPrefsKeys.finishSetupNudges),
+          isNull,
+        );
+      },
+    );
+
+    test(
+      'a sync while activation nudges are off cancels and forgets them',
+      () async {
+        await schedule();
+        await prefs.setBool(
+          NotificationPrefsKeys.activationNotificationsEnabled,
+          false,
+        );
+        await service.rescheduleAllNotifications(
+          [investment(id)],
+          lastIncomeDates: const {},
+          investmentIdsWithCashFlows: const {},
+        );
+        expect(pendingSetup(), isEmpty);
+        expect(
+          prefs.getString(NotificationPrefsKeys.finishSetupNudges),
+          isNull,
+        );
+      },
+    );
+
+    test('cancelling an untracked investment touches nothing', () async {
+      await service.cancelFinishSetupReminder('never-tracked');
+      expect(plugin.cancelledNotificationIds, isEmpty);
+    });
+
+    test(
+      'one entry failing to schedule does not stop the others or the save',
+      () async {
+        await schedule();
+        await service.scheduleFinishSetupReminder(
+          investmentId: 'inv-b',
+          investmentName: 'B FD',
+          createdAt: createdAt,
+        );
+        plugin.scheduledNotifications.clear();
+        plugin.failingScheduleIds.add(NotificationIds.finishSetupReminder(id));
+        await service.rescheduleAllNotifications(
+          [investment(id), investment('inv-b'), investment('inv-gone')],
+          lastIncomeDates: const {},
+          investmentIdsWithCashFlows: const {'inv-gone'},
+        );
+        expect(pendingSetup().map((n) => n.id), [
+          NotificationIds.finishSetupReminder('inv-b'),
+        ]);
+        // The failed one stays tracked for the next sync.
+        plugin.failingScheduleIds.clear();
+        await service.rescheduleAllNotifications(
+          [investment(id), investment('inv-b')],
+          lastIncomeDates: const {},
+          investmentIdsWithCashFlows: const {},
+        );
+        expect(pendingSetup(), hasLength(2));
+      },
+    );
+
+    test('a sync reschedules with the renamed investment name', () async {
+      await schedule();
+      await service.rescheduleAllNotifications(
+        [investment(id).copyWith(name: 'Renamed FD')],
+        lastIncomeDates: const {},
+        investmentIdsWithCashFlows: const {},
+      );
+      final n = pendingSetup().single;
+      expect(n.title, 'Finish setting up Renamed FD');
+      expect(n.body, contains('Renamed FD'));
     });
   });
 

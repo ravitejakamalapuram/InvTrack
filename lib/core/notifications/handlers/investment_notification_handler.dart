@@ -486,6 +486,34 @@ class InvestmentNotificationHandler with NotificationPreferencesMixin {
     }
   }
 
+  /// Tail of the queue that serialises every change to the finish-setup
+  /// state (the tracked map and its alarms), so a sync that is mid-loop cannot
+  /// overwrite a nudge scheduled meanwhile. [_finishSetupQueued] counts the
+  /// actions running or waiting; an action that finds the queue empty starts
+  /// at once, so an uncontended call costs no extra event-loop turns.
+  Future<void> _finishSetupLock = Future<void>.value();
+  int _finishSetupQueued = 0;
+
+  Future<T> _withFinishSetupLock<T>(Future<T> Function() action) {
+    final idle = _finishSetupQueued == 0;
+    _finishSetupQueued++;
+    final Future<T> result = idle
+        ? action()
+        : _finishSetupLock.then((_) => action());
+    final tail = result.then<void>((_) {}, onError: (Object _) {});
+    _finishSetupLock = tail;
+    tail.whenComplete(() => _finishSetupQueued--);
+    return result;
+  }
+
+  bool get _activationEnabled =>
+      _prefs.getBool(NotificationPrefsKeys.activationNotificationsEnabled) ??
+      true;
+
+  /// A tracked entry whose investment is missing from a sync snapshot is kept
+  /// when it was created this recently: the snapshot may predate it.
+  static const Duration _finishSetupFreshWindow = Duration(minutes: 10);
+
   /// Schedule the one nudge for an investment that was created without an
   /// amount: it fires at [createdAt] + 24 hours, and not at all when that
   /// time has passed or activation nudges are turned off. Only investments
@@ -496,18 +524,17 @@ class InvestmentNotificationHandler with NotificationPreferencesMixin {
     required DateTime createdAt,
   }) async {
     await ensureInitialized();
-    final tracked = _finishSetupTracked();
-    final fireAt = createdAt.add(finishSetupDelay);
-    final activationEnabled =
-        _prefs.getBool(NotificationPrefsKeys.activationNotificationsEnabled) ??
-        true;
-    if (!activationEnabled || !fireAt.isAfter(_clock())) {
-      await cancelFinishSetupReminder(investmentId);
-      return;
-    }
-    tracked[investmentId] = createdAt.millisecondsSinceEpoch;
-    await _saveFinishSetupTracked(tracked);
-    await _scheduleFinishSetup(investmentId, investmentName, fireAt);
+    await _withFinishSetupLock(() async {
+      final fireAt = createdAt.add(finishSetupDelay);
+      if (!_activationEnabled || !fireAt.isAfter(_clock())) {
+        await _cancelFinishSetupUnlocked(investmentId);
+        return;
+      }
+      final tracked = _finishSetupTracked();
+      tracked[investmentId] = createdAt.millisecondsSinceEpoch;
+      await _saveFinishSetupTracked(tracked);
+      await _scheduleFinishSetup(investmentId, investmentName, fireAt);
+    });
   }
 
   Future<void> _scheduleFinishSetup(
@@ -544,18 +571,38 @@ class InvestmentNotificationHandler with NotificationPreferencesMixin {
     );
   }
 
-  /// Cancel the nudge and forget the investment.
-  Future<void> cancelFinishSetupReminder(String investmentId) async {
-    await _plugin.cancel(id: NotificationIds.finishSetupReminder(investmentId));
+  /// Cancel the nudge and forget the investment. Does nothing for an
+  /// investment that is not tracked (the sync sweeps strays), so it never
+  /// allocates an id slot for one.
+  Future<void> cancelFinishSetupReminder(String investmentId) =>
+      _withFinishSetupLock(() => _cancelFinishSetupUnlocked(investmentId));
+
+  Future<void> _cancelFinishSetupUnlocked(String investmentId) async {
     final tracked = _finishSetupTracked();
-    if (tracked.remove(investmentId) != null) {
-      await _saveFinishSetupTracked(tracked);
-    }
+    if (!tracked.containsKey(investmentId)) return;
+    await _plugin.cancel(id: NotificationIds.finishSetupReminder(investmentId));
+    tracked.remove(investmentId);
+    await _saveFinishSetupTracked(tracked);
   }
 
   /// Forget every tracked nudge (their alarms are cancelled by the caller).
-  Future<void> forgetFinishSetupReminders() =>
-      _prefs.remove(NotificationPrefsKeys.finishSetupNudges);
+  Future<void> forgetFinishSetupReminders() => _withFinishSetupLock(
+    () => _prefs.remove(NotificationPrefsKeys.finishSetupNudges),
+  );
+
+  /// Cancel every finish-setup alarm and forget the tracked nudges.
+  Future<void> cancelAllFinishSetupReminders() =>
+      _withFinishSetupLock(_cancelAllFinishSetupUnlocked);
+
+  Future<void> _cancelAllFinishSetupUnlocked() async {
+    final pending = await _plugin.pendingNotificationRequests();
+    for (final request in pending) {
+      if (NotificationIds.isFinishSetupReminderId(request.id)) {
+        await _plugin.cancel(id: request.id);
+      }
+    }
+    await _prefs.remove(NotificationPrefsKeys.finishSetupNudges);
+  }
 
   // ============ Multi-Device Sync Support ============
 
@@ -666,39 +713,70 @@ class InvestmentNotificationHandler with NotificationPreferencesMixin {
   Future<void> _syncFinishSetupNudges(
     List<InvestmentEntity> investments,
     Set<String> withCashFlows,
-  ) async {
-    final tracked = _finishSetupTracked();
+  ) => _withFinishSetupLock(() async {
+    if (!_activationEnabled) {
+      await _cancelAllFinishSetupUnlocked();
+      return;
+    }
+    final snapshot = _finishSetupTracked();
     final byId = {for (final i in investments) i.id: i};
+    final now = _clock();
     final wanted = <int>{};
-    var changed = false;
-    for (final entry in tracked.entries.toList()) {
+    final dropped = <String>[];
+    for (final entry in snapshot.entries) {
+      final createdMs = entry.value;
       final investment = byId[entry.key];
+      final alarmId = NotificationIds.finishSetupReminder(entry.key);
+      if (investment == null) {
+        // Possibly created after the snapshot was taken: keep it for a while.
+        final age = now.difference(
+          DateTime.fromMillisecondsSinceEpoch(createdMs),
+        );
+        if (age < _finishSetupFreshWindow) {
+          wanted.add(alarmId);
+        } else {
+          dropped.add(entry.key);
+        }
+        continue;
+      }
       final stillNeeded =
-          investment != null &&
           investment.isOpen &&
           !investment.isArchived &&
           !withCashFlows.contains(entry.key);
       final fireAt = DateTime.fromMillisecondsSinceEpoch(
-        entry.value,
+        createdMs,
       ).add(finishSetupDelay);
-      if (stillNeeded && fireAt.isAfter(_clock())) {
-        wanted.add(NotificationIds.finishSetupReminder(entry.key));
-        await _scheduleFinishSetup(entry.key, investment.name, fireAt);
+      if (stillNeeded && fireAt.isAfter(now)) {
+        wanted.add(alarmId);
+        try {
+          await _scheduleFinishSetup(entry.key, investment.name, fireAt);
+        } catch (e) {
+          LoggerService.warn('Error scheduling finish-setup nudge', error: e);
+        }
       } else {
-        tracked.remove(entry.key);
-        changed = true;
+        dropped.add(entry.key);
       }
     }
-    if (changed) await _saveFinishSetupTracked(tracked);
 
+    // Re-read: only remove what this sync decided to drop.
+    final current = _finishSetupTracked();
+    if (dropped.any(current.containsKey)) {
+      dropped.forEach(current.remove);
+      await _saveFinishSetupTracked(current);
+    }
+
+    final trackedAlarmIds = {
+      for (final key in current.keys) NotificationIds.finishSetupReminder(key),
+    };
     final pending = await _plugin.pendingNotificationRequests();
     for (final request in pending) {
       if (NotificationIds.isFinishSetupReminderId(request.id) &&
-          !wanted.contains(request.id)) {
+          !wanted.contains(request.id) &&
+          !trackedAlarmIds.contains(request.id)) {
         await _plugin.cancel(id: request.id);
       }
     }
-  }
+  });
 
   // ============ Summary Notifications ============
 
