@@ -316,8 +316,8 @@ class CurrentValueCalculator {
   /// An investment holds nothing before its first cash flow or dated value.
   /// A closed one holds nothing from the day it was closed ([closedAt], or
   /// its last cash flow when that is missing), or from the day it was sold
-  /// when that is earlier: a last principal flow that is a RETURN, even when
-  /// the user marked it closed later. A pair cleared by an older app reads
+  /// or repaid when that is earlier (see [_soldOn]), even when the user
+  /// marked it closed later. A pair cleared by an older app reads
   /// as no value on every day, as it does for [valuationOf]. Until then a closed
   /// investment is valued as an open one. A held investment with no value
   /// that day is [DayValuationState.missing], never zero (money rule 4).
@@ -331,21 +331,13 @@ class CurrentValueCalculator {
   }) {
     final day = _dateOnly(on);
     DateTime? lastFlow;
-    DateTime? lastInvest;
-    DateTime? lastReturn;
+    final all = <CashFlowEntity>[];
     final flows = <CashFlowEntity>[];
     for (final cf in cashFlows) {
       if (cf.investmentId != investment.id) continue;
+      all.add(cf);
       final d = _dateOnly(cf.date);
       if (lastFlow == null || d.isAfter(lastFlow)) lastFlow = d;
-      if (cf.type == CashFlowType.invest &&
-          (lastInvest == null || d.isAfter(lastInvest))) {
-        lastInvest = d;
-      }
-      if (cf.type == CashFlowType.returnFlow &&
-          (lastReturn == null || d.isAfter(lastReturn))) {
-        lastReturn = d;
-      }
       if (!d.isAfter(day)) flows.add(cf);
     }
     final own = [
@@ -364,14 +356,7 @@ class CurrentValueCalculator {
     if (investment.isClosed) {
       final closedAt = investment.closedAt;
       var closeDay = closedAt == null ? lastFlow : _dateOnly(closedAt);
-      // Sold or repaid: the last principal flow is a RETURN, so the money
-      // was back on that day. When it is an INVEST (a written-off loan), the
-      // holding lasts until the investment was closed.
-      final soldOn =
-          lastReturn != null &&
-              (lastInvest == null || !lastReturn.isBefore(lastInvest))
-          ? lastReturn
-          : null;
+      final soldOn = _soldOn(investment, all);
       if (soldOn != null && (closeDay == null || soldOn.isBefore(closeDay))) {
         closeDay = soldOn;
       }
@@ -820,6 +805,38 @@ class CurrentValueCalculator {
       amount: math.max(0, winner.amount + _principalChange(later)),
       on: on,
     );
+  }
+
+  /// The day [investment] was sold or repaid, from its cash flows [flows]
+  /// (all dates), or null when they do not show one: the day of its last
+  /// INVEST or RETURN, when more came back than went in that day. A lending
+  /// type, carried at outstanding principal, is repaid only once all its
+  /// principal has come back; until then it is a write-off, held until it
+  /// was closed. A market type may be sold at a loss.
+  static DateTime? _soldOn(
+    InvestmentEntity investment,
+    List<CashFlowEntity> flows,
+  ) {
+    DateTime? last;
+    for (final cf in flows) {
+      if (!_isPrincipal(cf)) continue;
+      final d = _dateOnly(cf.date);
+      if (last == null || d.isAfter(last)) last = d;
+    }
+    if (last == null) return null;
+    final thatDay = [
+      for (final cf in flows)
+        if (_dateOnly(cf.date) == last) cf,
+    ];
+    // Money is compared to the paisa, so float noise cannot decide it.
+    if (FinancialCalculator.roundMoney(_principalChange(thatDay)) > 0) {
+      return null;
+    }
+    if (estimableTypes.contains(investment.type) &&
+        FinancialCalculator.roundMoney(_principalChange(flows)) > 0) {
+      return null;
+    }
+    return last;
   }
 
   static bool _hasManualValue(InvestmentEntity investment) {

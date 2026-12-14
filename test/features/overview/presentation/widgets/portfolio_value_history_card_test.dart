@@ -120,8 +120,8 @@ void main() {
     );
     expect(
       find.text(
-        '2 months have no value: an investment had no dated value then. '
-        'Add one from its value history to fill the gaps.',
+        '2 months have no value: an investment had no known value then. '
+        'Add or update its values to fill the gaps.',
       ),
       findsOneWidget,
     );
@@ -171,8 +171,8 @@ void main() {
     );
     expect(
       find.text(
-        '1 month has no value: an investment had no dated value then. '
-        'Add one from its value history to fill the gap.',
+        '1 month has no value: an investment had no known value then. '
+        'Add or update its value to fill the gap.',
       ),
       findsOneWidget,
     );

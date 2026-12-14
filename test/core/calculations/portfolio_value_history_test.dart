@@ -309,6 +309,42 @@ void main() {
     expect(points.map(_inr), [100000.0, 100000.0, 100000.0, 0.0]);
   });
 
+  InvestmentEntity closedOn(String id, InvestmentType type, DateTime day) =>
+      InvestmentEntity(
+        id: id,
+        name: id,
+        type: type,
+        status: InvestmentStatus.closed,
+        createdAt: DateTime(2024),
+        updatedAt: DateTime.utc(2026, 4, 15),
+        closedAt: day,
+        currency: 'INR',
+      );
+
+  test('a part-repaid loan written off is held until it closed', () {
+    final points = _build(
+      [closedOn('i1', InvestmentType.p2pLending, DateTime(2026, 4, 15))],
+      [
+        testFlow('i1', CashFlowType.invest, 100000, DateTime(2025, 12, 5)),
+        testFlow('i1', CashFlowType.returnFlow, 10000, DateTime(2026, 1, 5)),
+      ],
+    );
+    expect(points.map(_inr), [100000.0, 90000.0, 90000.0, 90000.0, 0.0]);
+    expect(points.map((p) => p.heldCount), [1, 1, 1, 1, 0]);
+  });
+
+  test('a rollover on one day is not a sale', () {
+    final points = _build(
+      [closedOn('i1', InvestmentType.p2pLending, DateTime(2026, 4, 15))],
+      [
+        testFlow('i1', CashFlowType.invest, 100000, DateTime(2026, 1, 10)),
+        testFlow('i1', CashFlowType.returnFlow, 100000, DateTime(2026, 2, 10)),
+        testFlow('i1', CashFlowType.invest, 100000, DateTime(2026, 2, 10)),
+      ],
+    );
+    expect(points.map(_inr), [100000.0, 100000.0, 100000.0, 0.0]);
+  });
+
   test('archived investments are left out (money rule 9)', () {
     final archived = testInvestment(
       'i1',

@@ -18,8 +18,8 @@ Value at each month end. It includes money you added.
       └──┴──┴──┴──┴──┴──┴──┴──┴──┴──┴──┴──
        Jan      Apr      Jul      Oct  Today
 
-ⓘ 2 months have no value: an investment had no dated value then.
-  Add one from its value history to fill the gap.
+ⓘ 2 months have no value: an investment had no known value then.
+  Add or update its values to fill the gaps.
 ⓘ Includes estimates for deposits and lending.
 ⓘ Other currencies at today’s rates.
 ⓘ Archived investments are not included.
@@ -31,6 +31,7 @@ Value at each month end. It includes money you added.
 - Touch a point: "31 Oct 2026 / ₹8,40,000" (or "Today / …"). A gap has no point to touch.
 - Notes appear only when they apply: gaps, estimates, more than one currency, archived investments. A month unknown only because an exchange rate is missing gets its own note ("a currency could not be converted"), since adding a value would not fill it.
 - Other currencies use one rate per currency, today's, for every point. The Overview's current value converts each value at its own date, so with foreign holdings the two can differ slightly; historical rates are #759.
+- A closed investment stops counting on the day it was sold or repaid in full. A loan written off (not repaid in full) counts at its outstanding principal until the day it was marked closed, because the app does not know the day it defaulted.
 - An open investment that has paid back its cost and has no value shows "so far" figures on the hero card (#954), but here it is a gap: its value is not known.
 - The card is hidden while there is nothing to draw (no holdings yet).
 
@@ -40,7 +41,7 @@ Value at each month end. It includes money you added.
 
 ## Screen reader
 
-- One label for the chart: "Portfolio value over time. 12 months. Today ₹12,40,000. 2 months have no value." The notes are read as text.
+- One label for the chart: "Portfolio value over time. 13 points. Latest: 12,40,000 rupees." The notes are read as text.
 
 ## Not in this card
 
