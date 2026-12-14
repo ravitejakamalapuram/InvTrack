@@ -194,6 +194,16 @@ void main() {
     expect(s.toMap()['maturities'], '2026-12-14,2027-02-01');
   });
 
+  test('sends every future maturity date, however many there are', () {
+    final s = _build(
+      investments: [
+        for (var d = 1; d <= 25; d++)
+          _inv('m$d', maturity: DateTime(2026, 12, 13).add(Duration(days: d))),
+      ],
+    );
+    expect(s.toMap()['maturities']!.split(',').length, 25);
+  });
+
   test('unavailable carries nothing', () {
     expect(HomeWidgetSnapshot.unavailable.toMap(), {'state': 'unavailable'});
   });

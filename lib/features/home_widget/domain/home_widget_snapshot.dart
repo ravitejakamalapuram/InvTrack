@@ -159,7 +159,7 @@ class HomeWidgetSnapshot {
       maturities: [
         for (final e in calendar.upcoming)
           if (e.kind == UpcomingEventKind.maturity) e.date,
-      ].take(maxStored * 2).toList(),
+      ],
       upcoming: [
         for (final e in events)
           HomeWidgetEvent(name: names[e.investmentId] ?? '', date: e.date),
