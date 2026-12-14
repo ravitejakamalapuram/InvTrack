@@ -38,7 +38,7 @@ Overview card (below the health score card; hidden until at least one open inves
 
 ```
 [ Held with                                                      > ]
-[   ⚠ HDFC Bank: deposits may be above the ₹5 lakh insured limit    ]
+[   ⚠ HDFC Bank: deposits may be above the ₹5 lakh insured limit, if it is a bank ]
 ```
 
 or, with nothing above the limit:

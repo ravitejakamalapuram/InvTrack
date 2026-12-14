@@ -223,7 +223,7 @@ void main() {
     ) async {
       await _pump(tester, const HeldWithCard(), _exposure());
       expect(
-        find.text('HDFC Bank: deposits may be above the ₹5 lakh insured limit'),
+        find.text('HDFC Bank: deposits may be above the ₹5 lakh insured limit, if it is a bank'),
         findsOne,
       );
       await tester.tap(find.byType(HeldWithCard));
@@ -269,7 +269,7 @@ void main() {
       await _pump(tester, const HeldWithCard(), e);
       expect(
         find.text(
-          '2 banks or platforms may have deposits above the ₹5 lakh insured limit',
+          '2 banks or platforms may have deposits above the ₹5 lakh insured limit, if they are banks',
         ),
         findsOne,
       );
