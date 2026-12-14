@@ -101,13 +101,15 @@ class ZipImportNotifier extends Notifier<AsyncValue<ZipImportResult?>> {
     state = const AsyncValue.data(null);
   }
 
-  /// The checks the import makes first (a readable ZIP with metadata.json).
+  /// The checks the import makes first (a readable ZIP with metadata.json and
+  /// cashflows.csv).
   static bool _looksImportable(Uint8List zipBytes) {
     try {
-      return ZipDecoder()
-              .decodeBytes(zipBytes, verify: true)
-              .findFile('metadata.json') !=
-          null;
+      final archive = ZipDecoder().decodeBytes(zipBytes, verify: true);
+      // The exporter always writes both; the import rejects a ZIP without
+      // either before it changes anything.
+      return archive.findFile('metadata.json') != null &&
+          archive.findFile('cashflows.csv') != null;
     } catch (_) {
       return false;
     }

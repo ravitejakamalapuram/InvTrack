@@ -7,6 +7,7 @@ import 'package:inv_tracker/features/auth/presentation/providers/auth_provider.d
 import 'package:inv_tracker/features/settings/data/providers/data_import_provider.dart';
 import 'package:inv_tracker/features/settings/data/providers/safety_snapshot_provider.dart';
 import 'package:inv_tracker/features/settings/data/services/data_import_service.dart';
+import 'package:inv_tracker/features/settings/data/services/safety_snapshot_service.dart';
 import 'package:inv_tracker/features/settings/data/services/safety_snapshot_store.dart';
 import 'package:inv_tracker/features/settings/presentation/utils/import_error_text.dart';
 import 'package:inv_tracker/l10n/generated/app_localizations.dart';
@@ -55,10 +56,11 @@ class _RestorePreviousVersionScreenState
       // Save the current data first, without pruning, so a restore that fails
       // halfway cannot push out the copy being restored. If that copy cannot
       // be saved the restore does not start: it would be the only way back.
+      // An empty account has nothing to protect, so it restores freely.
       final saved = await ref
           .read(safetySnapshotServiceProvider)
           ?.capture(SafetySnapshotReason.replaceImport, prune: false);
-      if (saved != true) {
+      if (saved == null || saved == SnapshotOutcome.failed) {
         if (mounted) {
           AppFeedback.showError(context, l10n.restoreSnapshotNoSafetyCopy);
         }
@@ -88,8 +90,11 @@ class _RestorePreviousVersionScreenState
     } catch (_) {
       if (mounted) AppFeedback.showError(context, l10n.restoreSnapshotFailed);
     } finally {
-      ref.invalidate(safetySnapshotsProvider);
-      if (mounted) setState(() => _restoring = false);
+      // The screen may have been closed while the restore ran.
+      if (mounted) {
+        ref.invalidate(safetySnapshotsProvider);
+        setState(() => _restoring = false);
+      }
     }
   }
 
@@ -107,7 +112,18 @@ class _RestorePreviousVersionScreenState
       ),
       body: snapshots.when(
         loading: () => const Center(child: CircularProgressIndicator()),
-        error: (_, _) => Center(child: Text(l10n.restoreSnapshotFailed)),
+        error: (_, _) => Center(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(l10n.restoreSnapshotFailed),
+              TextButton(
+                onPressed: () => ref.invalidate(safetySnapshotsProvider),
+                child: Text(l10n.retry),
+              ),
+            ],
+          ),
+        ),
         data: (items) => ListView(
           padding: EdgeInsets.all(AppSpacing.md),
           children: [

@@ -36,7 +36,7 @@ void main() {
       () async => _export(),
     ).capture(SafetySnapshotReason.replaceImport);
 
-    expect(taken, isTrue);
+    expect(taken, equals(SnapshotOutcome.saved));
     final saved = await store.list(ownerId: 'uidA');
     expect(saved.single.reason, SafetySnapshotReason.replaceImport);
   });
@@ -46,7 +46,7 @@ void main() {
       () async => _export(investments: 0, goals: 0),
     ).capture(SafetySnapshotReason.replaceImport);
 
-    expect(taken, isFalse);
+    expect(taken, equals(SnapshotOutcome.nothingToSave));
     expect(await store.list(ownerId: 'uidA'), isEmpty);
   });
 
@@ -55,17 +55,17 @@ void main() {
       () async => _export(investments: 0, goals: 1),
     ).capture(SafetySnapshotReason.replaceImport);
 
-    expect(taken, isTrue);
+    expect(taken, equals(SnapshotOutcome.saved));
   });
 
   test(
-    'a failed export does not stop the action; capture returns false',
+    'a failed export does not stop the action; capture reports a failure',
     () async {
       final taken = await service(
         () async => throw StateError('offline'),
       ).capture(SafetySnapshotReason.replaceImport);
 
-      expect(taken, isFalse);
+      expect(taken, equals(SnapshotOutcome.failed));
       expect(await store.list(ownerId: 'uidA'), isEmpty);
     },
   );
@@ -77,7 +77,7 @@ void main() {
       () async => _export(),
     ).capture(SafetySnapshotReason.replaceImport);
 
-    expect(taken, isFalse);
+    expect(taken, equals(SnapshotOutcome.failed));
   });
 
   test(
@@ -110,6 +110,6 @@ void main() {
       export: () => Completer<ZipExport>().future,
       captureTimeout: const Duration(milliseconds: 20),
     ).capture(SafetySnapshotReason.replaceImport);
-    expect(taken, isFalse);
+    expect(taken, equals(SnapshotOutcome.failed));
   });
 }

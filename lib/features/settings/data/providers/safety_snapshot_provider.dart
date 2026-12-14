@@ -24,7 +24,9 @@ final safetySnapshotServiceProvider = Provider<SafetySnapshotService?>((ref) {
 /// The signed-in account's snapshots, newest first.
 final safetySnapshotsProvider =
     FutureProvider.autoDispose<List<SafetySnapshot>>((ref) async {
-      final user = ref.watch(authStateProvider).value;
+      // Wait for sign-in to resolve: an empty list means "no copies", not
+      // "not known yet" (a failed sign-in state surfaces as the error state).
+      final user = await ref.watch(authStateProvider.future);
       if (user == null) return const [];
       return ref.watch(safetySnapshotStoreProvider).list(ownerId: user.id);
     });
