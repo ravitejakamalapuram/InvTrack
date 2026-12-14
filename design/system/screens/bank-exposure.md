@@ -6,7 +6,8 @@ Text mock of a new read-only screen at `/held-with`, plus a one-line card on Ove
 <  Held with
 Open investments by the bank or platform you entered, at current value.
 
-[ ⚠ 1 bank is above the ₹5 lakh insured limit                         ]
+[ ⚠ Fixed deposits at 1 bank or platform are above the ₹5 lakh       ]
+[   insured limit, if it is a bank                                     ]
 [   DICGC insures up to ₹5 lakh per depositor in each bank, interest   ]
 [   included. Money above that is not insured.                          ]
 
@@ -37,7 +38,7 @@ Overview card (below the health score card; hidden until at least one open inves
 
 ```
 [ Held with                                                      > ]
-[   ⚠ HDFC Bank: deposits above the ₹5 lakh insured limit          ]
+[   ⚠ HDFC Bank: deposits may be above the ₹5 lakh insured limit    ]
 ```
 
 or, with nothing above the limit:
@@ -57,3 +58,4 @@ Rules:
 - Privacy mode masks every amount, including spoken labels, and hides the ₹5 lakh warning everywhere (banner, group line, amber bar, Overview card): "above ₹5 lakh" would tell an onlooker how much is held. Percentages stay.
 - Nothing is sent to Analytics except the screen view (`held_with`). Bank and platform names never leave the device.
 - Read-only: tapping an investment opens it. Nothing is created or changed here.
+- Help & FAQ has a "Where can I see how much I hold with each bank?" entry under tracking returns.

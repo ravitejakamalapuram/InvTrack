@@ -21,7 +21,10 @@ class HeldWithCard extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     // Loading and error show nothing: the card is only a shortcut, and the
     // screen itself shows the error with a retry.
-    final data = ref.watch(heldWithExposureProvider).asData?.value;
+    final data = switch (ref.watch(heldWithExposureProvider)) {
+      AsyncData(:final value) => value,
+      AsyncLoading() || AsyncError() => null,
+    };
     if (data == null || !data.hasNamedGroup) return const SizedBox.shrink();
 
     final l10n = AppLocalizations.of(context);

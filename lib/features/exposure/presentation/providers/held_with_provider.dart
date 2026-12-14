@@ -65,6 +65,6 @@ final heldWithExposureProvider = Provider<AsyncValue<HeldWithExposure>>((ref) {
 });
 
 /// How many archived investments the screen leaves out (money rule 9).
-final heldWithArchivedCountProvider = Provider<int>(
-  (ref) => ref.watch(archivedInvestmentsProvider).value?.length ?? 0,
+final heldWithArchivedCountProvider = Provider<AsyncValue<int>>(
+  (ref) => ref.watch(archivedInvestmentsProvider).whenData((a) => a.length),
 );

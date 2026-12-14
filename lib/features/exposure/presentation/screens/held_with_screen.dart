@@ -30,6 +30,12 @@ class HeldWithScreen extends ConsumerWidget {
     final l10n = AppLocalizations.of(context);
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final exposure = ref.watch(heldWithExposureProvider);
+    // Log a failure once when it happens, not on every rebuild.
+    ref.listen(heldWithExposureProvider, (previous, next) {
+      if (next.hasError && !(previous?.hasError ?? false)) {
+        LoggerService.warn('Held with failed to load', error: next.error);
+      }
+    });
 
     return Scaffold(
       appBar: AppBar(
@@ -55,18 +61,15 @@ class HeldWithScreen extends ConsumerWidget {
       ),
       body: exposure.when(
         loading: () => const Center(child: CircularProgressIndicator()),
-        error: (error, _) {
-          LoggerService.warn('Held with failed to load', error: error);
+        error: (_, _) {
           return EmptyStateWidget(
             icon: Icons.cloud_off_rounded,
             title: l10n.heldWithLoadError,
             message: l10n.pleaseTryAgain,
             actionLabel: l10n.retry,
             actionIcon: Icons.refresh_rounded,
-            onAction: () {
-              ref.invalidate(allInvestmentsProvider);
-              ref.invalidate(allCashFlowsStreamProvider);
-            },
+            // Restarts investments, cash flows and valuations together.
+            onAction: () => reloadPortfolio(ref),
           );
         },
         data: (data) => data.groups.isEmpty
@@ -92,7 +95,9 @@ class _HeldWithList extends ConsumerWidget {
     final muted = isDark
         ? AppColors.textSecondaryDark
         : AppColors.textSecondaryLight;
-    final archived = ref.watch(heldWithArchivedCountProvider);
+    // The note is optional: while the archived list loads, or if it fails,
+    // it is left out rather than read as none archived.
+    final archived = ref.watch(heldWithArchivedCountProvider).asData?.value;
     // Privacy mode hides the warning too: "above ₹5 lakh" tells an onlooker
     // how much is held (owner decision on #1288).
     final isPrivate = ref.watch(privacyModeProvider);
@@ -116,7 +121,7 @@ class _HeldWithList extends ConsumerWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            if (archived > 0)
+            if (archived != null && archived > 0)
               Text(
                 l10n.heldWithArchivedNote,
                 style: AppTypography.small.copyWith(color: muted),
@@ -145,6 +150,15 @@ class _HeldWithList extends ConsumerWidget {
     );
   }
 }
+
+/// [amount] in rupees, with paise only when it has some, so a small excess
+/// such as ₹0.01 never reads as ₹0.
+String _inr(double amount) => formatCurrency(
+  amount,
+  '₹',
+  'en_IN',
+  decimalDigits: (amount - amount.roundToDouble()).abs() >= 0.005 ? 2 : 0,
+);
 
 Color _warningText(bool isDark) =>
     isDark ? AppColors.warningDark : AppColors.warningTextLight;
@@ -297,8 +311,8 @@ class _GroupCard extends ConsumerWidget {
                       // The rule is in INR, so these are too, whatever
                       // the base currency.
                       l10n.heldWithGroupAboveCover(
-                        formatCurrency(group.insuredDepositTotal, '₹', 'en_IN'),
-                        formatCurrency(group.amountAboveCover!, '₹', 'en_IN'),
+                        _inr(group.insuredDepositTotal),
+                        _inr(group.amountAboveCover!),
                       ),
                       style: AppTypography.small.copyWith(
                         color: _warningText(isDark),
@@ -356,12 +370,15 @@ class _HoldingRow extends ConsumerWidget {
             locale: ref.watch(currencyLocaleProvider),
           );
 
+    void open() => context.push('/investments/${holding.investment.id}');
+
     return Semantics(
       button: true,
       label: l10n.heldWithRowSemantics(name, spokenValue),
       excludeSemantics: true,
+      onTap: open,
       child: InkWell(
-        onTap: () => context.push('/investments/${holding.investment.id}'),
+        onTap: open,
         borderRadius: BorderRadius.circular(8),
         child: ConstrainedBox(
           constraints: const BoxConstraints(minHeight: 48),

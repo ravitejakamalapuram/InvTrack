@@ -58,6 +58,7 @@ Future<void> _pump(
   bool privacy = false,
   int archived = 0,
   String currency = 'INR',
+  AsyncValue<int>? archivedAsync,
 }) async {
   // Tall enough for every group: the list builds rows lazily.
   tester.view.physicalSize = const Size(1080, 4800);
@@ -85,7 +86,9 @@ Future<void> _pump(
         privacyModeProvider.overrideWith(() => _Privacy(privacy)),
         currencyCodeProvider.overrideWithValue(currency),
         heldWithExposureProvider.overrideWithValue(AsyncData(exposure)),
-        heldWithArchivedCountProvider.overrideWithValue(archived),
+        heldWithArchivedCountProvider.overrideWithValue(
+          archivedAsync ?? AsyncData(archived),
+        ),
       ],
       child: MaterialApp.router(
         routerConfig: router,
@@ -105,7 +108,13 @@ void main() {
       final semantics = tester.ensureSemantics();
       await _pump(tester, const HeldWithScreen(), _exposure(), archived: 2);
 
-      expect(find.text('1 bank is above the ₹5 lakh insured limit'), findsOne);
+      expect(
+        find.text(
+          'Fixed deposits at 1 bank or platform are above the ₹5 lakh insured '
+          'limit, if it is a bank',
+        ),
+        findsOne,
+      );
       expect(find.text('HDFC Bank'), findsOne);
       expect(find.text('₹6,40,210'), findsWidgets);
       expect(
@@ -171,6 +180,37 @@ void main() {
       expect(find.text('detail c'), findsOne);
     });
 
+    testWidgets('a screen reader can open an investment row', (tester) async {
+      final semantics = tester.ensureSemantics();
+      await _pump(tester, const HeldWithScreen(), _exposure());
+      tester.semantics.tap(find.semantics.byLabel(RegExp(r'^P2P pool, ')));
+      await tester.pumpAndSettle();
+      expect(find.text('detail c'), findsOne);
+      semantics.dispose();
+    });
+
+    testWidgets('a one-paisa excess shows its paise, never ₹0', (tester) async {
+      final e = HeldWithExposureBuilder.build(
+        investments: [_inv('a', 'FD', platform: 'SBI')],
+        valuesInBase: {'a': 500000.01},
+        valuesInInr: {'a': 500000.01},
+      );
+      await _pump(tester, const HeldWithScreen(), e);
+      expect(find.textContaining('₹0.01 above the ₹5 lakh cover'), findsOne);
+    });
+
+    testWidgets('no archived note while the archived list is loading', (
+      tester,
+    ) async {
+      await _pump(
+        tester,
+        const HeldWithScreen(),
+        _exposure(),
+        archivedAsync: const AsyncLoading(),
+      );
+      expect(find.text('Archived investments are not included.'), findsNothing);
+    });
+
     testWidgets('empty state with nothing open', (tester) async {
       await _pump(tester, const HeldWithScreen(), HeldWithExposure.empty);
       expect(find.text('Nothing held yet'), findsOne);
@@ -183,7 +223,7 @@ void main() {
     ) async {
       await _pump(tester, const HeldWithCard(), _exposure());
       expect(
-        find.text('HDFC Bank: deposits above the ₹5 lakh insured limit'),
+        find.text('HDFC Bank: deposits may be above the ₹5 lakh insured limit'),
         findsOne,
       );
       await tester.tap(find.byType(HeldWithCard));
@@ -228,7 +268,9 @@ void main() {
       );
       await _pump(tester, const HeldWithCard(), e);
       expect(
-        find.text('2 banks have deposits above the ₹5 lakh insured limit'),
+        find.text(
+          '2 banks or platforms may have deposits above the ₹5 lakh insured limit',
+        ),
         findsOne,
       );
     });
