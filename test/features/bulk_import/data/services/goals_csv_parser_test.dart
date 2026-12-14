@@ -244,10 +244,18 @@ void _goalDateTests() {
       },
     );
 
-    test('a year before 1950 is rejected on import', () {
-      final csv =
-          'Name,Type,Target Amount,Target Date\nG,targetAmount,100,Dec-203';
-      expect(GoalsCsvParser.parseString(csv).validRows, 0);
+    test('a year before 1950 is rejected on import, 1950 is accepted', () {
+      ParsedGoalsResult read(String date, {bool backup = false}) =>
+          GoalsCsvParser.parseString(
+            'Name,Type,Target Amount,Target Date\n'
+            'G,targetAmount,100,$date',
+            fromBackup: backup,
+          );
+      final early = read('1949-12-01');
+      expect(early.validRows, 0);
+      expect(early.errors.single, contains('before 1950'));
+      expect(read('1950-01-01').validRows, 1);
+      expect(read('1949-12-01', backup: true).validRows, 1);
     });
 
     test('one column is read one way: a 25/03 row makes 05/03 day-first', () {

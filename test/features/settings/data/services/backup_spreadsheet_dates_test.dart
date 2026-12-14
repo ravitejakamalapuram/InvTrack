@@ -88,4 +88,33 @@ void main() {
       expect(sgb.currentValue, 1500);
     });
   });
+
+  test(
+    'an unnamed value row with an ambiguous date does not damage the file',
+    () async {
+      final zip = Archive();
+      void add(String name, String content) {
+        final data = utf8.encode(content);
+        zip.addFile(ArchiveFile(name, data.length, data));
+      }
+
+      add('metadata.json', jsonEncode({'version': '1.0', 'documents': []}));
+      add(
+        'cashflows.csv',
+        '${cashflowHeader}2026-10-01,SGB 2031,INVEST,100000,INR,,gold,open\n',
+      );
+      add(
+        'valuations.csv',
+        'Investment Name,Archived,Date,Value,Currency\n,false,01/02/2026,1500,INR\n',
+      );
+      final result = await importService.importFromZip(
+        Uint8List.fromList(ZipEncoder().encode(zip)!),
+        ImportStrategy.replace,
+        baseCurrency: 'INR',
+      );
+
+      expect(result.errors, isEmpty);
+      expect(result.investmentsImported, 1);
+    },
+  );
 }

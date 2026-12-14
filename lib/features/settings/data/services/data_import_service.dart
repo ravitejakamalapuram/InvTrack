@@ -1113,7 +1113,7 @@ class DataImportService {
         for (var i = 1; i < rows.length; i++)
           dateCol < rows[i].length ? rows[i][dateCol].toString() : '',
       ],
-      onUndecided: () => rowWarnings.add(
+      onUndecided: () => orderWarnings.add(
         'Dates in valuations.csv could be day-first or month-first; '
         'read as day-first',
       ),
