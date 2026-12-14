@@ -1014,20 +1014,28 @@ class InvestmentNotifier extends Notifier<AsyncValue<void>> {
       // platform). From a source at another institution only the nominee and
       // the papers come along: its account must not show under this one (it
       // is kept in the notes below instead).
-      HandoverDetails? mergedHandover() {
-        String? key(String? p) {
-          final t = p?.trim().toLowerCase();
-          return t == null || t.isEmpty ? null : t;
-        }
+      String? placeKey(String? p) {
+        final t = p?.trim().toLowerCase();
+        return t == null || t.isEmpty ? null : t;
+      }
 
-        final target = key(mergedPlatform);
-        for (final inv in toMerge) {
-          final place = key(inv.platform);
-          if (inv.handover != null &&
-              (place == null || target == null || place == target)) {
-            return inv.handover;
-          }
+      bool samePlace(String? platform) {
+        final place = placeKey(platform);
+        final target = placeKey(mergedPlatform);
+        return place == null || target == null || place == target;
+      }
+
+      // The source whose details the merged investment takes as its own.
+      InvestmentEntity? handoverSource;
+      for (final inv in toMerge) {
+        if (inv.handover != null && samePlace(inv.platform)) {
+          handoverSource = inv;
+          break;
         }
+      }
+
+      HandoverDetails? mergedHandover() {
+        if (handoverSource != null) return handoverSource.handover;
         final other = firstSet((i) => i.handover);
         if (other == null) return null;
         final kept = HandoverDetails(
@@ -1044,19 +1052,32 @@ class InvestmentNotifier extends Notifier<AsyncValue<void>> {
       var mergedNotes = 'Merged from: ${toMerge.map((i) => i.name).join(', ')}';
       for (final inv in toMerge) {
         final d = inv.handover;
-        if (d == null || identical(d, handover) || d == handover) continue;
+        // Skip only the details the merged investment already carries as
+        // its own: the chosen source's, or the same ones at that place.
+        if (d == null ||
+            identical(inv, handoverSource) ||
+            (d == handover && samePlace(inv.platform))) {
+          continue;
+        }
         final parts = [
           if (d.accountLast4 != null) 'account ending ${d.accountLast4}',
           if (d.contact != null) 'contact ${d.contact}',
         ];
         if (parts.isEmpty) continue;
         final place = inv.platform?.trim();
-        final line =
+        final head =
             '\nFamily details from ${inv.name}'
-            '${place == null || place.isEmpty ? '' : ' ($place)'}: '
-            '${parts.join('; ')}';
-        if (utf8.encode(mergedNotes + line).length <= 2000) {
-          mergedNotes += line;
+            '${place == null || place.isEmpty ? '' : ' ($place)'}: ';
+        // A long contact is the first thing to go when the notes are full;
+        // the account ending is short and is kept.
+        for (final line in [
+          '$head${parts.join('; ')}',
+          if (d.accountLast4 != null) '${head}account ending ${d.accountLast4}',
+        ]) {
+          if (utf8.encode(mergedNotes + line).length <= 2000) {
+            mergedNotes += line;
+            break;
+          }
         }
       }
 

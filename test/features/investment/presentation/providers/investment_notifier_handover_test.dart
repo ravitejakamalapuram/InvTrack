@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:inv_tracker/core/analytics/analytics_service.dart';
@@ -154,5 +156,61 @@ void main() {
     await repo.setHandoverDetails(second.id, details);
     await notifier().mergeInvestments([first.id, second.id], 'Both');
     expect(repo.investments.single.handover, details);
+  });
+
+  test(
+    'the same details at two institutions are kept for the other one',
+    () async {
+      final bankA = await notifier().addInvestment(
+        name: 'At Bank A',
+        type: InvestmentType.fixedDeposit,
+        currency: 'INR',
+        platform: 'Bank A',
+      );
+      final bankB = await notifier().addInvestment(
+        name: 'At Bank B',
+        type: InvestmentType.fixedDeposit,
+        currency: 'INR',
+        platform: 'Bank B',
+      );
+      await repo.setHandoverDetails(bankA.id, details);
+      await repo.setHandoverDetails(bankB.id, details);
+      await notifier().mergeInvestments([bankA.id, bankB.id], 'Both');
+      final merged = repo.investments.single;
+      expect(merged.handover, details);
+      expect(
+        merged.notes,
+        contains('Family details from At Bank B (Bank B): account ending 9012'),
+      );
+    },
+  );
+
+  test('with full notes a long contact gives way, the account stays', () async {
+    final ids = <String>[];
+    for (final bank in ['Bank A', 'Bank B', 'Bank C', 'Bank D']) {
+      final inv = await notifier().addInvestment(
+        name: 'At $bank',
+        type: InvestmentType.fixedDeposit,
+        currency: 'INR',
+        platform: bank,
+      );
+      ids.add(inv.id);
+      await repo.setHandoverDetails(
+        inv.id,
+        HandoverDetails(
+          accountLast4: bank.substring(5) * 4,
+          contact: '€' * HandoverDetails.maxTextLength, // 600 bytes
+        ),
+      );
+    }
+    await notifier().mergeInvestments(ids, 'All');
+    final notes = repo.investments.single.notes!;
+    expect(utf8.encode(notes).length, lessThanOrEqualTo(2000));
+    for (final last4 in ['BBBB', 'CCCC', 'DDDD']) {
+      expect(notes, contains('account ending $last4'));
+    }
+    // Three contacts do not fit: the last source keeps its account only.
+    expect(notes, contains('account ending DDDD'));
+    expect(notes, isNot(contains('account ending DDDD; contact')));
   });
 }
