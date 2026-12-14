@@ -379,7 +379,7 @@ class _CsvParserSession {
     final columns = _mapColumns(header);
     String cell(String key) =>
         columns[key] == null ? '' : _getValue(values, columns[key]!);
-    return _dates.read(cell('date'), allowCompact: false) != null &&
+    return _dates.read(cell('date'), strict: true) != null &&
         cell('investment').isNotEmpty &&
         _parseType(cell('type')) != null &&
         cell('amount').isNotEmpty;
