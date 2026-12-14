@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:inv_tracker/core/error/error_handler.dart';
 import 'package:inv_tracker/core/utils/app_feedback.dart';
 import 'package:inv_tracker/core/theme/app_spacing.dart';
 import 'package:inv_tracker/core/theme/app_typography.dart';
@@ -87,7 +88,9 @@ class _RestorePreviousVersionScreenState
       } else {
         AppFeedback.showSuccess(context, l10n.restoreSnapshotDone);
       }
-    } catch (_) {
+    } catch (e, st) {
+      // Logged (type only, no data); the person sees the localized message.
+      ErrorHandler.handle(e, st, showFeedback: false);
       if (mounted) AppFeedback.showError(context, l10n.restoreSnapshotFailed);
     } finally {
       // The screen may have been closed while the restore ran.
