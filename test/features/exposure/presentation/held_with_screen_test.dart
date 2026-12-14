@@ -8,7 +8,6 @@ import 'package:inv_tracker/features/exposure/domain/held_with_exposure.dart';
 import 'package:inv_tracker/features/exposure/presentation/providers/held_with_provider.dart';
 import 'package:inv_tracker/features/exposure/presentation/screens/held_with_screen.dart';
 import 'package:inv_tracker/features/exposure/presentation/widgets/held_with_card.dart';
-import 'package:inv_tracker/features/investment/domain/entities/investment_entity.dart';
 import 'package:inv_tracker/features/investment/domain/entities/investment_valuation_snapshot.dart';
 import 'package:inv_tracker/features/investment/presentation/providers/investment_providers.dart';
 import 'package:inv_tracker/l10n/generated/app_localizations.dart';
