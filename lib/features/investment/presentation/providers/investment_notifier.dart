@@ -729,6 +729,11 @@ class InvestmentNotifier extends Notifier<AsyncValue<void>> {
       final moved = await ref
           .read(investmentRepositoryProvider)
           .bulkMoveToBin(investmentIds);
+      if (moved > 0) {
+        ref
+            .read(analyticsServiceProvider)
+            .logInvestmentDeleted(investmentType: 'multiple');
+      }
       _invalidateAll();
       state = const AsyncValue.data(null);
       return moved;
@@ -738,18 +743,28 @@ class InvestmentNotifier extends Notifier<AsyncValue<void>> {
     }
   }
 
-  /// Takes an investment out of the bin, back to where it was.
-  Future<void> restoreDeleted(String id) async {
+  /// Takes an investment out of the bin, back to where it was. Returns where
+  /// it went, so the screen can say so (or that it was already gone).
+  Future<RestoreOutcome> restoreDeleted(String id) async {
     state = const AsyncValue.loading();
     try {
       final repo = ref.read(investmentRepositoryProvider);
       final investment = await repo.getArchivedInvestmentById(id);
-      final toActive = await repo.restoreDeletedInvestment(id);
-      if (investment != null && toActive) {
+      final outcome = await repo.restoreDeletedInvestment(id);
+      if (investment != null && outcome == RestoreOutcome.active) {
         await _syncReminders(investment.copyWith(isArchived: false));
+      }
+      if (investment != null && outcome != RestoreOutcome.notFound) {
+        ref
+            .read(analyticsServiceProvider)
+            .logInvestmentRestoredFromBin(
+              investmentType: investment.type.name,
+              toArchive: outcome == RestoreOutcome.archive,
+            );
       }
       _invalidateAll();
       state = const AsyncValue.data(null);
+      return outcome;
     } catch (e, st) {
       state = AsyncValue.error(e, st);
       rethrow;
@@ -765,6 +780,9 @@ class InvestmentNotifier extends Notifier<AsyncValue<void>> {
           .purgeExpiredDeletedInvestments(DateTime.now());
       if (purged.isEmpty) return;
       await _deleteDocumentFiles(purged);
+      ref
+          .read(analyticsServiceProvider)
+          .logInvestmentsPurged(count: purged.length);
       _invalidateAll();
     } catch (_) {
       LoggerService.warn('Could not purge the recently deleted bin');
@@ -787,7 +805,7 @@ class InvestmentNotifier extends Notifier<AsyncValue<void>> {
       if (investment != null) {
         ref
             .read(analyticsServiceProvider)
-            .logInvestmentDeleted(investmentType: investment.type.name);
+            .logInvestmentDeletedForever(investmentType: investment.type.name);
       }
 
       _invalidateAll();

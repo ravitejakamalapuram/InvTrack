@@ -279,6 +279,38 @@ class FakeAnalyticsService implements AnalyticsService {
   }
 
   @override
+  Future<void> logInvestmentDeletedForever({
+    required String investmentType,
+  }) async {
+    await logEvent(
+      name: AnalyticsEvents.investmentDeletedForever,
+      parameters: {'investment_type': investmentType},
+    );
+  }
+
+  @override
+  Future<void> logInvestmentRestoredFromBin({
+    required String investmentType,
+    required bool toArchive,
+  }) async {
+    await logEvent(
+      name: AnalyticsEvents.investmentRestoredFromBin,
+      parameters: {
+        'investment_type': investmentType,
+        'to_archive': toArchive ? 1 : 0,
+      },
+    );
+  }
+
+  @override
+  Future<void> logInvestmentsPurged({required int count}) async {
+    await logEvent(
+      name: AnalyticsEvents.investmentsPurged,
+      parameters: {'count': count},
+    );
+  }
+
+  @override
   Future<void> logInvestmentDeleted({required String investmentType}) async {
     await logEvent(
       name: AnalyticsEvents.investmentDeleted,

@@ -10,6 +10,7 @@ import 'package:inv_tracker/core/widgets/empty_state_widget.dart';
 import 'package:inv_tracker/core/widgets/glass_card.dart';
 import 'package:inv_tracker/core/widgets/tonal_icon_action.dart';
 import 'package:inv_tracker/features/investment/domain/entities/investment_entity.dart';
+import 'package:inv_tracker/features/investment/domain/repositories/investment_repository.dart';
 import 'package:inv_tracker/features/investment/presentation/providers/investment_notifier.dart';
 import 'package:inv_tracker/features/investment/presentation/providers/investment_providers.dart';
 import 'package:inv_tracker/l10n/generated/app_localizations.dart';
@@ -161,10 +162,18 @@ class _DeletedRow extends ConsumerWidget {
     final l10n = AppLocalizations.of(context);
     final messenger = ScaffoldMessenger.of(context);
     try {
-      await ref
+      final outcome = await ref
           .read(investmentNotifierProvider.notifier)
           .restoreDeleted(item.id);
-      messenger.showSnackBar(SnackBar(content: Text(l10n.investmentRestored)));
+      messenger.showSnackBar(
+        SnackBar(
+          content: Text(switch (outcome) {
+            RestoreOutcome.active => l10n.investmentRestored,
+            RestoreOutcome.archive => l10n.restoredToArchive,
+            RestoreOutcome.notFound => l10n.restoreDeletedGone,
+          }),
+        ),
+      );
     } catch (_) {
       messenger.showSnackBar(
         SnackBar(content: Text(l10n.restoreDeletedFailed)),

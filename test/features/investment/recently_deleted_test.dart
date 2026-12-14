@@ -2,6 +2,7 @@
 // deleted, stays 30 days, can be restored, and is purged afterwards.
 import 'package:flutter_test/flutter_test.dart';
 import 'package:inv_tracker/features/investment/domain/entities/investment_entity.dart';
+import 'package:inv_tracker/features/investment/domain/repositories/investment_repository.dart';
 import 'package:inv_tracker/features/investment/presentation/screens/recently_deleted_screen.dart';
 
 import 'data/repositories/mock_investment_repository.dart';
@@ -36,7 +37,7 @@ void main() {
 
     test('restore of an active one puts it back active', () async {
       await repo.moveToBin('a');
-      expect(await repo.restoreDeletedInvestment('a'), isTrue);
+      expect(await repo.restoreDeletedInvestment('a'), RestoreOutcome.active);
       expect((await repo.getAllInvestments()).single.deletedAt, isNull);
       expect(await repo.watchDeletedInvestments().first, isEmpty);
     });
@@ -44,7 +45,11 @@ void main() {
     test('restore of an archived one puts it back in the archive', () async {
       await repo.archiveInvestment('a');
       await repo.moveToBin('a');
-      expect(await repo.restoreDeletedInvestment('a'), isFalse);
+      expect(await repo.restoreDeletedInvestment('a'), RestoreOutcome.archive);
+      expect(
+        await repo.restoreDeletedInvestment('gone'),
+        RestoreOutcome.notFound,
+      );
       expect(await repo.getAllInvestments(), isEmpty);
       expect((await repo.watchArchivedInvestments().first).single.id, 'a');
     });

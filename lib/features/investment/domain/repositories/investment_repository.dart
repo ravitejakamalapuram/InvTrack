@@ -94,9 +94,9 @@ abstract class InvestmentRepository {
   Stream<List<InvestmentEntity>> watchDeletedInvestments();
 
   /// Takes a binned investment out of the bin: back to where it was before it
-  /// was deleted, active or archived. Returns true when it went back to the
-  /// active list, false when it went back to the archive (or was not found).
-  Future<bool> restoreDeletedInvestment(String id);
+  /// was deleted, active or archived. Says where it went, or that there was
+  /// nothing to restore (another device may have purged it).
+  Future<RestoreOutcome> restoreDeletedInvestment(String id);
 
   /// Deletes for good every binned investment deleted before
   /// `now - InvestmentEntity.binRetention`, with its dependents. Returns the
@@ -226,3 +226,6 @@ abstract class InvestmentRepository {
   /// Returns the number of successfully deleted investments.
   Future<int> bulkDelete(List<String> investmentIds);
 }
+
+/// Where [InvestmentRepository.restoreDeletedInvestment] put the investment.
+enum RestoreOutcome { active, archive, notFound }

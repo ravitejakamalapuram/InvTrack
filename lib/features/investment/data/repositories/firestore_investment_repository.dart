@@ -398,9 +398,11 @@ class FirestoreInvestmentRepository implements InvestmentRepository {
   }
 
   @override
-  Future<bool> restoreDeletedInvestment(String id) async {
+  Future<RestoreOutcome> restoreDeletedInvestment(String id) async {
     final doc = await _archivedInvestmentsRef.doc(id).get();
-    if (!doc.exists || doc.data()?['deletedAt'] == null) return false;
+    if (!doc.exists || doc.data()?['deletedAt'] == null) {
+      return RestoreOutcome.notFound;
+    }
     if (doc.data()!['deletedFromArchive'] == true) {
       // It was archived before it was deleted: put it back in the archive.
       await _executeWrite(
@@ -410,10 +412,10 @@ class FirestoreInvestmentRepository implements InvestmentRepository {
           'updatedAt': FieldValue.serverTimestamp(),
         }),
       );
-      return false;
+      return RestoreOutcome.archive;
     }
     await unarchiveInvestment(id);
-    return true;
+    return RestoreOutcome.active;
   }
 
   @override

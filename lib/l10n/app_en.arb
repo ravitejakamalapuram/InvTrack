@@ -1998,6 +1998,16 @@
     }
   },
 
+  "restoredToArchive": "Restored to Archived",
+  "@restoredToArchive": {
+    "description": "Snackbar after a deleted investment that was archived goes back to the archive"
+  },
+
+  "restoreDeletedGone": "It is no longer in Recently Deleted",
+  "@restoreDeletedGone": {
+    "description": "Snackbar when the investment to restore was already purged or deleted on another device"
+  },
+
   "restore": "Restore",
   "@restore": {
     "description": "Button that takes an investment out of Recently Deleted"

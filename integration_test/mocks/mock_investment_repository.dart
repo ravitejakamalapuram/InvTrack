@@ -236,15 +236,15 @@ class FakeInvestmentRepository implements InvestmentRepository {
   }
 
   @override
-  Future<bool> restoreDeletedInvestment(String id) async {
+  Future<RestoreOutcome> restoreDeletedInvestment(String id) async {
     final index = _archivedInvestments.indexWhere((i) => i.id == id);
-    if (index < 0) return false;
+    if (index < 0) return RestoreOutcome.notFound;
     _archivedInvestments[index] = _archivedInvestments[index].copyWith(
       clearDeletedAt: true,
     );
-    if (_binnedFromArchive.remove(id)) return false;
+    if (_binnedFromArchive.remove(id)) return RestoreOutcome.archive;
     await unarchiveInvestment(id);
-    return true;
+    return RestoreOutcome.active;
   }
 
   @override
