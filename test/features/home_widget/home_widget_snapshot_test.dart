@@ -68,7 +68,7 @@ void main() {
       investments: [_inv('a', value: 1000000), _inv('b', value: 245300)],
     );
     expect(s.state, HomeWidgetState.ready);
-    expect(s.netWorth, '₹12,45,300');
+    expect(s.netWorth, '₹12.45 L');
     expect(s.upcoming, isEmpty);
   });
 
@@ -99,7 +99,7 @@ void main() {
     expect(s.netWorth, '₹500');
   });
 
-  test('upcoming lists the next three events: names and dates, no amount', () {
+  test('upcoming lists the coming events: names and dates, no amount', () {
     final s = _build(
       investments: [
         _inv('a', maturity: DateTime(2027, 3, 1)),
@@ -113,16 +113,20 @@ void main() {
       'Inv c 2026-12-20',
       'Inv b 2027-01-14',
       'Inv a 2027-03-01',
+      'Inv d 2027-06-01',
     ]);
     expect(s.toMap(), {
       'state': 'ready',
-      'netWorth': '₹4,00,000',
+      'netWorth': '₹4 L',
       'name1': 'Inv c',
       'date1': '2026-12-20',
       'name2': 'Inv b',
       'date2': '2027-01-14',
       'name3': 'Inv a',
       'date3': '2027-03-01',
+      'name4': 'Inv d',
+      'date4': '2027-06-01',
+      'maturities': '2026-12-20,2027-03-01,2027-06-01',
     });
     expect(s.toMap().values.join(), isNot(contains('999')));
   });
@@ -146,6 +150,51 @@ void main() {
   test('no counts are sent when there is nothing to attend to', () {
     final s = _build(investments: [_inv('a')]);
     expect(s.toMap().keys, ['state', 'netWorth']);
+  });
+
+  test('a future-dated return does not reduce the net worth', () {
+    final s = _build(
+      investments: [_inv('a', value: 100000)],
+      flows: [
+        CashFlowEntity(
+          id: 'future-return',
+          investmentId: 'a',
+          type: CashFlowType.returnFlow,
+          amount: 30000,
+          currency: 'INR',
+          date: DateTime(2026, 12, 20),
+          createdAt: DateTime(2026, 1, 1),
+        ),
+      ],
+    );
+    expect(s.netWorth, '₹1 L');
+  });
+
+  test('keeps enough events for the phone to skip ones that have passed', () {
+    final s = _build(
+      investments: [
+        for (var d = 1; d <= 12; d++)
+          _inv('i$d', maturity: DateTime(2026, 12, 13 + d)),
+      ],
+    );
+    expect(s.upcoming.length, HomeWidgetSnapshot.maxStored);
+    expect(s.toMap().containsKey('name${HomeWidgetSnapshot.maxStored}'), true);
+  });
+
+  test('sends future maturity dates so the phone can count matured ones', () {
+    final s = _build(
+      investments: [
+        _inv('a', maturity: DateTime(2026, 12, 14)),
+        _inv('b', maturity: DateTime(2027, 2, 1)),
+        _inv('c'),
+      ],
+      flows: [_payout('c', DateTime(2027, 1, 1))],
+    );
+    expect(s.toMap()['maturities'], '2026-12-14,2027-02-01');
+  });
+
+  test('unavailable carries nothing', () {
+    expect(HomeWidgetSnapshot.unavailable.toMap(), {'state': 'unavailable'});
   });
 
   test('privacy mode carries no amount and no name at all', () {

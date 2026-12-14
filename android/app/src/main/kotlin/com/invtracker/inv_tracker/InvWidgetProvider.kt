@@ -33,6 +33,8 @@ class InvWidgetProvider : AppWidgetProvider() {
 
     companion object {
         private const val PREFS = "inv_home_widget"
+        private const val MAX_STORED = 10 // events the app sends (Dart: maxStored)
+        private const val MAX_SHOWN = 3
 
         /** Replaces everything stored, then redraws every placed widget. */
         fun store(context: Context, values: Map<String, String>) {
@@ -47,7 +49,7 @@ class InvWidgetProvider : AppWidgetProvider() {
             for (id in ids) manager.updateAppWidget(id, render(context, manager, id))
         }
 
-        private const val LIST_MIN_HEIGHT_DP = 110
+        private const val LIST_MIN_HEIGHT_DP = 130 // title, value and four rows need about 126dp
         private val ROWS = listOf(R.id.widget_row1, R.id.widget_row2, R.id.widget_row3, R.id.widget_row4)
 
         /** Whole days from today (phone's date) to [iso] (yyyy-MM-dd), or null. */
@@ -93,21 +95,29 @@ class InvWidgetProvider : AppWidgetProvider() {
                     title = context.getString(R.string.widget_net_worth)
                     line1 = prefs.getString("netWorth", null)
                         ?: context.getString(R.string.widget_no_value)
-                    for (n in 1..3) {
+                    for (n in 1..MAX_STORED) {
                         val name = prefs.getString("name$n", null) ?: break
                         val date = prefs.getString("date$n", null) ?: break
                         // The app is not running to drop an event that has
                         // passed since the last update, so it is dropped here.
                         if ((daysUntil(date) ?: 0) < 0) continue
+                        if (events.size >= MAX_SHOWN) break
                         events += context.getString(R.string.widget_event, name, countdown(context, date))
                     }
                     val awaiting = prefs.getString("awaiting", null)?.toIntOrNull() ?: 0
-                    val matured = prefs.getString("matured", null)?.toIntOrNull() ?: 0
+                    // Maturities that passed since the last sync count too.
+                    val passed = prefs.getString("maturities", null)
+                        ?.split(",")?.count { (daysUntil(it) ?: 0) < 0 } ?: 0
+                    val matured = (prefs.getString("matured", null)?.toIntOrNull() ?: 0) + passed
                     val parts = mutableListOf<String>()
                     if (awaiting > 0) parts += context.resources.getQuantityString(R.plurals.widget_awaiting, awaiting, awaiting)
                     if (matured > 0) parts += context.resources.getQuantityString(R.plurals.widget_matured, matured, matured)
                     if (parts.isNotEmpty()) attention = parts.joinToString(", ")
                     netWorthUnknown = prefs.getString("netWorth", null) == null
+                }
+                "unavailable" -> {
+                    title = context.getString(R.string.widget_app_name)
+                    line1 = context.getString(R.string.widget_open_app_refresh)
                 }
                 "hidden" -> {
                     title = context.getString(R.string.widget_hidden_title)

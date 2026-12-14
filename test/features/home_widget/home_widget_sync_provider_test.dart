@@ -63,6 +63,34 @@ void main() {
     ]);
   });
 
+  test(
+    'a portfolio read error clears the figures instead of keeping them',
+    () async {
+      final sink = _Sink();
+      final c = ProviderContainer(
+        overrides: [
+          homeWidgetSinkProvider.overrideWithValue(sink),
+          currencyCodeProvider.overrideWithValue('INR'),
+          isAuthenticatedProvider.overrideWithValue(true),
+          privacyModeProvider.overrideWith(() => _Privacy(false)),
+          allInvestmentsProvider.overrideWith(
+            (ref) => Stream<List<InvestmentEntity>>.error('boom'),
+          ),
+          allCashFlowsStreamProvider.overrideWith(
+            (ref) => Stream.value(<CashFlowEntity>[]),
+          ),
+          allValuationSnapshotsProvider.overrideWith(
+            (ref) => Stream.value(<InvestmentValuationSnapshot>[]),
+          ),
+        ],
+      );
+      addTearDown(c.dispose);
+      c.listen(homeWidgetSyncProvider, (_, _) {});
+      await pumpEventQueue();
+      expect(sink.sent.last, {'state': 'unavailable'});
+    },
+  );
+
   test('signed in sends the portfolio once it has loaded', () async {
     final sink = _Sink();
     final c = make(sink, signedIn: true);

@@ -4,6 +4,7 @@ import 'package:inv_tracker/core/utils/currency_utils.dart';
 import 'package:inv_tracker/features/home_widget/data/home_widget_sink.dart';
 import 'package:inv_tracker/features/home_widget/domain/home_widget_snapshot.dart';
 import 'package:inv_tracker/features/investment/presentation/providers/investment_providers.dart';
+import 'package:inv_tracker/features/investment/presentation/providers/investment_stats_provider.dart';
 
 /// Keeps the Android home-screen widget in step with the portfolio, privacy
 /// mode and the signed-in account. Watch it once, near the app root.
@@ -23,20 +24,28 @@ final homeWidgetSyncProvider = Provider<void>((ref) {
   } else if (privacy) {
     snapshot = HomeWidgetSnapshot.hidden;
   } else {
-    final investments = ref.watch(allInvestmentsProvider).asData?.value;
-    final flows = ref.watch(allCashFlowsStreamProvider).asData?.value;
-    final snapshots = ref.watch(allValuationSnapshotsProvider).asData?.value;
-    if (investments != null && flows != null && snapshots != null) {
+    final investments = ref.watch(allInvestmentsProvider);
+    final flows = ref.watch(allCashFlowsStreamProvider);
+    final snapshots = ref.watch(allValuationSnapshotsProvider);
+    // The date moves to the new day soon after midnight, and this rebuilds.
+    final today = ref.watch(valuationDateProvider);
+    if (investments.hasError || flows.hasError || snapshots.hasError) {
+      // Do not leave old figures on the home screen unmarked.
+      snapshot = HomeWidgetSnapshot.unavailable;
+    } else if (investments.asData != null &&
+        flows.asData != null &&
+        snapshots.asData != null) {
       snapshot = HomeWidgetSnapshot.build(
         signedIn: true,
         privacyMode: false,
-        investments: investments,
-        cashFlows: flows,
-        snapshots: snapshots,
+        investments: investments.requireValue,
+        cashFlows: flows.requireValue,
+        snapshots: snapshots.requireValue,
         baseCurrency: ref.watch(currencyCodeProvider),
-        today: DateTime.now(),
+        today: today,
       );
     }
+    // Otherwise still loading: keep what the widget shows.
   }
   if (snapshot != null) sink.update(snapshot.toMap());
 });
