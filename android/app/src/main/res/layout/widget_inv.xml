@@ -20,7 +20,8 @@
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:layout_marginTop="2dp"
-        android:maxLines="2"
+        android:ellipsize="end"
+        android:maxLines="1"
         android:textColor="@color/widget_text"
         android:textSize="18sp"
         android:textStyle="bold" />
