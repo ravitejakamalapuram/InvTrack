@@ -9,6 +9,8 @@ import 'package:inv_tracker/features/exposure/presentation/providers/held_with_p
 import 'package:inv_tracker/features/exposure/presentation/screens/held_with_screen.dart';
 import 'package:inv_tracker/features/exposure/presentation/widgets/held_with_card.dart';
 import 'package:inv_tracker/features/investment/domain/entities/investment_entity.dart';
+import 'package:inv_tracker/features/investment/domain/entities/investment_valuation_snapshot.dart';
+import 'package:inv_tracker/features/investment/presentation/providers/investment_providers.dart';
 import 'package:inv_tracker/l10n/generated/app_localizations.dart';
 
 InvestmentEntity _inv(
@@ -211,6 +213,54 @@ void main() {
       expect(find.text('Archived investments are not included.'), findsNothing);
     });
 
+    testWidgets('Retry restarts the valuation stream after it fails', (
+      tester,
+    ) async {
+      // The valuation stream fails on its first listen and works after.
+      var listens = 0;
+      await tester.pumpWidget(
+        ProviderScope(
+          // No automatic retry: only the Retry button may re-listen.
+          retry: (_, _) => null,
+          overrides: [
+            privacyModeProvider.overrideWith(() => _Privacy(false)),
+            currencyCodeProvider.overrideWithValue('INR'),
+            heldWithArchivedCountProvider.overrideWithValue(const AsyncData(0)),
+            allValuationSnapshotsProvider.overrideWith((ref) {
+              listens++;
+              return listens == 1
+                  ? Stream<List<InvestmentValuationSnapshot>>.error(
+                      Exception('offline'),
+                    )
+                  : Stream.value(const []);
+            }),
+            heldWithExposureProvider.overrideWith(
+              (ref) => ref
+                  .watch(allValuationSnapshotsProvider)
+                  .whenData((_) => _exposure()),
+            ),
+          ],
+          child: MaterialApp(
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
+            home: const HeldWithScreen(),
+          ),
+        ),
+      );
+      await tester.pump();
+      await tester.pump();
+      expect(find.text('Retry'), findsOne);
+      expect(listens, 1);
+
+      await tester.tap(find.text('Retry'));
+      await tester.pump();
+      await tester.pump();
+
+      expect(listens, 2);
+      expect(find.text('Retry'), findsNothing);
+      expect(find.text('HDFC Bank'), findsOne);
+    });
+
     testWidgets('empty state with nothing open', (tester) async {
       await _pump(tester, const HeldWithScreen(), HeldWithExposure.empty);
       expect(find.text('Nothing held yet'), findsOne);
@@ -223,7 +273,9 @@ void main() {
     ) async {
       await _pump(tester, const HeldWithCard(), _exposure());
       expect(
-        find.text('HDFC Bank: deposits may be above the ₹5 lakh insured limit, if it is a bank'),
+        find.text(
+          'HDFC Bank: deposits may be above the ₹5 lakh insured limit, if it is a bank',
+        ),
         findsOne,
       );
       await tester.tap(find.byType(HeldWithCard));
