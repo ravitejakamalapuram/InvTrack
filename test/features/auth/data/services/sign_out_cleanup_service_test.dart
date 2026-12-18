@@ -41,6 +41,7 @@ void main() {
       security: security,
       prefs: prefs,
       deleteDocuments: (uid) async => calls.add('docs:$uid'),
+      deleteSafetySnapshots: (uid) async => calls.add('snapshots:$uid'),
       syncTimeout: const Duration(milliseconds: 50),
     );
   });
@@ -50,7 +51,7 @@ void main() {
     () async {
       await service.wipe('u1');
 
-      expect(calls, ['pin', 'docs:u1']);
+      expect(calls, ['pin', 'docs:u1', 'snapshots:u1']);
       verifyNever(() => firestore.terminate());
       verifyNever(() => firestore.clearPersistence());
       expect(prefs.getString(SignOutCleanupService.pendingCacheClearKey), 'u1');
@@ -64,12 +65,28 @@ void main() {
     },
   );
 
+  test('a failing snapshot delete does not stop the other steps', () async {
+    service = SignOutCleanupService(
+      firestore: firestore,
+      security: security,
+      prefs: prefs,
+      deleteDocuments: (uid) async => calls.add('docs:$uid'),
+      deleteSafetySnapshots: (uid) async => throw Exception('disk'),
+      syncTimeout: const Duration(milliseconds: 50),
+    );
+
+    await service.wipe('u1');
+
+    expect(calls, ['pin', 'docs:u1']);
+    expect(prefs.getString(SignOutCleanupService.pendingCacheClearKey), 'u1');
+  });
+
   test('a failing step does not stop the others', () async {
     when(() => security.removePin()).thenThrow(Exception('storage'));
 
     await service.wipe('u1');
 
-    expect(calls, ['docs:u1']);
+    expect(calls, ['docs:u1', 'snapshots:u1']);
   });
 
   test('hasUnsyncedWrites is false once pending writes complete', () async {

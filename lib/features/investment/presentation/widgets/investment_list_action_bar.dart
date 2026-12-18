@@ -79,20 +79,27 @@ class InvestmentListActionBar extends ConsumerWidget {
     final confirmed = await AppFeedback.showConfirmDialog(
       context: context,
       title: l10n.deleteInvestmentsCount(selectedCount, plural),
-      message: l10n.actionCannotBeUndone,
+      message: l10n.deleteInvestmentsKeptMessage,
       confirmText: l10n.delete,
     );
 
     if (confirmed && context.mounted) {
       final notifier = ref.read(investmentNotifierProvider.notifier);
       final idsToDelete = listState.selectedIds.toList();
-      final deletedCount = await notifier.bulkDelete(idsToDelete);
-      ref.read(investmentListStateProvider.notifier).clearSelection();
-      if (context.mounted) {
-        AppFeedback.showSuccess(
-          context,
-          '$deletedCount investment${deletedCount != 1 ? 's' : ''} deleted',
-        );
+      try {
+        final deletedCount = await notifier.bulkMoveToBin(idsToDelete);
+        if (context.mounted) {
+          AppFeedback.showSuccess(
+            context,
+            l10n.investmentsMovedToBin(deletedCount),
+          );
+        }
+      } catch (_) {
+        if (context.mounted) {
+          AppFeedback.showError(context, l10n.failedToDeleteInvestment);
+        }
+      } finally {
+        ref.read(investmentListStateProvider.notifier).clearSelection();
       }
     }
   }

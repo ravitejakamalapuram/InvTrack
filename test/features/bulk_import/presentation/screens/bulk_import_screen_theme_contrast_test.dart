@@ -2,6 +2,8 @@
 // the accent. In light they are the deeper blue text colour, which reads on the
 // card; in dark the dark blue. The step number's circle is a fill and keeps the
 // bright blue.
+import 'package:inv_tracker/core/providers/shared_preferences_provider.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -35,6 +37,7 @@ Future<void> _pump(WidgetTester tester, ThemeData theme) async {
     ProviderScope(
       overrides: [
         currencyCodeProvider.overrideWithValue('INR'),
+        sharedPreferencesProvider.overrideWithValue(_prefs),
         securityProvider.overrideWith(_TestSecurityNotifier.new),
         privacyModeProvider.overrideWith(_Privacy.new),
         allInvestmentsProvider.overrideWith((ref) => Stream.value(const [])),
@@ -59,7 +62,15 @@ Future<void> _pump(WidgetTester tester, ThemeData theme) async {
 Color _icon(WidgetTester tester, IconData icon) =>
     tester.widget<Icon>(find.byIcon(icon).first).color!;
 
+late SharedPreferences _prefs;
+
 void main() {
+  setUpAll(() async {
+    SharedPreferences.setMockInitialValues({});
+    _prefs = await SharedPreferences.getInstance();
+  });
+  setUp(() => _prefs.clear());
+
   TestWidgetsFlutterBinding.ensureInitialized();
   GoogleFonts.config.allowRuntimeFetching = false;
 

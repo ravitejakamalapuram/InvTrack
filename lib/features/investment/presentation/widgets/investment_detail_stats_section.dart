@@ -166,7 +166,7 @@ class InvestmentDetailStatsSection extends ConsumerWidget {
           columns: [
             _statColumn(
               label: display.metricLabel(l10n),
-              tooltip: l10n.xirrTooltip,
+              tooltip: display.metricTooltip(l10n),
               value: display.primaryText(l10n),
               color: !hasReturnFigure
                   ? _neutralColor

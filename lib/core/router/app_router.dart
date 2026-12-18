@@ -25,6 +25,7 @@ import 'package:inv_tracker/features/upcoming/presentation/screens/upcoming_scre
 import 'package:inv_tracker/features/digest/domain/monthly_digest.dart';
 import 'package:inv_tracker/features/digest/presentation/screens/monthly_recap_screen.dart';
 import 'package:inv_tracker/features/digest/presentation/screens/past_summaries_screen.dart';
+import 'package:inv_tracker/features/investment/presentation/screens/recently_deleted_screen.dart';
 import 'package:inv_tracker/features/settings/presentation/screens/settings_screen.dart';
 import 'package:inv_tracker/features/security/presentation/providers/security_provider.dart';
 import 'package:inv_tracker/features/security/presentation/screens/passcode_screen.dart';
@@ -270,6 +271,12 @@ final routerProvider = Provider<GoRouter>((ref) {
         path: '/recaps',
         name: AnalyticsScreens.pastSummaries,
         builder: (context, state) => const PastSummariesScreen(),
+      ),
+      // Investments deleted in the last 30 days, opened from Data and Account
+      GoRoute(
+        path: '/recently-deleted',
+        name: AnalyticsScreens.recentlyDeleted,
+        builder: (context, state) => const RecentlyDeletedScreen(),
       ),
       // Monthly recap, opened from its notification or the past summaries
       GoRoute(

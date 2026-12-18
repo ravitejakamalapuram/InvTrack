@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:inv_tracker/features/settings/data/providers/safety_snapshot_provider.dart';
+import 'package:inv_tracker/features/settings/data/services/safety_snapshot_store.dart';
 import 'package:inv_tracker/core/analytics/analytics_service.dart';
 import 'package:inv_tracker/core/di/database_module.dart';
 import 'package:inv_tracker/core/providers/shared_preferences_provider.dart';
@@ -36,7 +38,22 @@ class _FakeSharedPreferences extends Fake implements SharedPreferences {}
 
 /// Delete Account on the Data & Account screen when a guest merge into the
 /// account did not finish handing its backup over (A79).
+/// Records the accounts whose saved copies were deleted, without disk I/O
+/// (which cannot finish under the widget tester's fake clock).
+class _RecordingSnapshotStore extends SafetySnapshotStore {
+  _RecordingSnapshotStore(this.deleted)
+    : super(() async => throw UnimplementedError());
+
+  final List<String> deleted;
+
+  @override
+  Future<void> deleteAll({required String ownerId}) async =>
+      deleted.add(ownerId);
+}
+
 void main() {
+  final deleted = <String>[];
+  setUp(deleted.clear);
   const user = UserEntity(id: 'google1', email: 'user@example.com');
 
   late _MockAuthRepository auth;
@@ -116,6 +133,9 @@ void main() {
           accountDataDeletionServiceProvider.overrideWithValue(dataDeletion),
           documentStorageServiceProvider.overrideWithValue(documents),
           guestBackupStoreProvider.overrideWithValue(store),
+          safetySnapshotStoreProvider.overrideWithValue(
+            _RecordingSnapshotStore(deleted),
+          ),
         ],
         child: const MaterialApp(
           localizationsDelegates: AppLocalizations.localizationsDelegates,
