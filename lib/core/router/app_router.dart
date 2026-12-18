@@ -21,6 +21,7 @@ import 'package:inv_tracker/features/fire_number/presentation/screens/fire_dashb
 import 'package:inv_tracker/features/fire_number/presentation/screens/fire_setup_screen.dart';
 import 'package:inv_tracker/features/fire_number/presentation/screens/fire_settings_screen.dart';
 import 'package:inv_tracker/features/portfolio_health/presentation/screens/portfolio_health_details_screen.dart';
+import 'package:inv_tracker/features/upcoming/presentation/screens/upcoming_screen.dart';
 import 'package:inv_tracker/features/digest/domain/monthly_digest.dart';
 import 'package:inv_tracker/features/digest/presentation/screens/monthly_recap_screen.dart';
 import 'package:inv_tracker/features/digest/presentation/screens/past_summaries_screen.dart';
@@ -258,6 +259,12 @@ final routerProvider = Provider<GoRouter>((ref) {
         path: '/portfolio-health',
         name: AnalyticsScreens.portfolioHealth,
         builder: (context, state) => const PortfolioHealthDetailsScreen(),
+      ),
+      // Maturity and payout calendar
+      GoRoute(
+        path: '/upcoming',
+        name: AnalyticsScreens.upcoming,
+        builder: (context, state) => const UpcomingScreen(),
       ),
       // Past monthly summaries, opened from Settings > Notifications
       GoRoute(
