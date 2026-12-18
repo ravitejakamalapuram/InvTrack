@@ -132,6 +132,7 @@ class HelpFaqScreen extends StatelessWidget {
               '${l10n.howToBackupDataDerivedNote}',
               isDark,
             ),
+            _buildFaqItem(l10n.shareFaqQuestion, l10n.shareFaqAnswer, isDark),
             _buildFaqItem(
               l10n.restoreFaqQuestion,
               l10n.restoreFaqAnswer,

@@ -7016,6 +7016,80 @@
     "description": "Snackbar shown when the Telegram channel link cannot be opened"
   },
 
+  "rateInvTrack": "Rate InvTrack",
+  "@rateInvTrack": {
+    "description": "Settings row that opens InvTrack's rating screen on Google Play"
+  },
+
+  "shareInvTrack": "Share InvTrack",
+  "@shareInvTrack": {
+    "description": "Settings row and sheet title for sharing InvTrack with a friend"
+  },
+
+  "shareSheetSubtitle": "Tell a friend who tracks FDs, bonds or chit funds.",
+  "@shareSheetSubtitle": {
+    "description": "Line under the title of the Share InvTrack sheet"
+  },
+
+  "shareMessageIntro": "I track my FDs, bonds and other investments in InvTrack. Free, no bank login.",
+  "@shareMessageIntro": {
+    "description": "First line of the text shared with a friend; the Play link follows it"
+  },
+
+  "shareMessageXirrLine": "My {label}: {figure}",
+  "@shareMessageXirrLine": {
+    "description": "Optional line of the shared text with the user's XIRR percentage, e.g. 'My XIRR: +9.4%'. Never an amount.",
+    "placeholders": {
+      "label": {"type": "String", "example": "XIRR"},
+      "figure": {"type": "String", "example": "+9.4%"}
+    }
+  },
+
+  "shareIncludeXirr": "Include my XIRR",
+  "@shareIncludeXirr": {
+    "description": "Switch on the Share sheet; off by default"
+  },
+
+  "shareIncludeXirrHint": "A percentage only, never amounts",
+  "@shareIncludeXirrHint": {
+    "description": "Hint under the Include my XIRR switch"
+  },
+
+  "shareXirrPrivacyOff": "Turn off privacy mode to share your XIRR.",
+  "@shareXirrPrivacyOff": {
+    "description": "Shown on the Share sheet instead of the XIRR switch while privacy mode is on"
+  },
+
+  "shareOnWhatsApp": "Share on WhatsApp",
+  "@shareOnWhatsApp": {
+    "description": "Primary button of the Share sheet; opens WhatsApp with the message"
+  },
+
+  "shareMoreApps": "More apps",
+  "@shareMoreApps": {
+    "description": "Secondary button of the Share sheet; opens the system share sheet"
+  },
+
+  "shareOpenFailed": "Could not open sharing. Try again.",
+  "@shareOpenFailed": {
+    "description": "Snackbar when neither WhatsApp nor the system share sheet could open"
+  },
+
+  "shareFaqQuestion": "How do I share InvTrack with a friend?",
+  "@shareFaqQuestion": {
+    "description": "FAQ question about Settings > Share InvTrack"
+  },
+
+  "shareFaqAnswer": "Open Settings and tap Share InvTrack. WhatsApp is the main option; More apps opens the system share sheet, and it also opens if WhatsApp is not installed. You can tick Include my XIRR to add one line with your return as a percentage. It never shows amounts, and it is offered only when your XIRR is ready (not while an open investment still awaits a current value). It is hidden while Privacy mode is on. The box is unticked every time you open the sheet.",
+  "@shareFaqAnswer": {
+    "description": "FAQ answer about sharing InvTrack and the optional XIRR line"
+  },
+
+  "rateOpenFailed": "Could not open Google Play.",
+  "@rateOpenFailed": {
+    "description": "Snackbar when the Play listing cannot be opened"
+  },
+
   "howToBackupDataDerivedNote": "A backup does not include expected cash flows or health scores. The app calculates them again from your restored data.",
   "@howToBackupDataDerivedNote": {
     "description": "Second FAQ paragraph under the backup answer: expected cash flows and health scores are derived data and are not in the backup"
