@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 import 'dart:typed_data';
 import 'dart:ui' as ui;
@@ -35,11 +36,21 @@ Future<void> _defaultSend({
       ),
     );
   } finally {
-    try {
-      if (await file.exists()) await file.delete();
-    } catch (_) {
-      // Best effort: the share already went through.
+    // On Android the receiving app may still be reading the file when share()
+    // returns, so it is deleted a little later there.
+    if (Platform.isAndroid) {
+      Timer(const Duration(minutes: 2), () => _deleteQuietly(file));
+    } else {
+      await _deleteQuietly(file);
     }
+  }
+}
+
+Future<void> _deleteQuietly(File file) async {
+  try {
+    if (await file.exists()) await file.delete();
+  } catch (_) {
+    // Best effort: the share already went through.
   }
 }
 
