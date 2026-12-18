@@ -3,9 +3,9 @@
 /// the `pdf` package. These plain file checks keep it from coming back by
 /// accident: a report export would need a new, reachable entry point.
 ///
-/// #800 adds exactly that: the Tax-Year PDF, imported by the report screen
-/// through [FyPdfExportButton]. The `pdf` package is therefore allowed, but
-/// only in that one service, and the service must stay reachable.
+/// #800 added exactly that (the Tax-Year PDF), and #1230 removed it again
+/// with the Reports tab. The family handover sheet (#1280) now uses the `pdf`
+/// package, in that one service only, and the service must stay reachable.
 library;
 
 import 'dart:io';
@@ -50,17 +50,26 @@ void main() {
     }
   });
 
-  test('no code uses the pdf package any more', () {
-    // The Tax-Year PDF went with the Reports tab, so the package is gone from
-    // pubspec.yaml too. Only import/export directives count.
+  test('only the family handover sheet uses the pdf package', () {
+    // The Tax-Year PDF went with the Reports tab (#1230). The family handover
+    // sheet (#1280) brings the package back for one service, the way #800
+    // did: it is allowed there only, and the service must stay reachable.
+    const allowed =
+        'lib/features/settings/data/services/handover_pdf_service.dart';
     final importers = Directory('lib')
         .listSync(recursive: true)
         .whereType<File>()
         .where((f) => f.path.endsWith('.dart'))
         .where((f) => importsPdfPackage(f.readAsStringSync()))
-        .map((f) => f.path)
+        .map((f) => f.path.replaceAll(r'\', '/'))
         .toList();
-    expect(importers, isEmpty);
-    expect(File('pubspec.yaml').readAsStringSync(), isNot(contains('pdf:')));
+    expect(importers, [allowed]);
+    expect(
+      File(
+        'lib/features/settings/presentation/screens/handover_sheet_screen.dart',
+      ).readAsStringSync(),
+      contains('handover_pdf_service.dart'),
+      reason: 'the handover PDF service must stay reachable from its screen',
+    );
   });
 }

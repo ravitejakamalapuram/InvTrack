@@ -1,3 +1,4 @@
+import 'package:inv_tracker/features/settings/data/services/handover_sheet_prefs.dart';
 import 'dart:async';
 
 import 'package:cloud_firestore/cloud_firestore.dart';
@@ -86,6 +87,8 @@ class AccountDataDeletionService {
     'daily_tip_dismissed_date',
     'daily_tip_read_date',
     'daily_tip_history_ids',
+    // When the last family handover sheet was made.
+    HandoverSheetPrefs.madeAtKey,
   ];
 
   /// Full deletion: server data first (must be confirmed), then local files

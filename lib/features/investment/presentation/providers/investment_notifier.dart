@@ -3,6 +3,7 @@
 library;
 
 import 'dart:async';
+import 'dart:convert' show utf8;
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:inv_tracker/core/calculations/settled_cash_flows.dart';
@@ -28,6 +29,7 @@ import 'package:inv_tracker/features/goals/domain/entities/goal_progress.dart';
 import 'package:inv_tracker/features/goals/presentation/providers/goal_progress_provider.dart';
 import 'package:inv_tracker/features/goals/presentation/providers/goals_provider.dart';
 import 'package:inv_tracker/features/investment/domain/entities/custom_investment_type_entity.dart';
+import 'package:inv_tracker/features/investment/domain/entities/handover_details.dart';
 import 'package:inv_tracker/features/investment/domain/entities/metal.dart';
 import 'package:inv_tracker/features/investment/domain/entities/unit_holding.dart';
 import 'package:inv_tracker/features/investment/domain/models/custom_type_catalog.dart';
@@ -349,6 +351,8 @@ class InvestmentNotifier extends Notifier<AsyncValue<void>> {
         customTypeId: customType.id,
         customTypeLabel: customType.label,
         metal: type == InvestmentType.gold ? metal : null,
+        // Not on the edit form; kept as stored.
+        handover: existing.handover,
       );
       final repo = ref.read(investmentRepositoryProvider);
       // With dated valuations on, the pair mirrors the latest snapshot and is
@@ -536,6 +540,7 @@ class InvestmentNotifier extends Notifier<AsyncValue<void>> {
     customTypeId: existing.customTypeId,
     customTypeLabel: existing.customTypeLabel,
     metal: existing.metal,
+    handover: existing.handover,
   );
 
   /// Close an investment
@@ -1107,6 +1112,79 @@ class InvestmentNotifier extends Notifier<AsyncValue<void>> {
         return null;
       }
 
+      final mergedPlatform = firstSet((i) => i.platform);
+      // An account number and a contact belong to one institution, so the
+      // details come from the first source at the merged platform (or with no
+      // platform). From a source at another institution only the nominee and
+      // the papers come along: its account must not show under this one (it
+      // is kept in the notes below instead).
+      String? placeKey(String? p) {
+        final t = p?.trim().toLowerCase();
+        return t == null || t.isEmpty ? null : t;
+      }
+
+      bool samePlace(String? platform) {
+        final place = placeKey(platform);
+        final target = placeKey(mergedPlatform);
+        return place == null || target == null || place == target;
+      }
+
+      // The source whose details the merged investment takes as its own.
+      InvestmentEntity? handoverSource;
+      for (final inv in toMerge) {
+        if (inv.handover != null && samePlace(inv.platform)) {
+          handoverSource = inv;
+          break;
+        }
+      }
+
+      HandoverDetails? mergedHandover() {
+        if (handoverSource != null) return handoverSource.handover;
+        final other = firstSet((i) => i.handover);
+        if (other == null) return null;
+        final kept = HandoverDetails(
+          nominee: other.nominee,
+          papersLocation: other.papersLocation,
+        );
+        return kept.isEmpty ? null : kept;
+      }
+
+      final handover = mergedHandover();
+      // The account and contact of a source at another institution are not
+      // lost with it: they go into the merged notes, labelled with where they
+      // belong. The notes stay within the 2000 the rules allow.
+      var mergedNotes = 'Merged from: ${toMerge.map((i) => i.name).join(', ')}';
+      for (final inv in toMerge) {
+        final d = inv.handover;
+        // Skip only the details the merged investment already carries as
+        // its own: the chosen source's, or the same ones at that place.
+        if (d == null ||
+            identical(inv, handoverSource) ||
+            (d == handover && samePlace(inv.platform))) {
+          continue;
+        }
+        final parts = [
+          if (d.accountLast4 != null) 'account ending ${d.accountLast4}',
+          if (d.contact != null) 'contact ${d.contact}',
+        ];
+        if (parts.isEmpty) continue;
+        final place = inv.platform?.trim();
+        final head =
+            '\nFamily details from ${inv.name}'
+            '${place == null || place.isEmpty ? '' : ' ($place)'}: ';
+        // A long contact is the first thing to go when the notes are full;
+        // the account ending is short and is kept.
+        for (final line in [
+          '$head${parts.join('; ')}',
+          if (d.accountLast4 != null) '${head}account ending ${d.accountLast4}',
+        ]) {
+          if (utf8.encode(mergedNotes + line).length <= 2000) {
+            mergedNotes += line;
+            break;
+          }
+        }
+      }
+
       // A merged Other investment keeps the custom type of the first source
       // that has one.
       final customTypeSource = finalType == InvestmentType.other
@@ -1152,7 +1230,7 @@ class InvestmentNotifier extends Notifier<AsyncValue<void>> {
         status: toMerge.any((i) => i.status == InvestmentStatus.open)
             ? InvestmentStatus.open
             : InvestmentStatus.closed,
-        notes: 'Merged from: ${toMerge.map((i) => i.name).join(', ')}',
+        notes: mergedNotes,
         createdAt: now,
         updatedAt: now,
         currency: mergedCurrency,
@@ -1162,7 +1240,8 @@ class InvestmentNotifier extends Notifier<AsyncValue<void>> {
         maturityDate: latestMaturity,
         expectedRate: firstSet((i) => i.expectedRate),
         incomeFrequency: firstSet((i) => i.incomeFrequency),
-        platform: firstSet((i) => i.platform),
+        platform: mergedPlatform,
+        handover: handover,
         // The first precious-metals source decides; a record saved before the
         // choice counts as gold, as everywhere else.
         metal: finalType == InvestmentType.gold

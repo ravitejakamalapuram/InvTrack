@@ -1,3 +1,4 @@
+import 'package:inv_tracker/features/investment/domain/entities/handover_details.dart';
 import 'package:inv_tracker/core/calculations/investment_projector.dart';
 import 'package:inv_tracker/features/investment/domain/entities/metal.dart';
 
@@ -358,6 +359,11 @@ class InvestmentEntity {
   /// before the choice existed.
   final Metal? metal;
 
+  /// Nominee, account, papers and contact for the family handover sheet;
+  /// null when the user has entered none. Not on the edit form: written only
+  /// through `InvestmentRepository.setHandoverDetails`.
+  final HandoverDetails? handover;
+
   const InvestmentEntity({
     required this.id,
     required this.name,
@@ -387,6 +393,7 @@ class InvestmentEntity {
     this.customTypeId,
     this.customTypeLabel,
     this.metal,
+    this.handover,
   });
 
   /// Whether this is an investment of type Other with a custom label (#936).
@@ -485,6 +492,7 @@ class InvestmentEntity {
     String? customTypeId,
     String? customTypeLabel,
     Metal? metal,
+    HandoverDetails? handover,
   }) {
     return InvestmentEntity(
       id: id ?? this.id,
@@ -517,8 +525,41 @@ class InvestmentEntity {
       customTypeId: customTypeId ?? this.customTypeId,
       customTypeLabel: customTypeLabel ?? this.customTypeLabel,
       metal: metal ?? this.metal,
+      handover: handover ?? this.handover,
     );
   }
+
+  /// This investment with [details] as its handover details; empty details
+  /// clear them, which copyWith cannot do.
+  InvestmentEntity withHandover(HandoverDetails? details) => InvestmentEntity(
+    id: id,
+    name: name,
+    type: type,
+    status: status,
+    notes: notes,
+    createdAt: createdAt,
+    closedAt: closedAt,
+    updatedAt: updatedAt,
+    maturityDate: maturityDate,
+    incomeFrequency: incomeFrequency,
+    isArchived: isArchived,
+    startDate: startDate,
+    expectedRate: expectedRate,
+    tenureMonths: tenureMonths,
+    platform: platform,
+    interestPayoutMode: interestPayoutMode,
+    autoRenewal: autoRenewal,
+    riskLevel: riskLevel,
+    compoundingFrequency: compoundingFrequency,
+    currency: currency,
+    currencyAssumed: currencyAssumed,
+    currentValue: currentValue,
+    currentValueDate: currentValueDate,
+    customTypeId: customTypeId,
+    customTypeLabel: customTypeLabel,
+    metal: metal,
+    handover: details == null || details.isEmpty ? null : details,
+  );
 
   @override
   bool operator ==(Object other) {
@@ -551,7 +592,8 @@ class InvestmentEntity {
         other.currentValueDate == currentValueDate &&
         other.customTypeId == customTypeId &&
         other.customTypeLabel == customTypeLabel &&
-        other.metal == metal;
+        other.metal == metal &&
+        other.handover == handover;
   }
 
   @override
@@ -585,6 +627,7 @@ class InvestmentEntity {
       customTypeId,
       customTypeLabel,
       metal,
+      handover,
     ]);
   }
 }
