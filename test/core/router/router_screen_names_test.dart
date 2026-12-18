@@ -90,6 +90,7 @@ void main() {
       '/portfolio-health': 'portfolio_health',
       '/recap/:month': 'monthly_recap',
       '/recaps': 'past_summaries',
+      '/recently-deleted': 'recently_deleted',
     });
   });
 

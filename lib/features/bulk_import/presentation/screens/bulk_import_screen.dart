@@ -13,6 +13,7 @@ import 'package:inv_tracker/features/bulk_import/data/services/simple_csv_parser
 import 'package:inv_tracker/features/bulk_import/presentation/screens/import_confirmation_screen.dart';
 import 'package:inv_tracker/features/bulk_import/presentation/widgets/date_order_dialog.dart';
 import 'package:inv_tracker/features/bulk_import/presentation/widgets/decimal_mark_dialog.dart';
+import 'package:inv_tracker/features/bulk_import/presentation/widgets/statement_platform_poll_card.dart';
 import 'package:inv_tracker/features/security/presentation/providers/security_provider.dart';
 import 'package:inv_tracker/l10n/generated/app_localizations.dart';
 
@@ -228,6 +229,10 @@ class _BulkImportScreenState extends ConsumerState<BulkImportScreen> {
                 isLoading: _isLoading,
               ),
 
+              const SizedBox(height: AppSpacing.lg),
+
+              // Which platform's statements to import next (A48 demand check)
+              const StatementPlatformPollCard(),
               const SizedBox(height: AppSpacing.lg),
 
               // Type legend

@@ -6,6 +6,7 @@ import 'dart:typed_data';
 import 'package:file_picker/file_picker.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
 import 'package:inv_tracker/core/utils/app_feedback.dart';
 import 'package:inv_tracker/features/settings/data/services/backup_crypto.dart';
 import 'package:inv_tracker/features/settings/presentation/widgets/backup_password_dialogs.dart';
@@ -156,6 +157,19 @@ class _DataManagementScreenState extends ConsumerState<DataManagementScreen> {
               ),
               // Undoes the fix for imports and merges saved in US dollars.
               const UsdTagRepairUndoTile(),
+            ],
+          ),
+
+          // Investments deleted in the last 30 days
+          SettingsSection(
+            children: [
+              SettingsNavTile(
+                icon: Icons.delete_sweep_outlined,
+                iconColor: Colors.orange,
+                title: l10n.recentlyDeleted,
+                subtitle: l10n.recentlyDeletedSubtitle,
+                onTap: () => context.push('/recently-deleted'),
+              ),
             ],
           ),
 
