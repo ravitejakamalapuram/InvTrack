@@ -265,6 +265,10 @@ class _NotificationSyncInitializerState
       bool isStale() => generation != _accountGeneration;
       final now = DateTime.now();
       final recap = _recapFacts(now);
+      // Null while cash flows could not be read: nudges are then left alone.
+      final withCashFlows = cashFlows.hasValue
+          ? {for (final f in cashFlows.value!) f.investmentId}
+          : null;
 
       // Schedule in background - don't await, fire and forget
       _enqueue(() async {
@@ -273,6 +277,7 @@ class _NotificationSyncInitializerState
           await notificationService.rescheduleAllNotifications(
             investments,
             lastIncomeDates: lastIncomeDates,
+            investmentIdsWithCashFlows: withCashFlows,
             isCancelled: isStale,
           );
           if (recap != null && !isStale()) {

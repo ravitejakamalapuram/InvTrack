@@ -254,7 +254,13 @@ class InvestmentNotifier extends Notifier<AsyncValue<void>> {
         () => ref.read(notificationServiceProvider).cancelActivationSequence(),
       ),
     );
-    if (firstFlow != null) unawaited(_afterCashFlowSaved(firstFlow));
+    if (firstFlow != null) {
+      unawaited(_afterCashFlowSaved(firstFlow));
+    } else {
+      // Saved without an amount: nudge the user to finish setting up in 24
+      // hours. Only this path schedules it, so an import never does.
+      unawaited(_afterSave(() => _scheduleFinishSetupReminder(investment)));
+    }
 
     unawaited(_afterSave(_invalidateAll));
     state = const AsyncValue.data(null);
@@ -556,6 +562,7 @@ class InvestmentNotifier extends Notifier<AsyncValue<void>> {
       await _cancelIncomeReminder(id);
       // Cancel maturity reminders for closed investment
       await _cancelMaturityReminders(id);
+      await _cancelFinishSetupReminder(id);
 
       // Track analytics
       if (investment != null) {
@@ -611,6 +618,7 @@ class InvestmentNotifier extends Notifier<AsyncValue<void>> {
       // Cancel notifications for archived investment
       await _cancelIncomeReminder(id);
       await _cancelMaturityReminders(id);
+      await _cancelFinishSetupReminder(id);
 
       // Track analytics
       if (investment != null) {
@@ -664,6 +672,7 @@ class InvestmentNotifier extends Notifier<AsyncValue<void>> {
       // Cancel all reminders before deleting
       await _cancelIncomeReminder(id);
       await _cancelMaturityReminders(id);
+      await _cancelFinishSetupReminder(id);
 
       // Track performance of investment deletion
       await ref
@@ -930,6 +939,8 @@ class InvestmentNotifier extends Notifier<AsyncValue<void>> {
   /// one implementation): the cashflow_added event and the milestone checks.
   /// It never throws, for the flow is saved.
   Future<void> _afterCashFlowSaved(CashFlowEntity cashFlow) async {
+    // The investment now has an amount: the "finish setting up" nudge is done.
+    await _afterSave(() => _cancelFinishSetupReminder(cashFlow.investmentId));
     await _afterSave(() => _logCashFlowAdded(cashFlow));
 
     // Check for milestone achievements after adding return cash flows
@@ -1581,6 +1592,8 @@ class InvestmentNotifier extends Notifier<AsyncValue<void>> {
     } else {
       await _cancelMaturityReminders(investment.id);
     }
+    // A closed or archived investment is not nudged.
+    if (!active) await _cancelFinishSetupReminder(investment.id);
   }
 
   // ============ Income Reminder Helpers ============
@@ -1683,6 +1696,7 @@ class InvestmentNotifier extends Notifier<AsyncValue<void>> {
     for (final id in investmentIds) {
       await _cancelIncomeReminder(id);
       await _cancelMaturityReminders(id);
+      await _cancelFinishSetupReminder(id);
     }
   }
 
@@ -1694,6 +1708,29 @@ class InvestmentNotifier extends Notifier<AsyncValue<void>> {
       await ref
           .read(notificationServiceProvider)
           .cancelIncomeReminder(investmentId);
+    } catch (e) {
+      // Don't fail the main operation if notification cancellation fails
+    }
+  }
+
+  // ============ Finish-setup Nudge Helpers ============
+
+  /// Schedule the 24-hour "finish setting up" nudge for an investment saved
+  /// without an amount.
+  Future<void> _scheduleFinishSetupReminder(InvestmentEntity investment) => ref
+      .read(notificationServiceProvider)
+      .scheduleFinishSetupReminder(
+        investmentId: investment.id,
+        investmentName: investment.name,
+        createdAt: investment.createdAt,
+      );
+
+  /// Cancel the finish-setup nudge of an investment
+  Future<void> _cancelFinishSetupReminder(String investmentId) async {
+    try {
+      await ref
+          .read(notificationServiceProvider)
+          .cancelFinishSetupReminder(investmentId);
     } catch (e) {
       // Don't fail the main operation if notification cancellation fails
     }

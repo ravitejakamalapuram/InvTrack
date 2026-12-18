@@ -57,6 +57,7 @@ class FakeNotificationService implements NotificationService {
   Future<void> rescheduleAllNotifications(
     List<InvestmentEntity> investments, {
     required Map<String, DateTime> lastIncomeDates,
+    Set<String>? investmentIdsWithCashFlows,
     bool Function()? isCancelled,
   }) async {
     _logScheduled('reschedule_all');

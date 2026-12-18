@@ -9,6 +9,7 @@
 /// - `income_reminder:investmentId` - Add cash flow screen
 /// - `maturity_reminder:investmentId:days` - Investment detail with maturity context
 /// - `milestone:investmentId:moic` - Investment detail with celebration
+/// - `finish_setup:investmentId` - Investment detail (add the amount)
 ///
 /// ### Dynamic Reports (Phase 2 - Current)
 /// - `weekly_summary` - Weekly summary report
@@ -110,6 +111,13 @@ class NotificationPayload {
             'daysToMaturity': parts.length > 2 ? parts[2] : '0',
             'showMaturityAction': 'true',
           },
+        );
+
+      case 'finish_setup':
+        return NotificationPayload(
+          type: NotificationPayloadType.investmentDetail,
+          investmentId: parts.length > 1 ? parts[1] : null,
+          params: {'source': 'finish_setup'},
         );
 
       case 'monthly_recap':
@@ -219,6 +227,10 @@ class NotificationPayload {
   /// Create a payload string for income reminder
   static String incomeReminder(String investmentId) =>
       'income_reminder:$investmentId';
+
+  /// Create a payload string for the "finish setting up" nudge
+  static String finishSetup(String investmentId) =>
+      'finish_setup:$investmentId';
 
   /// Create a payload string for maturity reminder
   static String maturityReminder(String investmentId, int daysToMaturity) =>

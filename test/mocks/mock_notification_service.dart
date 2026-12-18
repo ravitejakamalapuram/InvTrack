@@ -17,6 +17,9 @@ class FakeNotificationService implements NotificationService {
   final List<String> scheduledMaturityReminders = [];
   final List<String> cancelledIncomeReminders = [];
   final List<String> cancelledMaturityReminders = [];
+  final List<({String investmentId, String name, DateTime createdAt})>
+  scheduledFinishSetupReminders = [];
+  final List<String> cancelledFinishSetupReminders = [];
   final List<String> shownMilestones = [];
   final List<String> shownGoalMilestones = [];
   final List<String> shownGoalAtRiskNotifications = [];
@@ -27,6 +30,8 @@ class FakeNotificationService implements NotificationService {
     scheduledMaturityReminders.clear();
     cancelledIncomeReminders.clear();
     cancelledMaturityReminders.clear();
+    scheduledFinishSetupReminders.clear();
+    cancelledFinishSetupReminders.clear();
     shownMilestones.clear();
     shownGoalMilestones.clear();
     shownGoalAtRiskNotifications.clear();
@@ -64,6 +69,24 @@ class FakeNotificationService implements NotificationService {
   @override
   Future<void> cancelMaturityReminders(String investmentId) async {
     cancelledMaturityReminders.add(investmentId);
+  }
+
+  @override
+  Future<void> scheduleFinishSetupReminder({
+    required String investmentId,
+    required String investmentName,
+    required DateTime createdAt,
+  }) async {
+    scheduledFinishSetupReminders.add((
+      investmentId: investmentId,
+      name: investmentName,
+      createdAt: createdAt,
+    ));
+  }
+
+  @override
+  Future<void> cancelFinishSetupReminder(String investmentId) async {
+    cancelledFinishSetupReminders.add(investmentId);
   }
 
   @override
