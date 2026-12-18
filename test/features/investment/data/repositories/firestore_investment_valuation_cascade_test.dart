@@ -41,6 +41,9 @@ class _MockQueryDoc extends Mock
 
 class _MockBatch extends Mock implements WriteBatch {}
 
+class _MockSnap extends Mock
+    implements DocumentSnapshot<Map<String, dynamic>> {}
+
 QuerySnapshot<Map<String, dynamic>> _snapshotOf(List<_MockDoc> refs) {
   final QuerySnapshot<Map<String, dynamic>> snapshot = _MockQuerySnapshot();
   final docs = <QueryDocumentSnapshot<Map<String, dynamic>>>[];
@@ -515,6 +518,67 @@ void main() {
     });
   });
 
+  group('purgeExpiredDeletedInvestments', () {
+    final now = DateTime(2026, 12, 31);
+
+    /// The server lists [id] as expired; on the second read its document says
+    /// [rereadData] (null: it no longer exists).
+    void stubExpired(Map<String, dynamic>? rereadData) {
+      final query = _MockQuery();
+      when(
+        () => collections['archivedInvestments']!.where(
+          'deletedAt',
+          isLessThan: any(named: 'isLessThan'),
+        ),
+      ).thenReturn(query);
+      final listed = _MockQueryDoc();
+      when(() => listed.id).thenReturn(id);
+      final snapshot = _MockQuerySnapshot();
+      when(() => snapshot.docs).thenReturn([listed]);
+      when(
+        () => query.get(const GetOptions(source: Source.server)),
+      ).thenAnswer((_) async => snapshot);
+      final reread = _MockSnap();
+      when(() => reread.exists).thenReturn(rereadData != null);
+      when(() => reread.data()).thenReturn(rereadData);
+      final doc = collections['archivedInvestments']!.doc(id);
+      when(
+        () => doc.get(const GetOptions(source: Source.server)),
+      ).thenAnswer((_) async => reread);
+      stubDocs('archivedCashflows', id, []);
+    }
+
+    test('purges what is still expired on the server', () async {
+      stubExpired({'deletedAt': Timestamp.fromDate(DateTime(2026, 11, 1))});
+      expect(await repository.purgeExpiredDeletedInvestments(now), [id]);
+      expect(
+        deletedPerBatch.expand((d) => d),
+        contains(investmentDocs['archivedInvestments/$id']),
+      );
+    });
+
+    test('skips one restored since it was listed', () async {
+      stubExpired({'name': 'FD'}); // deletedAt cleared by a restore
+      expect(await repository.purgeExpiredDeletedInvestments(now), isEmpty);
+      expect(batches, isEmpty);
+    });
+
+    test('purges nothing when the server cannot be reached', () async {
+      final query = _MockQuery();
+      when(
+        () => collections['archivedInvestments']!.where(
+          'deletedAt',
+          isLessThan: any(named: 'isLessThan'),
+        ),
+      ).thenReturn(query);
+      when(
+        () => query.get(const GetOptions(source: Source.server)),
+      ).thenThrow(TimeoutException('offline'));
+      expect(await repository.purgeExpiredDeletedInvestments(now), isEmpty);
+      expect(batches, isEmpty);
+    });
+  });
+
   group('bulkDelete', () {
     test('deletes the snapshots of every investment', () async {
       final snapshot = _MockDoc();
@@ -526,6 +590,16 @@ void main() {
       final all = deletedPerBatch.expand((d) => d).toList();
       expect(all, contains(snapshot));
       expect(all, contains(investmentDocs['investments/$id']));
+    });
+
+    // #1283: an empty or partial cache must not orphan server-side flows.
+    test('deletes cash flows only the server holds', () async {
+      final remote = _MockDoc();
+      stubDocs('cashflows', id, [], serverRefs: [remote]);
+
+      expect(await repository.bulkDelete([id]), 1);
+
+      expect(deletedPerBatch.expand((d) => d), contains(remote));
     });
 
     test('deletes snapshots only the server holds', () async {

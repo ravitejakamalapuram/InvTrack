@@ -23,6 +23,7 @@ class NotificationChannels {
   static const String taxReminders = 'tax_reminders';
   static const String weeklyCheckIn = 'weekly_check_in';
   static const String fySummary = 'fy_summary_v2';
+  static const String seasonalNudges = 'seasonal_nudges';
   static const String general = 'general'; // For test notifications
   static const String activation =
       'activation_v2'; // New user activation nudges
@@ -53,6 +54,13 @@ class NotificationIds {
   static const int taxReminderAdvanceQ4 = 1014;
   static const int taxReminderITR = 1015;
 
+  /// Seasonal nudges: the FY-end nudge, then one id per upcoming RBI decision
+  /// day (by position, not calendar index) in [seasonalRbiBase] to
+  /// [seasonalRbiBase] + [seasonalRbiSlots] - 1.
+  static const int seasonalFyEnd = 2100;
+  static const int seasonalRbiBase = 2101;
+  static const int seasonalRbiSlots = 10;
+
   /// Notification ID for an investment's income reminder, in [50000, 100000).
   /// One investment, one ID, never shared (see [NotificationIdSlots]).
   static int incomeReminder(String investmentId) =>
@@ -70,6 +78,14 @@ class NotificationIds {
 
   /// Whether [id] lies in the maturity-reminder ranges (7-day and 1-day).
   static bool isMaturityReminderId(int id) => id >= 100000 && id < 150000;
+
+  /// Notification ID for an investment's "finish setting up" nudge, in
+  /// [300000, 350000), clear of every other range.
+  static int finishSetupReminder(String investmentId) =>
+      300000 + NotificationIdSlots.slot('finish_setup', investmentId, 50000);
+
+  /// Whether [id] lies in the finish-setup range (see [finishSetupReminder]).
+  static bool isFinishSetupReminderId(int id) => id >= 300000 && id < 350000;
 
   /// Milestone notification ID based on investment ID and milestone type
   static int milestone(String investmentId, double moic) =>
@@ -161,11 +177,18 @@ class NotificationPrefsKeys {
   static const String milestonesEnabled = 'notifications_milestones';
   static const String goalMilestonesEnabled = 'notifications_goal_milestones';
   static const String taxRemindersEnabled = 'notifications_tax_reminders';
+  static const String seasonalNudgesEnabled = 'notifications_seasonal_nudges';
   static const String weeklyCheckInEnabled = 'notifications_weekly_check_in';
   static const String fySummaryEnabled = 'notifications_fy_summary';
   static const String goalAtRiskEnabled = 'notifications_goal_at_risk';
   static const String goalStaleEnabled = 'notifications_goal_stale';
   static const String goalStaleDays = 'notifications_goal_stale_days';
+
+  /// Investments that were created without an amount on this device and are
+  /// waiting for the 24-hour "finish setting up" nudge: a JSON map of
+  /// investment id to the creation time in milliseconds. Imported investments
+  /// are never in it.
+  static const String finishSetupNudges = 'notifications_finish_setup_nudges';
 
   /// Uid of the account whose reminders are scheduled on this device.
   static const String remindersOwnerUid = 'notifications_reminders_owner_uid';

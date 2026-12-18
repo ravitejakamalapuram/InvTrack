@@ -4,6 +4,7 @@ import 'package:inv_tracker/core/logging/logger_service.dart';
 import 'package:inv_tracker/core/notifications/notification_constants.dart';
 import 'package:inv_tracker/core/notifications/notification_payload.dart';
 import 'package:inv_tracker/core/notifications/notification_preferences.dart';
+import 'package:inv_tracker/core/notifications/seasonal_nudge_calendar.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:timezone/timezone.dart' as tz;
 
@@ -13,6 +14,7 @@ import 'package:timezone/timezone.dart' as tz;
 /// - Weekly summary scheduling
 /// - Monthly summary scheduling
 /// - Tax reminder scheduling
+/// - Seasonal nudge scheduling
 /// - Weekly check-in scheduling
 /// - Financial Year summary scheduling
 class ScheduledNotificationHandler with NotificationPreferencesMixin {
@@ -241,6 +243,67 @@ class ScheduledNotificationHandler with NotificationPreferencesMixin {
     await _plugin.cancel(id: NotificationIds.taxReminderAdvanceQ3);
     await _plugin.cancel(id: NotificationIds.taxReminderAdvanceQ4);
     await _plugin.cancel(id: NotificationIds.taxReminderITR);
+  }
+
+  // ============ Seasonal Nudges ============
+
+  /// Schedule the seasonal nudges (FY end, RBI decision days) for INR users:
+  /// at most one in any 30 days, future dates only. Replaces what was
+  /// scheduled before, so it is safe to call on every app start.
+  Future<void> scheduleSeasonalNudges() async {
+    await ensureInitialized();
+    await cancelSeasonalNudges();
+    if (!seasonalNudgesEnabled) return;
+    if (baseCurrency != 'INR') return;
+
+    // The 80C tax reminder (24 March) already marks the year end, so the
+    // FY-end nudge is left out while tax reminders are on.
+    final nudges = SeasonalNudgeCalendar.upcoming(
+      _clock(),
+      includeFyEnd: !taxRemindersEnabled,
+    );
+
+    const details = NotificationDetails(
+      android: AndroidNotificationDetails(
+        NotificationChannels.seasonalNudges,
+        'Seasonal Nudges',
+        channelDescription:
+            'Occasional notes around the financial year end and RBI rate '
+            'decisions',
+        importance: Importance.low,
+        priority: Priority.low,
+        visibility: NotificationVisibility.private,
+      ),
+      iOS: DarwinNotificationDetails(
+        presentAlert: true,
+        presentBadge: false,
+        presentSound: false,
+      ),
+    );
+
+    for (final nudge in nudges) {
+      await _plugin.zonedSchedule(
+        id: nudge.notificationId,
+        title: nudge.title,
+        body: nudge.body,
+        scheduledDate: tz.TZDateTime.from(nudge.date, tz.local),
+        notificationDetails: details,
+        androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
+        payload: NotificationPayload.seasonalNudge(nudge.payloadKey),
+      );
+      LoggerService.info(
+        'Seasonal nudge scheduled',
+        metadata: {'kind': nudge.kind.name, 'date': nudge.date.toString()},
+      );
+    }
+  }
+
+  /// Cancel every seasonal nudge, scheduled or not.
+  Future<void> cancelSeasonalNudges() async {
+    await _plugin.cancel(id: NotificationIds.seasonalFyEnd);
+    for (var i = 0; i < NotificationIds.seasonalRbiSlots; i++) {
+      await _plugin.cancel(id: NotificationIds.seasonalRbiBase + i);
+    }
   }
 
   // ============ Weekly Check-In Notifications ============

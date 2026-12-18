@@ -167,6 +167,11 @@ class ReturnDisplay {
         : l10n.xirrLabel;
   }
 
+  /// What the info icon beside [metricLabel] says: the XIRR explainer, except
+  /// for a short holding's plain "Return", which is not a yearly rate.
+  String? metricTooltip(AppLocalizations l10n) =>
+      kind == ReturnDisplayKind.shortHolding ? null : l10n.xirrTooltip;
+
   /// Label of the MOIC next to [primaryText].
   String moicLabel(AppLocalizations l10n) =>
       isSoFar ? l10n.moicSoFarLabel : l10n.moicLabel;
