@@ -672,8 +672,11 @@ class FirestoreInvestmentRepository implements InvestmentRepository {
   Stream<bool> watchHasNoInvestments() {
     return Rx.combineLatest2(
       _watchIsEmpty(_investmentsRef.orderBy('createdAt', descending: true)),
+      // Investments in Recently Deleted are not the user's investments here:
+      // an account holding only those is empty, as the lists show it.
       _watchIsEmpty(
         _archivedInvestmentsRef.orderBy('createdAt', descending: true),
+        ignoreBinned: true,
       ),
       (bool? active, bool? archived) {
         if (active == false || archived == false) return false;
@@ -689,11 +692,17 @@ class FirestoreInvestmentRepository implements InvestmentRepository {
   /// Listens to metadata changes, so that an empty server answer arrives
   /// after an empty cache answer. The query is the one the lists use, so
   /// Firestore serves both from one listener.
-  Stream<bool?> _watchIsEmpty(Query<Map<String, dynamic>> query) {
+  Stream<bool?> _watchIsEmpty(
+    Query<Map<String, dynamic>> query, {
+    bool ignoreBinned = false,
+  }) {
     return query
         .snapshots(includeMetadataChanges: true)
         .map(
-          (snapshot) => snapshot.docs.isNotEmpty
+          (snapshot) =>
+              snapshot.docs.any(
+                (doc) => !ignoreBinned || doc.data()['deletedAt'] == null,
+              )
               ? false
               : snapshot.metadata.isFromCache
               ? null
