@@ -430,4 +430,54 @@ void main() {
       expect(l10n.returnPillSoFar('+4.9%'), '+4.9% IRR so far');
     });
   });
+
+  group('ReturnDisplay.metricTooltip', () {
+    test('a short holding has no yearly-rate explainer', () {
+      final stats = _stats(
+        invested: 100000,
+        returned: 100500,
+        first: DateTime(2026, 9, 1),
+        last: DateTime(2026, 9, 21),
+        xirr: 0.09,
+        cashOnly: 1,
+      );
+      final display = ReturnDisplay.resolve(stats: stats, openStats: stats);
+
+      expect(display.kind, ReturnDisplayKind.shortHolding);
+      expect(display.metricTooltip(l10n), isNull);
+    });
+
+    test('an annualised XIRR and an awaited one carry the XIRR explainer', () {
+      final annualised = _stats(
+        invested: 100000,
+        returned: 130000,
+        first: DateTime(2024, 1, 1),
+        last: DateTime(2025, 1, 1),
+        xirr: 0.3,
+      );
+      final awaiting = _stats(
+        invested: 100000,
+        returned: 0,
+        first: DateTime(2026, 1, 1),
+        last: DateTime(2026, 1, 1),
+        xirrMethod: XirrMethod.undefined,
+        count: 1,
+      );
+
+      expect(
+        ReturnDisplay.resolve(
+          stats: annualised,
+          openStats: annualised,
+        ).metricTooltip(l10n),
+        l10n.xirrTooltip,
+      );
+      expect(
+        ReturnDisplay.resolve(
+          stats: awaiting,
+          openStats: awaiting,
+        ).metricTooltip(l10n),
+        l10n.xirrTooltip,
+      );
+    });
+  });
 }

@@ -16,8 +16,10 @@ import 'package:inv_tracker/core/widgets/glass_card.dart';
 import 'package:inv_tracker/core/widgets/privacy_mask.dart';
 import 'package:inv_tracker/core/widgets/screen_layout.dart';
 import 'package:inv_tracker/core/widgets/tonal_icon_action.dart';
+import 'package:inv_tracker/features/digest/domain/digest_share.dart';
 import 'package:inv_tracker/features/digest/domain/monthly_digest.dart';
 import 'package:inv_tracker/features/digest/presentation/providers/monthly_digest_provider.dart';
+import 'package:inv_tracker/features/digest/presentation/widgets/digest_share_sheet.dart';
 import 'package:inv_tracker/features/investment/presentation/providers/investment_providers.dart';
 import 'package:inv_tracker/features/investment/presentation/providers/investment_stats_provider.dart';
 import 'package:inv_tracker/features/investment/presentation/ui_extensions/investment_ui.dart';
@@ -45,6 +47,9 @@ class MonthlyRecapScreen extends ConsumerWidget {
 
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final isPrivate = ref.watch(privacyModeProvider);
+    // Percentages only, so sharing stays available in privacy mode.
+    final digest = digestAsync.value;
+    final share = digest == null ? null : DigestShare.from(digest);
 
     return Scaffold(
       appBar: AppBar(
@@ -81,6 +86,12 @@ class MonthlyRecapScreen extends ConsumerWidget {
           ],
         ),
         actions: [
+          if (share != null)
+            TonalIconAction(
+              icon: Icons.ios_share_rounded,
+              tooltip: l10n.monthlyRecapShareTooltip,
+              onPressed: () => showDigestShareSheet(context, share: share),
+            ),
           TonalIconAction(
             icon: isPrivate
                 ? Icons.visibility_off_rounded

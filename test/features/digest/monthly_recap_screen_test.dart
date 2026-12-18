@@ -145,7 +145,8 @@ void main() {
   ) async {
     await _pump(tester, _digest());
 
-    expect(find.byType(TonalIconAction), findsNWidgets(2));
+    // Back, share and privacy.
+    expect(find.byType(TonalIconAction), findsNWidgets(3));
     expect(find.byTooltip('Hide amounts'), findsOneWidget);
     expect(find.textContaining('18,400'), findsOneWidget);
 

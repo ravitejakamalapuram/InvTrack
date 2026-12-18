@@ -60,3 +60,13 @@ The month and its date range, the payout total and the change against the previo
 ## Source
 
 `lib/features/digest/presentation/screens/monthly_recap_screen.dart` (behind the `monthly_recap` flag).
+
+## Share card (percentages only)
+
+A `Share` `TonalIconAction` (`ios_share` / `share_rounded`, tooltip "Share this month") sits in the recap app bar before the privacy toggle. It is hidden for a month with no payouts. It opens a bottom sheet with a preview of the card and a filled `Share` button; the button renders the card to a PNG and opens the system share sheet with a one-line caption. Mock: `share-card-preview.html` in this folder (light, dark, privacy mode).
+
+- Card (fixed 360 x 450 logical px, radius 24, brand gradient from `GradientCard`, text `onFill`): "Your October" (`h2`), then one headline line in `number` style: "Payouts up 12%" / "Payouts down 8%" / "Same as September" / "First month with payouts" (no figure when September had none). Under it up to three rows of the investment-type mix: type label, a bar, and "60%". Remaining types fold into "Other types". Footer: "InvTrack" wordmark and "Archived investments are not included."
+- **Percentages only.** No amount, no currency symbol, no investment name, no custom type label, no count. Types use the built-in type names, never the user's own label. Percentages are whole numbers that add up to 100 (largest remainder). A change above 999% shows as "999+%". "Other" and the smaller types fold into one last "Other types" row. If September has no net total, the headline is "Your payouts this month".
+- **Privacy mode.** The card carries no amount, so sharing stays available, and the preview is identical with privacy mode on or off. The in-app recap keeps masking amounts as before.
+- Screen reader: the preview reads "Share preview. October. Payouts up 12%. Fixed Deposit 60 percent, P2P Lending 40 percent." The caption shared with the image says the same in one line.
+- Analytics: one event on share, `monthly_recap_shared`, with no parameters.

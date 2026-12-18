@@ -3,6 +3,7 @@
 library;
 
 import 'dart:async';
+import 'dart:convert' show utf8;
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:inv_tracker/core/calculations/settled_cash_flows.dart';
@@ -28,6 +29,7 @@ import 'package:inv_tracker/features/goals/domain/entities/goal_progress.dart';
 import 'package:inv_tracker/features/goals/presentation/providers/goal_progress_provider.dart';
 import 'package:inv_tracker/features/goals/presentation/providers/goals_provider.dart';
 import 'package:inv_tracker/features/investment/domain/entities/custom_investment_type_entity.dart';
+import 'package:inv_tracker/features/investment/domain/entities/handover_details.dart';
 import 'package:inv_tracker/features/investment/domain/entities/metal.dart';
 import 'package:inv_tracker/features/investment/domain/entities/unit_holding.dart';
 import 'package:inv_tracker/features/investment/domain/models/custom_type_catalog.dart';
@@ -355,6 +357,8 @@ class InvestmentNotifier extends Notifier<AsyncValue<void>> {
         customTypeId: customType.id,
         customTypeLabel: customType.label,
         metal: type == InvestmentType.gold ? metal : null,
+        // Not on the edit form; kept as stored.
+        handover: existing.handover,
       );
       final repo = ref.read(investmentRepositoryProvider);
       // With dated valuations on, the pair mirrors the latest snapshot and is
@@ -542,6 +546,7 @@ class InvestmentNotifier extends Notifier<AsyncValue<void>> {
     customTypeId: existing.customTypeId,
     customTypeLabel: existing.customTypeLabel,
     metal: existing.metal,
+    handover: existing.handover,
   );
 
   /// Close an investment
@@ -694,6 +699,110 @@ class InvestmentNotifier extends Notifier<AsyncValue<void>> {
     }
   }
 
+  /// Moves an investment, active or archived, to the "Recently deleted" bin.
+  /// It is kept there for 30 days and can be restored; its document files are
+  /// kept too, until it is deleted for good.
+  Future<void> moveToBin(String id) async {
+    state = const AsyncValue.loading();
+    try {
+      final repo = ref.read(investmentRepositoryProvider);
+      final investment = await repo.getInvestmentById(
+        id,
+      ); // active, else archived
+      // A binned investment has no reminders, as an archived one has none.
+      await _cancelIncomeReminder(id);
+      await _cancelMaturityReminders(id);
+      await ref
+          .read(performanceServiceProvider)
+          .trackOperation(
+            'investment_delete',
+            () => repo.moveToBin(id),
+            attributes: {'investment_type': investment?.type.name ?? 'unknown'},
+          );
+      if (investment != null) {
+        ref
+            .read(analyticsServiceProvider)
+            .logInvestmentDeleted(investmentType: investment.type.name);
+      }
+      _invalidateAll();
+      state = const AsyncValue.data(null);
+    } catch (e, st) {
+      state = AsyncValue.error(e, st);
+      rethrow;
+    }
+  }
+
+  /// Moves several investments to the bin; returns how many were moved.
+  Future<int> bulkMoveToBin(List<String> investmentIds) async {
+    if (investmentIds.isEmpty) return 0;
+    state = const AsyncValue.loading();
+    try {
+      // Reminders first: if a later move fails, the ones already binned must
+      // not keep firing.
+      await _cancelRemindersFor(investmentIds);
+      final moved = await ref
+          .read(investmentRepositoryProvider)
+          .bulkMoveToBin(investmentIds);
+      if (moved > 0) {
+        ref
+            .read(analyticsServiceProvider)
+            .logInvestmentDeleted(investmentType: 'multiple');
+      }
+      _invalidateAll();
+      state = const AsyncValue.data(null);
+      return moved;
+    } catch (e, st) {
+      state = AsyncValue.error(e, st);
+      rethrow;
+    }
+  }
+
+  /// Takes an investment out of the bin, back to where it was. Returns where
+  /// it went, so the screen can say so (or that it was already gone).
+  Future<RestoreOutcome> restoreDeleted(String id) async {
+    state = const AsyncValue.loading();
+    try {
+      final repo = ref.read(investmentRepositoryProvider);
+      final investment = await repo.getArchivedInvestmentById(id);
+      final outcome = await repo.restoreDeletedInvestment(id);
+      if (investment != null && outcome == RestoreOutcome.active) {
+        await _syncReminders(investment.copyWith(isArchived: false));
+      }
+      if (investment != null && outcome != RestoreOutcome.notFound) {
+        ref
+            .read(analyticsServiceProvider)
+            .logInvestmentRestoredFromBin(
+              investmentType: investment.type.name,
+              toArchive: outcome == RestoreOutcome.archive,
+            );
+      }
+      _invalidateAll();
+      state = const AsyncValue.data(null);
+      return outcome;
+    } catch (e, st) {
+      state = AsyncValue.error(e, st);
+      rethrow;
+    }
+  }
+
+  /// Deletes for good what has been in the bin longer than 30 days. Run when
+  /// the app opens. Never throws: a failed purge is tried again next time.
+  Future<void> purgeExpiredBin() async {
+    try {
+      final purged = await ref
+          .read(investmentRepositoryProvider)
+          .purgeExpiredDeletedInvestments(DateTime.now());
+      if (purged.isEmpty) return;
+      await _deleteDocumentFiles(purged);
+      ref
+          .read(analyticsServiceProvider)
+          .logInvestmentsPurged(count: purged.length);
+      _invalidateAll();
+    } catch (_) {
+      LoggerService.warn('Could not purge the recently deleted bin');
+    }
+  }
+
   /// Delete an archived investment
   Future<void> deleteArchivedInvestment(String id) async {
     state = const AsyncValue.loading();
@@ -710,7 +819,7 @@ class InvestmentNotifier extends Notifier<AsyncValue<void>> {
       if (investment != null) {
         ref
             .read(analyticsServiceProvider)
-            .logInvestmentDeleted(investmentType: investment.type.name);
+            .logInvestmentDeletedForever(investmentType: investment.type.name);
       }
 
       _invalidateAll();
@@ -1014,6 +1123,79 @@ class InvestmentNotifier extends Notifier<AsyncValue<void>> {
         return null;
       }
 
+      final mergedPlatform = firstSet((i) => i.platform);
+      // An account number and a contact belong to one institution, so the
+      // details come from the first source at the merged platform (or with no
+      // platform). From a source at another institution only the nominee and
+      // the papers come along: its account must not show under this one (it
+      // is kept in the notes below instead).
+      String? placeKey(String? p) {
+        final t = p?.trim().toLowerCase();
+        return t == null || t.isEmpty ? null : t;
+      }
+
+      bool samePlace(String? platform) {
+        final place = placeKey(platform);
+        final target = placeKey(mergedPlatform);
+        return place == null || target == null || place == target;
+      }
+
+      // The source whose details the merged investment takes as its own.
+      InvestmentEntity? handoverSource;
+      for (final inv in toMerge) {
+        if (inv.handover != null && samePlace(inv.platform)) {
+          handoverSource = inv;
+          break;
+        }
+      }
+
+      HandoverDetails? mergedHandover() {
+        if (handoverSource != null) return handoverSource.handover;
+        final other = firstSet((i) => i.handover);
+        if (other == null) return null;
+        final kept = HandoverDetails(
+          nominee: other.nominee,
+          papersLocation: other.papersLocation,
+        );
+        return kept.isEmpty ? null : kept;
+      }
+
+      final handover = mergedHandover();
+      // The account and contact of a source at another institution are not
+      // lost with it: they go into the merged notes, labelled with where they
+      // belong. The notes stay within the 2000 the rules allow.
+      var mergedNotes = 'Merged from: ${toMerge.map((i) => i.name).join(', ')}';
+      for (final inv in toMerge) {
+        final d = inv.handover;
+        // Skip only the details the merged investment already carries as
+        // its own: the chosen source's, or the same ones at that place.
+        if (d == null ||
+            identical(inv, handoverSource) ||
+            (d == handover && samePlace(inv.platform))) {
+          continue;
+        }
+        final parts = [
+          if (d.accountLast4 != null) 'account ending ${d.accountLast4}',
+          if (d.contact != null) 'contact ${d.contact}',
+        ];
+        if (parts.isEmpty) continue;
+        final place = inv.platform?.trim();
+        final head =
+            '\nFamily details from ${inv.name}'
+            '${place == null || place.isEmpty ? '' : ' ($place)'}: ';
+        // A long contact is the first thing to go when the notes are full;
+        // the account ending is short and is kept.
+        for (final line in [
+          '$head${parts.join('; ')}',
+          if (d.accountLast4 != null) '${head}account ending ${d.accountLast4}',
+        ]) {
+          if (utf8.encode(mergedNotes + line).length <= 2000) {
+            mergedNotes += line;
+            break;
+          }
+        }
+      }
+
       // A merged Other investment keeps the custom type of the first source
       // that has one.
       final customTypeSource = finalType == InvestmentType.other
@@ -1059,7 +1241,7 @@ class InvestmentNotifier extends Notifier<AsyncValue<void>> {
         status: toMerge.any((i) => i.status == InvestmentStatus.open)
             ? InvestmentStatus.open
             : InvestmentStatus.closed,
-        notes: 'Merged from: ${toMerge.map((i) => i.name).join(', ')}',
+        notes: mergedNotes,
         createdAt: now,
         updatedAt: now,
         currency: mergedCurrency,
@@ -1069,7 +1251,8 @@ class InvestmentNotifier extends Notifier<AsyncValue<void>> {
         maturityDate: latestMaturity,
         expectedRate: firstSet((i) => i.expectedRate),
         incomeFrequency: firstSet((i) => i.incomeFrequency),
-        platform: firstSet((i) => i.platform),
+        platform: mergedPlatform,
+        handover: handover,
         // The first precious-metals source decides; a record saved before the
         // choice counts as gold, as everywhere else.
         metal: finalType == InvestmentType.gold
@@ -1273,6 +1456,7 @@ class InvestmentNotifier extends Notifier<AsyncValue<void>> {
     ref.invalidate(allCashFlowsStreamProvider);
     // Also invalidate archived providers for consistency
     ref.invalidate(archivedInvestmentsProvider);
+    ref.invalidate(deletedInvestmentsProvider);
   }
 
   // ============ VALIDATION HELPERS ============
@@ -1839,3 +2023,10 @@ class InvestmentNotifier extends Notifier<AsyncValue<void>> {
   static bool _crossedGoalMilestone(double before, double after) =>
       _goalMilestones.any((m) => before < m && after >= m);
 }
+
+/// Purges what has been in the bin for over 30 days, once per signed-in user
+/// per app start. Watch it once, from the app root.
+final recentlyDeletedPurgeProvider = Provider<void>((ref) {
+  if (!ref.watch(isAuthenticatedProvider)) return;
+  unawaited(ref.read(investmentNotifierProvider.notifier).purgeExpiredBin());
+});
