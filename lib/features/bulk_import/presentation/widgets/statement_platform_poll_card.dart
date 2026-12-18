@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:inv_tracker/core/analytics/analytics_service.dart';
+import 'package:inv_tracker/core/providers/shared_preferences_provider.dart';
 import 'package:inv_tracker/core/theme/app_spacing.dart';
 import 'package:inv_tracker/core/theme/app_typography.dart';
 import 'package:inv_tracker/core/widgets/glass_card.dart';
@@ -22,13 +23,19 @@ class StatementPlatformPollCard extends ConsumerStatefulWidget {
 
 class _StatementPlatformPollCardState
     extends ConsumerState<StatementPlatformPollCard> {
-  bool _answered = false;
+  /// Remembered on this device, so the question is asked once and each person
+  /// is counted once, not once per visit.
+  static const _answeredKey = 'import_platform_poll_answered';
+
+  late bool _answered =
+      ref.read(sharedPreferencesProvider).getBool(_answeredKey) ?? false;
 
   Future<void> _choose() async {
     final l10n = AppLocalizations.of(context);
     // Read before the await: the answer is counted even if the screen closes
     // while the sheet is open.
     final analytics = ref.read(analyticsServiceProvider);
+    final prefs = ref.read(sharedPreferencesProvider);
     final platform = await showModalBottomSheet<StatementPlatform>(
       context: context,
       isScrollControlled: true,
@@ -67,6 +74,7 @@ class _StatementPlatformPollCardState
       ),
     );
     if (platform == null) return;
+    await prefs.setBool(_answeredKey, true);
     if (mounted) setState(() => _answered = true);
     await analytics.logImportPlatformRequested(platform: platform.analyticsId);
   }

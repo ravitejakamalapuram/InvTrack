@@ -1,3 +1,5 @@
+import 'package:inv_tracker/core/providers/shared_preferences_provider.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -12,7 +14,15 @@ final _l10n = lookupAppLocalizations(const Locale('en'));
 
 /// A48 (#809): before building one statement importer, the import screen
 /// asks which platform people would import from and counts the answers.
+late SharedPreferences _prefs;
+
 void main() {
+  setUpAll(() async {
+    SharedPreferences.setMockInitialValues({});
+    _prefs = await SharedPreferences.getInstance();
+  });
+  setUp(() => _prefs.clear());
+
   late FakeAnalyticsService analytics;
 
   setUp(() => analytics = FakeAnalyticsService());
@@ -20,7 +30,10 @@ void main() {
   Future<void> pumpCard(WidgetTester tester) async {
     await tester.pumpWidget(
       ProviderScope(
-        overrides: [analyticsServiceProvider.overrideWithValue(analytics)],
+        overrides: [
+          analyticsServiceProvider.overrideWithValue(analytics),
+          sharedPreferencesProvider.overrideWithValue(_prefs),
+        ],
         child: MaterialApp(
           localizationsDelegates: AppLocalizations.localizationsDelegates,
           supportedLocales: AppLocalizations.supportedLocales,
@@ -94,6 +107,24 @@ void main() {
     expect(find.text(_l10n.importPlatformPollSheetTitle), findsNothing);
     expect(find.text(_l10n.importPlatformPollThanks), findsOneWidget);
     expect(find.text(_l10n.importPlatformPollButton), findsNothing);
+  });
+
+  testWidgets('an answered question is not asked again on the next visit', (
+    tester,
+  ) async {
+    await pumpCard(tester);
+    await tester.tap(find.text(_l10n.importPlatformPollButton));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('LenDenClub'));
+    await tester.pumpAndSettle();
+
+    // A new screen visit builds the card again.
+    await tester.pumpWidget(const SizedBox());
+    await pumpCard(tester);
+
+    expect(find.text(_l10n.importPlatformPollButton), findsNothing);
+    expect(find.text(_l10n.importPlatformPollThanks), findsOneWidget);
+    expect(analytics.loggedEvents, hasLength(1));
   });
 
   testWidgets('"Something else" sends only the fixed id other', (tester) async {

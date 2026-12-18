@@ -1,3 +1,5 @@
+import 'package:inv_tracker/core/providers/shared_preferences_provider.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'dart:convert';
 import 'dart:typed_data';
 
@@ -32,7 +34,15 @@ final _l10n = lookupAppLocalizations(const Locale('en'));
 
 /// A25 review: the import screen asks about the file's date order and
 /// decimal mark, reads the file with the answers, and stops on Cancel.
+late SharedPreferences _prefs;
+
 void main() {
+  setUpAll(() async {
+    SharedPreferences.setMockInitialValues({});
+    _prefs = await SharedPreferences.getInstance();
+  });
+  setUp(() => _prefs.clear());
+
   late FilePickerPlatform originalPicker;
 
   setUp(() => originalPicker = FilePickerPlatform.instance);
@@ -49,6 +59,7 @@ void main() {
       ProviderScope(
         overrides: [
           currencyCodeProvider.overrideWithValue('INR'),
+          sharedPreferencesProvider.overrideWithValue(_prefs),
           analyticsServiceProvider.overrideWithValue(FakeAnalyticsService()),
           securityProvider.overrideWith(_TestSecurityNotifier.new),
           privacyModeProvider.overrideWith(_Privacy.new),
