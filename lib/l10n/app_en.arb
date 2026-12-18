@@ -4248,6 +4248,64 @@
   "@maturedRecordPayout": {
     "description": "Button on the matured-but-open line: opens the add cash flow screen"
   },
+  "maturedRenew": "Renew",
+  "@maturedRenew": {
+    "description": "Button on the matured-but-open line of a fixed deposit: opens the renew sheet"
+  },
+  "renewSheetTitle": "Renew this FD",
+  "@renewSheetTitle": {
+    "description": "Title of the sheet that renews a matured fixed deposit for another term"
+  },
+  "renewSheetSubtitle": "Renews on {date}, the maturity date.",
+  "@renewSheetSubtitle": {
+    "description": "Line under the renew sheet title",
+    "placeholders": {
+      "date": {"type": "String", "example": "13 Dec 2026"}
+    }
+  },
+  "renewPaidOutLabel": "Paid out at maturity",
+  "@renewPaidOutLabel": {
+    "description": "Field on the renew sheet: what the deposit paid at maturity, in its currency"
+  },
+  "renewRenewedLabel": "Amount renewed",
+  "@renewRenewedLabel": {
+    "description": "Field on the renew sheet: how much goes into the new term"
+  },
+  "renewRateLabel": "New rate (% p.a.)",
+  "@renewRateLabel": {
+    "description": "Field on the renew sheet: the interest rate of the new term"
+  },
+  "renewTenureLabel": "New tenure (months)",
+  "@renewTenureLabel": {
+    "description": "Field on the renew sheet: the length of the new term in months"
+  },
+  "renewNewMaturity": "New maturity: {date}",
+  "@renewNewMaturity": {
+    "description": "Line on the renew sheet: the maturity date the new term gives",
+    "placeholders": {
+      "date": {"type": "String", "example": "13 Dec 2027"}
+    }
+  },
+  "renewConfirm": "Renew",
+  "@renewConfirm": {
+    "description": "Button that saves the renewal"
+  },
+  "renewInvalid": "Enter both amounts above zero, a rate up to 100% and a tenure in months.",
+  "@renewInvalid": {
+    "description": "Shown on the renew sheet when a value is missing or out of range"
+  },
+  "renewPayoutRecorded": "A payout is already recorded on or after the maturity date. Record the new deposit instead of renewing.",
+  "@renewPayoutRecorded": {
+    "description": "Shown instead of the renew sheet when the maturity payout was already recorded, so a renewal would record it twice"
+  },
+  "renewDone": "FD renewed",
+  "@renewDone": {
+    "description": "Confirmation after a matured fixed deposit was renewed"
+  },
+  "renewFailed": "Could not renew. Nothing was saved.",
+  "@renewFailed": {
+    "description": "Shown when saving a renewal failed"
+  },
   "returnPaidBackHint": "Fully paid back? Mark it closed",
   "@returnPaidBackHint": {
     "description": "Hint on the detail page of an open investment that has returned its cost and has no current value: if nothing is left to receive, close it so its returns become final. Plain text, no amount"

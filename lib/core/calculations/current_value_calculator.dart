@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:inv_tracker/core/calculations/financial_calculator.dart';
 import 'package:inv_tracker/core/calculations/valuation_snapshot_selector.dart';
 import 'package:inv_tracker/features/investment/domain/entities/investment_entity.dart';
+import 'package:inv_tracker/features/investment/domain/models/investment_form_config.dart';
 import 'package:inv_tracker/features/investment/domain/entities/investment_valuation_snapshot.dart';
 import 'package:inv_tracker/features/investment/domain/entities/transaction_entity.dart';
 
@@ -320,7 +321,16 @@ class CurrentValueCalculator {
       for (final cf in cashFlows)
         if (cf.investmentId == investment.id) cf,
     ];
-    final own = snapshots?[investment.id];
+    // The values of an earlier term of a renewed deposit are not its value.
+    final renewedOn = _renewalDay(investment, flows);
+    final allOwn = snapshots?[investment.id];
+    final own = allOwn == null || renewedOn == null
+        ? allOwn
+        : [
+            for (final snapshot in allOwn)
+              if (_dateOnly(snapshot.effectiveDate).isAfter(renewedOn))
+                snapshot,
+          ];
     if (own != null &&
         ValuationSnapshotSelector.hasLive(
           own,
@@ -338,21 +348,25 @@ class CurrentValueCalculator {
       if (d.isAfter(lastFlow)) lastFlow = d;
     }
 
-    if (_hasManualValue(investment)) {
+    if (_hasManualValue(investment) &&
+        (renewedOn == null ||
+            _dateOnly(investment.currentValueDate!).isAfter(renewedOn))) {
       return _manualValuation(investment, flows, lastFlow);
     }
     return _estimatedValuation(investment, flows, today, lastFlow);
   }
 
-  /// The estimate for [investment] from its [flows] (not empty) and rate, or
-  /// null for a type or terms that cannot be estimated.
+  /// The estimate for [investment] from its [allFlows] (not empty) and rate,
+  /// or null for a type or terms that cannot be estimated. A renewed deposit
+  /// is estimated from its current term only (see [_currentTerm]).
   static InvestmentValuation? _estimatedValuation(
     InvestmentEntity investment,
-    List<CashFlowEntity> flows,
+    List<CashFlowEntity> allFlows,
     DateTime today,
     DateTime lastFlow,
   ) {
     if (!estimableTypes.contains(investment.type)) return null;
+    final flows = _currentTerm(investment, allFlows);
     final currency = _sharedCurrency(flows.where(_isPrincipal));
     if (currency == null) return null;
 
@@ -730,6 +744,55 @@ class CurrentValueCalculator {
       source: ValuationSource.manual,
       provenance: ValuationProvenance.manual,
     );
+  }
+
+  /// The flows of the current term of a renewed deposit. A renewal ends one
+  /// term and starts the next on the same day, the new start date: a RETURN
+  /// of what matured and an INVEST of what was renewed. Everything before it,
+  /// and that RETURN, belongs to the earlier term, which the RETURN paid out
+  /// in full, so the estimate restarts from the renewed amount at the new
+  /// rate. With no such pair on the start date, all [flows] are returned.
+  static List<CashFlowEntity> _currentTerm(
+    InvestmentEntity investment,
+    List<CashFlowEntity> flows,
+  ) {
+    final day = _renewalDay(investment, flows);
+    if (day == null) return flows;
+    return [
+      for (final cf in flows)
+        if (!_dateOnly(cf.date).isBefore(day) &&
+            !(cf.type == CashFlowType.returnFlow && _dateOnly(cf.date) == day))
+          cf,
+    ];
+  }
+
+  /// The day a renewed deposit's current term began, or null when it was not
+  /// renewed: a fixed deposit (only deposits renew; a same-day RETURN and
+  /// INVEST on a P2P or bond start is a refund of unallocated funds) with a
+  /// RETURN and an INVEST on its start date and an INVEST before it, the
+  /// earlier term. A same-day correction on an original start date has no
+  /// earlier term, so it is not read as a renewal.
+  static DateTime? _renewalDay(
+    InvestmentEntity investment,
+    List<CashFlowEntity> flows,
+  ) {
+    if (!InvestmentFormConfig.forType(investment.type).showAutoRenewal) {
+      return null;
+    }
+    final start = investment.startDate;
+    if (start == null) return null;
+    final day = _dateOnly(start);
+    bool on(CashFlowEntity cf, CashFlowType type) =>
+        cf.type == type && _dateOnly(cf.date) == day;
+    final renewed =
+        flows.any((cf) => on(cf, CashFlowType.returnFlow)) &&
+        flows.any((cf) => on(cf, CashFlowType.invest)) &&
+        flows.any(
+          (cf) =>
+              cf.type == CashFlowType.invest &&
+              _dateOnly(cf.date).isBefore(day),
+        );
+    return renewed ? day : null;
   }
 
   static bool _isPrincipal(CashFlowEntity cf) =>

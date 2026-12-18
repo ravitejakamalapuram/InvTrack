@@ -20,6 +20,7 @@ import 'package:inv_tracker/features/investment/presentation/utils/xirr_viewed_l
 import 'package:inv_tracker/core/widgets/metric_with_tooltip.dart';
 import 'package:inv_tracker/features/investment/domain/entities/unit_holding.dart';
 import 'package:inv_tracker/features/investment/presentation/widgets/holding_text.dart';
+import 'package:inv_tracker/features/investment/domain/services/investment_renewal.dart';
 import 'package:inv_tracker/l10n/generated/app_localizations.dart';
 
 /// Stats section widget for investment detail screen.
@@ -45,6 +46,10 @@ class InvestmentDetailStatsSection extends ConsumerWidget {
   /// Opens the add cash flow screen, offered beside [onMarkClosed].
   final VoidCallback? onRecordPayout;
 
+  /// Opens the renew sheet, offered from the maturity day on a deposit that
+  /// can be renewed (see InvestmentRenewal.canRenew).
+  final VoidCallback? onRenew;
+
   /// Weight x price behind the current value, when it was entered that way.
   final UnitHolding? currentHolding;
 
@@ -63,6 +68,7 @@ class InvestmentDetailStatsSection extends ConsumerWidget {
     this.onViewValueHistory,
     this.onMarkClosed,
     this.onRecordPayout,
+    this.onRenew,
     this.currentHolding,
     this.now,
   });
@@ -218,6 +224,13 @@ class InvestmentDetailStatsSection extends ConsumerWidget {
                 : null,
             onRecordPayout: investment.isOpen && !investment.isArchived
                 ? onRecordPayout
+                : null,
+            onRenew:
+                InvestmentRenewal.canRenew(
+                  investment,
+                  today: now ?? DateTime.now(),
+                )
+                ? onRenew
                 : null,
             isDark: isDark,
             now: now,
@@ -705,11 +718,13 @@ class _MaturityCard extends StatelessWidget {
   final DateTime? now;
   final VoidCallback? onMarkClosed;
   final VoidCallback? onRecordPayout;
+  final VoidCallback? onRenew;
 
   const _MaturityCard({
     required this.maturityDate,
     this.onMarkClosed,
     this.onRecordPayout,
+    this.onRenew,
     required this.isDark,
     this.now,
   });
@@ -729,8 +744,11 @@ class _MaturityCard extends StatelessWidget {
         _getMaturityStatus(daysUntilMaturity);
 
     final l10n = AppLocalizations.of(context);
+    // A renewable deposit is asked about from its maturity day; the others
+    // once it is more than a week past.
     final askToClose =
-        daysUntilMaturity < -7 &&
+        (daysUntilMaturity < -7 ||
+            (daysUntilMaturity <= 0 && onRenew != null)) &&
         onMarkClosed != null &&
         onRecordPayout != null;
 
@@ -813,6 +831,11 @@ class _MaturityCard extends StatelessWidget {
             Wrap(
               spacing: 8,
               children: [
+                if (onRenew != null)
+                  TextButton(
+                    onPressed: onRenew,
+                    child: Text(l10n.maturedRenew),
+                  ),
                 TextButton(
                   onPressed: onMarkClosed,
                   child: Text(l10n.maturedMarkClosed),

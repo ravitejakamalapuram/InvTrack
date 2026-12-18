@@ -34,6 +34,7 @@ import 'package:inv_tracker/features/investment/domain/entities/metal.dart';
 import 'package:inv_tracker/features/investment/domain/entities/unit_holding.dart';
 import 'package:inv_tracker/features/investment/domain/models/custom_type_catalog.dart';
 import 'package:inv_tracker/features/investment/domain/repositories/investment_repository.dart';
+import 'package:inv_tracker/features/investment/domain/services/investment_renewal.dart';
 import 'package:inv_tracker/features/investment/presentation/providers/investment_providers.dart';
 import 'package:inv_tracker/features/investment/domain/entities/investment_valuation_snapshot.dart';
 import 'package:inv_tracker/features/investment/presentation/providers/investment_stats_provider.dart';
@@ -572,6 +573,58 @@ class InvestmentNotifier extends Notifier<AsyncValue<void>> {
       }
 
       _invalidateAll();
+      state = const AsyncValue.data(null);
+    } catch (e, st) {
+      state = AsyncValue.error(e, st);
+      rethrow;
+    }
+  }
+
+  /// Renews a matured deposit for another term, in the same investment (see
+  /// [InvestmentRenewal]): one write records [maturityAmount] paid at maturity
+  /// and [renewedAmount] renewed, both in the investment's currency and dated
+  /// the maturity day, and moves the start date, tenure, maturity date and
+  /// rate. The maturity reminders follow the new date. [today] is for tests.
+  ///
+  /// Throws [ValidationException] when the investment cannot be renewed or a
+  /// value is out of range, [DataException] when it does not exist.
+  Future<void> renewInvestment({
+    required String id,
+    required double maturityAmount,
+    required double renewedAmount,
+    required double ratePercent,
+    required int tenureMonths,
+    String? note,
+    DateTime? today,
+  }) async {
+    _validateNotes(note);
+    state = const AsyncValue.loading();
+    try {
+      final repo = ref.read(investmentRepositoryProvider);
+      final existing = await repo.getInvestmentById(id);
+      if (existing == null) throw DataException.notFound('Investment', id);
+      final renewal = InvestmentRenewal.plan(
+        investment: existing,
+        existingFlows: await repo.getCashFlowsByInvestment(id),
+        maturityAmount: maturityAmount,
+        renewedAmount: renewedAmount,
+        ratePercent: ratePercent,
+        tenureMonths: tenureMonths,
+        now: today ?? DateTime.now(),
+        newId: const Uuid().v4,
+        note: note,
+      );
+      await repo.renewInvestment(
+        renewal.renewed,
+        renewal.payout,
+        renewal.reinvest,
+      );
+      // Saved: nothing below may report the renewal as failed.
+      await _afterSave(() => _syncReminders(renewal.renewed));
+      for (final flow in [renewal.payout, renewal.reinvest]) {
+        unawaited(_afterCashFlowSaved(flow));
+      }
+      await _afterSave(_invalidateAll);
       state = const AsyncValue.data(null);
     } catch (e, st) {
       state = AsyncValue.error(e, st);

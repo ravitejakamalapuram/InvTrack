@@ -1036,6 +1036,40 @@ class FirestoreInvestmentRepository implements InvestmentRepository {
   }
 
   @override
+  Future<bool> renewInvestment(
+    InvestmentEntity renewed,
+    CashFlowEntity payout,
+    CashFlowEntity reinvest,
+  ) async {
+    for (final flow in [payout, reinvest]) {
+      _requireStorable(flow);
+      if (flow.investmentId != renewed.id) {
+        throw ArgumentError('A renewal flow belongs to another investment');
+      }
+    }
+    // Only the term moves and the old term's current value goes: the rest of
+    // the record stays as stored. Same mappers as every other write.
+    final fields = investmentToFirestore(renewed);
+    final batch = _firestore.batch()
+      ..update(_investmentsRef.doc(renewed.id), {
+        for (final key in const [
+          'startDate',
+          'tenureMonths',
+          'maturityDate',
+          'expectedRate',
+          'updatedAt',
+        ])
+          key: fields[key],
+        // The value is of the old term (see InvestmentRenewal).
+        'currentValue': null,
+        'currentValueDate': null,
+      })
+      ..set(_cashFlowsRef.doc(payout.id), _cashFlowToFirestore(payout))
+      ..set(_cashFlowsRef.doc(reinvest.id), _cashFlowToFirestore(reinvest));
+    return _executeConfirmedWrite(batch.commit);
+  }
+
+  @override
   Future<int> bulkDelete(List<String> investmentIds) async {
     if (investmentIds.isEmpty) return 0;
 

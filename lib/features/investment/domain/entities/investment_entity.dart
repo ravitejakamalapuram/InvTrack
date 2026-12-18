@@ -489,6 +489,9 @@ class InvestmentEntity {
     bool? currencyAssumed,
     double? currentValue,
     DateTime? currentValueDate,
+    // True drops [currentValue] and [currentValueDate], which a null above
+    // cannot (it keeps the old ones).
+    bool clearCurrentValue = false,
     String? customTypeId,
     String? customTypeLabel,
     Metal? metal,
@@ -520,8 +523,12 @@ class InvestmentEntity {
       // Choosing a currency makes it a stored one.
       currencyAssumed:
           currencyAssumed ?? (currency == null && this.currencyAssumed),
-      currentValue: currentValue ?? this.currentValue,
-      currentValueDate: currentValueDate ?? this.currentValueDate,
+      currentValue: clearCurrentValue
+          ? null
+          : currentValue ?? this.currentValue,
+      currentValueDate: clearCurrentValue
+          ? null
+          : currentValueDate ?? this.currentValueDate,
       customTypeId: customTypeId ?? this.customTypeId,
       customTypeLabel: customTypeLabel ?? this.customTypeLabel,
       metal: metal ?? this.metal,
