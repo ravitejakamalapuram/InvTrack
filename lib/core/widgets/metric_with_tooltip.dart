@@ -63,19 +63,28 @@ class MetricWithTooltip extends StatelessWidget {
             color: Theme.of(context).colorScheme.onInverseSurface,
             fontSize: 13,
           ),
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 4),
-            // The icon never sets the baseline: a label in a StatColumn keeps
-            // the baseline of its text when columns stack.
-            child: IgnoreBaseline(
-              child: Icon(
-                Icons.help_outline_rounded,
-                size: iconSize,
-                color:
-                    iconColor ??
-                    Theme.of(
-                      context,
-                    ).colorScheme.primary.withValues(alpha: 0.7),
+          child: ConstrainedBox(
+            constraints: largeTapTarget
+                ? const BoxConstraints(minWidth: 48, minHeight: 48)
+                : const BoxConstraints(),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 4),
+              // The icon never sets the baseline: a label in a StatColumn
+              // keeps the baseline of its text when columns stack.
+              child: IgnoreBaseline(
+                child: Center(
+                  widthFactor: largeTapTarget ? null : 1,
+                  heightFactor: largeTapTarget ? null : 1,
+                  child: Icon(
+                    Icons.help_outline_rounded,
+                    size: iconSize,
+                    color:
+                        iconColor ??
+                        Theme.of(
+                          context,
+                        ).colorScheme.primary.withValues(alpha: 0.7),
+                  ),
+                ),
               ),
             ),
           ),
