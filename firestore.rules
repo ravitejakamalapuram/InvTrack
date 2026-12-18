@@ -30,6 +30,7 @@ service cloud.firestore {
         && optStr(d, 'handoverNominee', 800) && optStr(d, 'handoverAccountLast4', 4)
         && optStr(d, 'handoverPapers', 800) && optStr(d, 'handoverContact', 800)
         && optBool(d, 'isArchived') && optBool(d, 'autoRenewal')
+        && optTs(d, 'deletedAt') && optBool(d, 'deletedFromArchive')
         && optNum(d, 'expectedRate') && optNum(d, 'tenureMonths') && optNum(d, 'currentValue')
         && optTs(d, 'createdAt') && optTs(d, 'closedAt') && optTs(d, 'updatedAt')
         && optTs(d, 'maturityDate') && optTs(d, 'startDate') && optTs(d, 'currentValueDate');

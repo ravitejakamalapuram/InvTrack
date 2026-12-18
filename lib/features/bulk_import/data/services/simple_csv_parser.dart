@@ -1,8 +1,8 @@
 import 'dart:convert';
 import 'dart:typed_data';
-import 'package:any_date/any_date.dart';
 import 'package:inv_tracker/core/utils/csv_utils.dart';
 import 'package:inv_tracker/core/utils/currency_utils.dart';
+import 'package:inv_tracker/core/utils/flexible_date_reader.dart';
 import 'package:inv_tracker/features/investment/domain/entities/investment_entity.dart';
 import 'package:inv_tracker/features/investment/domain/entities/transaction_entity.dart';
 import 'package:inv_tracker/features/investment/domain/entities/unit_holding.dart';
@@ -67,7 +67,7 @@ class ParsedCashFlowRow {
 }
 
 /// How to read a numeric date such as 05/03/2024.
-enum CsvDateOrder { dayFirst, monthFirst }
+typedef CsvDateOrder = DateOrder;
 
 /// Asked when no date in a file shows whether it is day-first or
 /// month-first, so the user can choose before anything is imported.
@@ -185,7 +185,7 @@ typedef _CsvRecord = ({int rowNumber, List<String> values, String? error});
 /// A quote opens or closes a quoted part wherever it appears in a cell, so
 /// `"Best" FD` is the cell `Best FD` and a space before a quoted cell does no
 /// harm; `""` inside quotes is a quote. A quoted cell may run onto the next
-/// lines (a note written over two lines). But when one of those lines would
+/// lines (a note written over two lines). But when the line it closes on would
 /// be a full record on its own ([isRecord], given the header), or the file
 /// ends inside the quote, the quote was never closed: that record's first
 /// line is reported as an "Unmatched quote" and the lines after it are read
@@ -202,13 +202,15 @@ List<_CsvRecord> _readCsvRecords(
   while (start < lines.length) {
     rowNumber++;
     final record = _readRecord(lines, start);
+    // A quote that closes on a line which is itself a full row was never a
+    // note: it was a stray quote, and that row must not be swallowed. A note
+    // that closes on plain text (`last line"`) is one record, even when a
+    // line inside it looks like a row.
     final runaway =
         record.open ||
         (header != null &&
-            [
-              for (var i = start + 1; i <= record.end; i++)
-                _readRecord([lines[i]], 0).cells,
-            ].any((cells) => isRecord(header!, cells)));
+            record.end > start &&
+            isRecord(header, _readRecord([lines[record.end]], 0).cells));
     if (runaway) {
       records.add((
         rowNumber: rowNumber,
@@ -219,8 +221,24 @@ List<_CsvRecord> _readCsvRecords(
       continue;
     }
     if (record.cells.any((v) => v.isNotEmpty)) {
+      // A note that runs over lines which are rows themselves is kept as one
+      // record, but it may be a stray quote that hid real rows: say so.
+      final hidesRows =
+          header != null &&
+          [
+            for (var i = start + 1; i < record.end; i++) i,
+          ].any((i) => isRecord(header!, _readRecord([lines[i]], 0).cells));
       header ??= record.cells;
       records.add((rowNumber: rowNumber, values: record.cells, error: null));
+      if (hidesRows) {
+        records.add((
+          rowNumber: rowNumber,
+          values: const [],
+          error:
+              'a quoted note runs over lines that look like rows; check that '
+              'none of them was meant as a row of its own',
+        ));
+      }
     }
     start = record.end + 1;
   }
@@ -263,26 +281,6 @@ List<_CsvRecord> _readCsvRecords(
   return (cells: cells, end: end, open: quoted);
 }
 
-/// The ways one date cell can be read.
-class _DateCell {
-  /// The only reading (ISO, month names, Excel serials, d/m equal).
-  final DateTime? fixed;
-  final DateTime? dayFirst;
-  final DateTime? monthFirst;
-
-  const _DateCell({this.fixed, this.dayFirst, this.monthFirst});
-
-  bool get onlyDayFirst =>
-      fixed == null && dayFirst != null && monthFirst == null;
-  bool get onlyMonthFirst =>
-      fixed == null && monthFirst != null && dayFirst == null;
-  bool get eitherOrder =>
-      fixed == null && dayFirst != null && monthFirst != null;
-
-  DateTime? read(CsvDateOrder order) =>
-      fixed ?? (order == CsvDateOrder.dayFirst ? dayFirst : monthFirst);
-}
-
 class _CsvParserSession {
   _CsvParserSession(
     this.content, {
@@ -311,6 +309,7 @@ class _CsvParserSession {
   static const int maxYearsAhead = 10;
 
   final int _maxYear = DateTime.now().year + maxYearsAhead;
+  late final FlexibleDateReader _dates = FlexibleDateReader(maxYear: _maxYear);
 
   ParsedCsvResult parse() {
     final records = _readCsvRecords(content, isRecord: _looksLikeRow);
@@ -346,7 +345,7 @@ class _CsvParserSession {
       for (final r in data)
         r.error != null
             ? null
-            : _readDateCell(_getValue(r.values, columnMap['date']!)),
+            : _dates.read(_getValue(r.values, columnMap['date']!)),
     ];
     final (:order, :question) = _chooseDateOrder(data, columnMap, dateCells);
     final mark = decimalComma != null
@@ -398,7 +397,7 @@ class _CsvParserSession {
     final columns = _mapColumns(header);
     String cell(String key) =>
         columns[key] == null ? '' : _getValue(values, columns[key]!);
-    return _readDateCell(cell('date')) != null &&
+    return _dates.read(cell('date'), strict: true) != null &&
         cell('investment').isNotEmpty &&
         _parseType(cell('type')) != null &&
         cell('amount').isNotEmpty;
@@ -410,41 +409,13 @@ class _CsvParserSession {
   ({CsvDateOrder order, DateOrderQuestion? question}) _chooseDateOrder(
     List<_CsvRecord> data,
     Map<String, int> columnMap,
-    List<_DateCell?> cells,
+    List<DateCell?> cells,
   ) {
     if (dateOrder != null) return (order: dateOrder!, question: null);
 
-    var dayFirstOnly = 0;
-    var monthFirstOnly = 0;
-    CsvDateOrder? firstDecided;
-    int? firstEither;
-    for (var i = 0; i < cells.length; i++) {
-      final cell = cells[i];
-      if (cell == null) continue;
-      if (cell.onlyDayFirst) {
-        dayFirstOnly++;
-        firstDecided ??= CsvDateOrder.dayFirst;
-      } else if (cell.onlyMonthFirst) {
-        monthFirstOnly++;
-        firstDecided ??= CsvDateOrder.monthFirst;
-      } else if (cell.eitherOrder) {
-        firstEither ??= i;
-      }
-    }
-
-    if (dayFirstOnly != monthFirstOnly) {
-      return (
-        order: dayFirstOnly > monthFirstOnly
-            ? CsvDateOrder.dayFirst
-            : CsvDateOrder.monthFirst,
-        question: null,
-      );
-    }
-    if (firstDecided != null) return (order: firstDecided, question: null);
-    if (firstEither == null) {
-      return (order: CsvDateOrder.dayFirst, question: null);
-    }
-
+    final choice = FlexibleDateReader.chooseOrder(cells);
+    if (!choice.undecided) return (order: choice.order, question: null);
+    final firstEither = choice.firstEither!;
     final sample = cells[firstEither]!;
     return (
       order: CsvDateOrder.dayFirst,
@@ -498,7 +469,7 @@ class _CsvParserSession {
     int rowNum,
     List<String> values,
     Map<String, int> columnMap,
-    _DateCell? dateCell,
+    DateCell? dateCell,
     CsvDateOrder dateOrder,
     bool commaDecimals,
   ) {
@@ -700,131 +671,6 @@ class _CsvParserSession {
   static String _typeKey(String value) =>
       value.toLowerCase().replaceAll(RegExp(r'[^a-z0-9]'), '');
 
-  /// Flexible parser for dates written with words, used last
-  static final AnyDate _dateParser = AnyDate(
-    info: const DateParserInfo(dayFirst: true),
-  );
-
-  /// Month name variations for custom month-year parsing
-  /// Handles common abbreviations and full names
-  static final Map<String, int> _monthNames = {
-    // 3-letter abbreviations
-    'jan': 1, 'feb': 2, 'mar': 3, 'apr': 4, 'may': 5, 'jun': 6,
-    'jul': 7, 'aug': 8, 'sep': 9, 'oct': 10, 'nov': 11, 'dec': 12,
-    // 4-letter abbreviations (common variations)
-    'sept': 9,
-    // Full names
-    'january': 1, 'february': 2, 'march': 3, 'april': 4, 'june': 6,
-    'july': 7,
-    'august': 8,
-    'september': 9,
-    'october': 10,
-    'november': 11,
-    'december': 12,
-  };
-
-  static final _isoDate = RegExp(
-    r'^(\d{4})[-/.](\d{1,2})[-/.](\d{1,2})(?:[T ].*)?$',
-  );
-  static final _numericDate = RegExp(
-    r'^(\d{1,2})([-/.])(\d{1,2})\2(\d{2}|\d{4})(?:[T ].*)?$',
-  );
-  static final _dayMonthNameYear = RegExp(
-    r'^(\d{1,2})[-/\s.]+([A-Za-z]+)\.?[-/\s.,]+(\d{2}|\d{4})$',
-  );
-  static final _monthNameDayYear = RegExp(
-    r'^([A-Za-z]+)\.?[-/\s.]+(\d{1,2}),?[-/\s.]+(\d{4})$',
-  );
-  static final _monthNameYear = RegExp(r'^([A-Za-z]+)[-/\s](\d{2,4})$');
-  static final _monthYear = RegExp(r'^(\d{1,2})[-/](\d{2}|\d{4})$');
-  static final _excelSerial = RegExp(r'^\d{5}(\.\d+)?$');
-
-  /// A two-digit year is in this century unless that is beyond the latest
-  /// accepted year; 24 is 2024 and 99 is 1999.
-  int _fullYear(String year) {
-    final value = int.parse(year);
-    if (year.length != 2) return value;
-    return 2000 + value <= _maxYear ? 2000 + value : 1900 + value;
-  }
-
-  /// The date, or null when the day does not exist in that month.
-  static DateTime? _validDate(int year, int month, int day) {
-    if (month < 1 || month > 12 || day < 1) return null;
-    final date = DateTime(year, month, day);
-    return date.month == month && date.day == day ? date : null;
-  }
-
-  /// Every way [text] can be read as a date, or null when it is not one.
-  _DateCell? _readDateCell(String text) {
-    if (text.isEmpty) return null;
-
-    // Excel serial date (days since 1899-12-30), without a time of day
-    if (_excelSerial.hasMatch(text)) {
-      final serial = double.parse(text).floor();
-      if (serial > 25000 && serial < 60000) {
-        return _DateCell(fixed: DateTime(1899, 12, 30 + serial));
-      }
-      return null;
-    }
-
-    if (_isoDate.firstMatch(text) case final m?) {
-      final date = _validDate(
-        int.parse(m[1]!),
-        int.parse(m[2]!),
-        int.parse(m[3]!),
-      );
-      return date == null ? null : _DateCell(fixed: date);
-    }
-
-    if (_numericDate.firstMatch(text) case final m?) {
-      final first = int.parse(m[1]!);
-      final second = int.parse(m[3]!);
-      final year = _fullYear(m[4]!);
-      final dayFirst = _validDate(year, second, first);
-      final monthFirst = _validDate(year, first, second);
-      if (dayFirst == null && monthFirst == null) return null;
-      if (dayFirst != null && dayFirst == monthFirst) {
-        return _DateCell(fixed: dayFirst);
-      }
-      return _DateCell(dayFirst: dayFirst, monthFirst: monthFirst);
-    }
-
-    if (_dayMonthNameYear.firstMatch(text) case final m?) {
-      final month = _monthNames[m[2]!.toLowerCase()];
-      if (month == null) return null;
-      final date = _validDate(_fullYear(m[3]!), month, int.parse(m[1]!));
-      return date == null ? null : _DateCell(fixed: date);
-    }
-
-    if (_monthNameDayYear.firstMatch(text) case final m?) {
-      final month = _monthNames[m[1]!.toLowerCase()];
-      if (month == null) return null;
-      final date = _validDate(int.parse(m[3]!), month, int.parse(m[2]!));
-      return date == null ? null : _DateCell(fixed: date);
-    }
-
-    // Month and year only (Jan-21, Sept-25, Feb/22): the 1st of the month
-    if (_monthNameYear.firstMatch(text) case final m?) {
-      final month = _monthNames[m[1]!.toLowerCase()];
-      if (month == null) return null;
-      return _DateCell(fixed: DateTime(_fullYear(m[2]!), month, 1));
-    }
-    if (_monthYear.firstMatch(text) case final m?) {
-      final date = _validDate(_fullYear(m[2]!), int.parse(m[1]!), 1);
-      return date == null ? null : _DateCell(fixed: date);
-    }
-
-    // Other dates written with words, e.g. "Monday, 15 January 2024".
-    // Digits-only dates never get here, so their order stays the file's.
-    if (!RegExp('[A-Za-z]').hasMatch(text)) return null;
-    try {
-      final date = _dateParser.parse(text);
-      return _DateCell(fixed: DateTime(date.year, date.month, date.day));
-    } catch (_) {
-      return null;
-    }
-  }
-
   /// Parse cash flow type
   CashFlowType? _parseType(String typeStr) {
     final normalized = typeStr.toLowerCase().trim();
@@ -1002,6 +848,9 @@ class ParsedGoalsResult {
 
 /// Parser for Goals CSV files
 class GoalsCsvParser {
+  /// Target dates more than this many years ahead are typing mistakes.
+  static const int maxYearsAhead = 100;
+
   /// Parse Goals CSV string content.
   ///
   /// A missing or blank Currency becomes [baseCurrency]; without one,
@@ -1041,9 +890,47 @@ class GoalsCsvParser {
     final rows = <ParsedGoalRow>[];
     final errors = <String>[];
 
-    for (final record in data) {
+    // Target dates are read as one column, so 05/03/2025 and 25/03/2025 in
+    // the same file are both day-first.
+    final targetDates = columnMap.containsKey('targetDate')
+        ? FlexibleDateReader.readColumn([
+            for (final r in data)
+              r.error != null
+                  ? ''
+                  : _getValue(r.values, columnMap['targetDate']!),
+          ], maxYear: DateTime.now().year + maxYearsAhead)
+        : const <DateTime?>[];
+
+    for (var i = 0; i < data.length; i++) {
+      final record = data[i];
       if (record.error case final error?) {
         errors.add('Row ${record.rowNumber}: $error');
+        continue;
+      }
+      final targetDate = targetDates.isEmpty ? null : targetDates[i];
+      // A bulk import rejects a target date that is written but cannot be
+      // read in the file's order, or is before 1950 or far in the future (a typo);
+      // a restore keeps what the app stored.
+      if (!fromBackup &&
+          targetDate == null &&
+          columnMap.containsKey('targetDate') &&
+          _getValue(record.values, columnMap['targetDate']!).isNotEmpty) {
+        errors.add('Row ${record.rowNumber}: Invalid target date');
+        continue;
+      }
+      if (!fromBackup && targetDate != null && targetDate.year < 1950) {
+        errors.add(
+          'Row ${record.rowNumber}: Target date out of range (before 1950)',
+        );
+        continue;
+      }
+      if (!fromBackup &&
+          targetDate != null &&
+          targetDate.year > DateTime.now().year + maxYearsAhead) {
+        errors.add(
+          'Row ${record.rowNumber}: Target date out of range '
+          '(after ${DateTime.now().year + maxYearsAhead})',
+        );
         continue;
       }
       final result = _parseRow(
@@ -1052,6 +939,7 @@ class GoalsCsvParser {
         columnMap,
         baseCurrency,
         fromBackup,
+        targetDate,
       );
 
       if (result.isValid) {
@@ -1127,6 +1015,7 @@ class GoalsCsvParser {
     Map<String, int> columnMap,
     String? baseCurrency,
     bool fromBackup,
+    DateTime? targetDate,
   ) {
     try {
       final rawName = _getValue(values, columnMap['name']!);
@@ -1168,14 +1057,6 @@ class GoalsCsvParser {
         final str = _getValue(values, columnMap['targetMonthlyIncome']!);
         if (str.isNotEmpty) {
           targetMonthlyIncome = double.tryParse(str);
-        }
-      }
-
-      DateTime? targetDate;
-      if (columnMap.containsKey('targetDate')) {
-        final str = _getValue(values, columnMap['targetDate']!);
-        if (str.isNotEmpty) {
-          targetDate = DateTime.tryParse(str);
         }
       }
 

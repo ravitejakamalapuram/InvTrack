@@ -1,3 +1,5 @@
+import 'package:inv_tracker/core/providers/shared_preferences_provider.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'dart:convert';
 import 'dart:typed_data';
 
@@ -5,15 +7,18 @@ import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:inv_tracker/core/analytics/analytics_service.dart';
 import 'package:inv_tracker/core/providers/privacy_mode_provider.dart';
 import 'package:inv_tracker/core/utils/currency_utils.dart';
 import 'package:inv_tracker/features/bulk_import/presentation/screens/bulk_import_screen.dart';
 import 'package:inv_tracker/features/bulk_import/presentation/screens/import_confirmation_screen.dart';
+import 'package:inv_tracker/features/bulk_import/presentation/widgets/statement_platform_poll_card.dart';
 import 'package:inv_tracker/features/investment/presentation/providers/providers.dart';
 import 'package:inv_tracker/features/security/presentation/providers/security_provider.dart';
 import 'package:inv_tracker/l10n/generated/app_localizations.dart';
 
 import '../../../../helpers/fake_file_picker.dart';
+import '../../../../mocks/mock_analytics_service.dart';
 
 class _TestSecurityNotifier extends SecurityNotifier {
   @override
@@ -29,7 +34,15 @@ final _l10n = lookupAppLocalizations(const Locale('en'));
 
 /// A25 review: the import screen asks about the file's date order and
 /// decimal mark, reads the file with the answers, and stops on Cancel.
+late SharedPreferences _prefs;
+
 void main() {
+  setUpAll(() async {
+    SharedPreferences.setMockInitialValues({});
+    _prefs = await SharedPreferences.getInstance();
+  });
+  setUp(() => _prefs.clear());
+
   late FilePickerPlatform originalPicker;
 
   setUp(() => originalPicker = FilePickerPlatform.instance);
@@ -46,6 +59,8 @@ void main() {
       ProviderScope(
         overrides: [
           currencyCodeProvider.overrideWithValue('INR'),
+          sharedPreferencesProvider.overrideWithValue(_prefs),
+          analyticsServiceProvider.overrideWithValue(FakeAnalyticsService()),
           securityProvider.overrideWith(_TestSecurityNotifier.new),
           privacyModeProvider.overrideWith(_Privacy.new),
           allInvestmentsProvider.overrideWith((ref) => Stream.value(const [])),
@@ -151,5 +166,14 @@ void main() {
 
     expect(find.byType(AlertDialog), findsNothing);
     expect(confirmation(tester)!.parseResult.rows.single.amount, 100000);
+  });
+
+  // A48 (#809): the import screen carries the statement platform question.
+  testWidgets('shows the statement platform question', (tester) async {
+    await pickFile(tester, '$header\n13/02/2024,A,INVEST,"1,00,000"');
+    Navigator.of(tester.element(find.byType(ImportConfirmationScreen))).pop();
+    await tester.pumpAndSettle();
+
+    expect(find.byType(StatementPlatformPollCard), findsOneWidget);
   });
 }

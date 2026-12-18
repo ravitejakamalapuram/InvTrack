@@ -281,6 +281,18 @@ class InvestmentEntity {
   /// Whether this investment is archived (hidden from active view)
   final bool isArchived;
 
+  /// When the user deleted this investment into the "Recently deleted" bin, or
+  /// null if it is not there. A binned investment is kept in the archive
+  /// collections for [binRetention] and then deleted for good. Only the
+  /// archived document carries it.
+  final DateTime? deletedAt;
+
+  /// How long a deleted investment stays in the bin before it is purged.
+  static const Duration binRetention = Duration(days: 30);
+
+  /// The day the bin purges this investment, or null if it is not in the bin.
+  DateTime? get purgeAt => deletedAt?.add(binRetention);
+
   // ============ NEW ENHANCED DATA CAPTURE FIELDS ============
 
   /// Start date of the investment (when principal was invested)
@@ -364,6 +376,7 @@ class InvestmentEntity {
     this.maturityDate,
     this.incomeFrequency,
     this.isArchived = false,
+    this.deletedAt,
     // New fields - all optional for backward compatibility
     this.startDate,
     this.expectedRate,
@@ -461,6 +474,8 @@ class InvestmentEntity {
     DateTime? maturityDate,
     IncomeFrequency? incomeFrequency,
     bool? isArchived,
+    DateTime? deletedAt,
+    bool clearDeletedAt = false,
     // New fields
     DateTime? startDate,
     double? expectedRate,
@@ -491,6 +506,7 @@ class InvestmentEntity {
       maturityDate: maturityDate ?? this.maturityDate,
       incomeFrequency: incomeFrequency ?? this.incomeFrequency,
       isArchived: isArchived ?? this.isArchived,
+      deletedAt: clearDeletedAt ? null : (deletedAt ?? this.deletedAt),
       // New fields
       startDate: startDate ?? this.startDate,
       expectedRate: expectedRate ?? this.expectedRate,
@@ -560,6 +576,7 @@ class InvestmentEntity {
         other.maturityDate == maturityDate &&
         other.incomeFrequency == incomeFrequency &&
         other.isArchived == isArchived &&
+        other.deletedAt == deletedAt &&
         // New fields
         other.startDate == startDate &&
         other.expectedRate == expectedRate &&
@@ -593,6 +610,7 @@ class InvestmentEntity {
       maturityDate,
       incomeFrequency,
       isArchived,
+      deletedAt,
       // New fields
       startDate,
       expectedRate,
