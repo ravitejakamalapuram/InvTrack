@@ -704,18 +704,14 @@ class _InvestmentDetailScreenState extends ConsumerState<InvestmentDetailScreen>
     final confirmed = await AppFeedback.showConfirmDialog(
       context: context,
       title: l10n.deleteInvestment,
-      message: l10n.deleteInvestmentMessage,
+      message: l10n.deleteInvestmentKeptMessage(widget.investment.name),
       confirmText: l10n.delete,
     );
 
     if (confirmed && mounted) {
       try {
         final notifier = ref.read(investmentNotifierProvider.notifier);
-        if (widget.investment.isArchived) {
-          await notifier.deleteArchivedInvestment(widget.investment.id);
-        } else {
-          await notifier.deleteInvestment(widget.investment.id);
-        }
+        await notifier.moveToBin(widget.investment.id);
         HapticFeedback.mediumImpact();
         messenger.showSnackBar(
           SnackBar(
@@ -727,7 +723,7 @@ class _InvestmentDetailScreenState extends ConsumerState<InvestmentDetailScreen>
                   size: 20,
                 ),
                 const SizedBox(width: 12),
-                Expanded(child: Text(l10n.investmentDeleted)),
+                Expanded(child: Text(l10n.investmentMovedToBin)),
               ],
             ),
             backgroundColor: isDark

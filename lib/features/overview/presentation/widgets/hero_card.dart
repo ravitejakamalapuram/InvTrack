@@ -11,8 +11,10 @@ import 'package:inv_tracker/core/theme/app_sizes.dart';
 import 'package:inv_tracker/core/utils/accessibility_utils.dart';
 import 'package:inv_tracker/core/utils/currency_utils.dart';
 import 'package:inv_tracker/core/utils/text_measure.dart';
+import 'package:inv_tracker/core/utils/text_scale.dart';
 import 'package:inv_tracker/core/widgets/compact_amount_text.dart';
 import 'package:inv_tracker/core/widgets/glass_card.dart';
+import 'package:inv_tracker/core/widgets/metric_with_tooltip.dart';
 import 'package:inv_tracker/core/widgets/privacy_mask.dart';
 import 'package:inv_tracker/core/widgets/privacy_toggle_button.dart';
 import 'package:inv_tracker/core/widgets/stat_columns.dart';
@@ -166,7 +168,7 @@ class HeroCardContent extends ConsumerWidget {
     // Privacy mode hides amounts from the screen reader as well.
     final semanticLabel = AccessibilityUtils.statCardLabel(
       title: showRealizedOnly
-          ? 'Realized Net Position'
+          ? l10n.heroRealizedNetPositionTitle
           : l10n.heroInvestedTitle,
       value: isPrivacyMode
           ? l10n.hiddenAmount
@@ -203,7 +205,7 @@ class HeroCardContent extends ConsumerWidget {
               ref,
             ),
             const SizedBox(height: 16),
-            _buildStatsRow(stats, display, l10n, ref),
+            _buildStatsRow(context, stats, display, l10n, ref),
             // The return % is on paid-in capital, not on money out.
             if (status == null && stats.hasReinvestedPayouts) ...[
               const SizedBox(height: 6),
@@ -260,12 +262,31 @@ class HeroCardContent extends ConsumerWidget {
     return Row(
       children: [
         Expanded(
-          child: Text(
-            showRealizedOnly
-                ? 'Realized Net Position'
-                : AppLocalizations.of(context).heroInvestedTitle,
-            style: TextStyle(color: AppColors.heroSecondaryText, fontSize: 14),
-          ),
+          // The realised view's headline is a net position: an info icon
+          // explains it, with an example.
+          child: showRealizedOnly
+              ? Align(
+                  alignment: AlignmentDirectional.centerStart,
+                  child: MetricWithTooltip(
+                    label: AppLocalizations.of(
+                      context,
+                    ).heroRealizedNetPositionTitle,
+                    tooltip: AppLocalizations.of(context).netPositionTooltip,
+                    labelStyle: TextStyle(
+                      color: AppColors.heroSecondaryText,
+                      fontSize: 14,
+                    ),
+                    iconColor: AppColors.heroSecondaryText,
+                    largeTapTarget: true,
+                  ),
+                )
+              : Text(
+                  AppLocalizations.of(context).heroInvestedTitle,
+                  style: TextStyle(
+                    color: AppColors.heroSecondaryText,
+                    fontSize: 14,
+                  ),
+                ),
         ),
         if (isApproximate) ...[
           Semantics(
@@ -486,12 +507,18 @@ class HeroCardContent extends ConsumerWidget {
   }
 
   Widget _buildStatsRow(
+    BuildContext context,
     InvestmentStats stats,
     ReturnDisplay display,
     AppLocalizations l10n,
     WidgetRef ref,
   ) {
     final isPrivacyMode = ref.watch(privacyModeProvider);
+    // Past x1.3 the columns stack, each on one line of label and value, and
+    // an icon in the label would wrap it differently with and without privacy
+    // mode (the layout guard). The explainer stays on the detail page and in
+    // Help & FAQ there.
+    final showInfo = textScaleOf(context) <= 1.3;
     final showRealised =
         closedStatsReady &&
         display.kind == ReturnDisplayKind.annualised &&
@@ -533,6 +560,7 @@ class HeroCardContent extends ConsumerWidget {
         _buildXirrStat(
           display.metricLabel(l10n),
           display.primaryText(l10n, showSign: false),
+          showInfo ? display.metricTooltip(l10n) : null,
         ),
         // Realised XIRR of closed investments after the expected one
         if (showRealised)
@@ -541,18 +569,28 @@ class HeroCardContent extends ConsumerWidget {
             ReturnDisplay.resolve(
               stats: closedStats,
             ).primaryText(l10n, showSign: false),
+            showInfo ? l10n.xirrTooltip : null, // an annualised XIRR
           ),
       ],
     );
   }
 
-  StatColumn _buildXirrStat(String label, String value) {
+  StatColumn _buildXirrStat(String label, String value, String? tooltip) {
+    final labelStyle = TextStyle(
+      color: AppColors.heroSecondaryText,
+      fontSize: 12,
+    );
     return StatColumn(
       labelText: label,
-      label: Text(
-        label,
-        style: TextStyle(color: AppColors.heroSecondaryText, fontSize: 12),
-      ),
+      label: tooltip == null
+          ? Text(label, style: labelStyle)
+          : MetricWithTooltip(
+              label: label,
+              tooltip: tooltip,
+              labelStyle: labelStyle,
+              iconSize: 12,
+              iconColor: AppColors.heroSecondaryText,
+            ),
       value: MaskedAmountText(
         text: value,
         style: const TextStyle(

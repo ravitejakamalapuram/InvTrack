@@ -786,6 +786,11 @@ class DataImportService {
     for (final inv in archivedInvestments) {
       await _investmentRepository.deleteArchivedInvestment(inv.id);
     }
+    // The bin is user data too: a Replace import leaves nothing of the old.
+    final binned = await _investmentRepository.watchDeletedInvestments().first;
+    for (final inv in binned) {
+      await _investmentRepository.deleteArchivedInvestment(inv.id);
+    }
 
     // Delete all goals
     final goals = await _goalRepository.getAllGoals();
