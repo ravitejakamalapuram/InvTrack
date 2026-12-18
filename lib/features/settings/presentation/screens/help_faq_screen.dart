@@ -83,6 +83,12 @@ class HelpFaqScreen extends StatelessWidget {
               isDark,
             ),
             _buildFaqItem(l10n.whatIsXirr, l10n.whatIsXirrAnswer, isDark),
+            _buildFaqItem(l10n.whatIsMoic, l10n.whatIsMoicAnswer, isDark),
+            _buildFaqItem(
+              l10n.whatIsNetPosition,
+              l10n.whatIsNetPositionAnswer,
+              isDark,
+            ),
           ]),
           _buildSection(l10n.goalsSection, [
             _buildFaqItem(

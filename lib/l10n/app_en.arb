@@ -686,8 +686,24 @@
     "description": "FAQ question"
   },
 
-  "whatIsXirrAnswer": "XIRR is the industry-standard method for calculating returns on investments with multiple cash flows at different times. It accounts for when you invested and when you withdrew money.",
+  "whatIsXirrAnswer": "XIRR is the industry-standard method for calculating returns on investments with multiple cash flows at different times. It accounts for when you invested and when you withdrew money. Example: 100 invested grows to 110 in a year, so XIRR is 10% a year.",
   "@whatIsXirrAnswer": {
+    "description": "FAQ answer"
+  },
+  "whatIsMoic": "What is MOIC?",
+  "@whatIsMoic": {
+    "description": "FAQ question"
+  },
+  "whatIsMoicAnswer": "MOIC (money multiple) is what you got back, plus what it is worth now, divided by what you put in. Example: 100 invested and 150 back is 1.50x. Unlike XIRR it ignores timing, so it does not say how fast you earned it.",
+  "@whatIsMoicAnswer": {
+    "description": "FAQ answer"
+  },
+  "whatIsNetPosition": "What is Net Position?",
+  "@whatIsNetPosition": {
+    "description": "FAQ question"
+  },
+  "whatIsNetPositionAnswer": "Net Position is money received minus money put in. Example: 100 put in and 130 received is +30. Below zero means you have not got all your money back yet.",
+  "@whatIsNetPositionAnswer": {
     "description": "FAQ answer"
   },
 
@@ -4443,6 +4459,10 @@
   "heroInvestedTitle": "Invested",
   "@heroInvestedTitle": {
     "description": "Title of the Overview hero card's headline amount: everything put into open and closed investments"
+  },
+  "heroRealizedNetPositionTitle": "Realized Net Position",
+  "@heroRealizedNetPositionTitle": {
+    "description": "Title of the Overview hero card's headline amount in the Realized view: money received minus money put in on closed investments. An info icon beside it shows netPositionTooltip"
   },
 
   "heroValueNowLabel": "Value now",
