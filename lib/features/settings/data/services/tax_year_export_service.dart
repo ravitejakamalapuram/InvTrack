@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:csv/csv.dart';
@@ -314,13 +315,35 @@ class TaxYearExportService {
     final txPath = '${dir.path}/InvTrack_${label}_transactions.csv';
     await File(summaryPath).writeAsString(files.summary);
     await File(txPath).writeAsString(files.transactions);
-    await SharePlus.instance.share(
-      ShareParams(
-        files: [XFile(summaryPath), XFile(txPath)],
-        text: shareText,
-        subject: 'InvTrack ${financialYearLabel(fyStart)}',
-      ),
-    );
+    try {
+      await SharePlus.instance.share(
+        ShareParams(
+          files: [XFile(summaryPath), XFile(txPath)],
+          text: shareText,
+          subject: 'InvTrack ${financialYearLabel(fyStart)}',
+        ),
+      );
+    } finally {
+      // The files hold names, platforms and every transaction: do not leave
+      // them in the cache. On Android the receiving app may still be reading
+      // when share() returns, so it gets a short delay.
+      const delay = Duration(minutes: 2);
+      for (final path in [summaryPath, txPath]) {
+        if (Platform.isAndroid) {
+          Timer(delay, () => _deleteQuietly(path));
+        } else {
+          await _deleteQuietly(path);
+        }
+      }
+    }
+  }
+
+  static Future<void> _deleteQuietly(String path) async {
+    try {
+      await File(path).delete();
+    } on Exception {
+      // Already gone.
+    }
   }
 }
 
