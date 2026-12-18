@@ -119,6 +119,7 @@ class AnalyticsEvents {
 
   // Activation funnel
   static const String xirrViewed = 'xirr_viewed';
+  static const String monthlyRecapShared = 'monthly_recap_shared';
   static const String accountLinkSuccess = 'account_link_success';
   static const String accountLinkFailure = 'account_link_failure';
   static const String guestLinkBannerShown = 'guest_link_banner_shown';
@@ -525,6 +526,12 @@ class AnalyticsService {
       name: AnalyticsEvents.xirrViewed,
       parameters: {'surface': surface, 'is_estimate': isEstimate ? 1 : 0},
     );
+  }
+
+  /// Log that the monthly recap share card was handed to the share sheet.
+  /// No parameters: the month, the percentages and every amount stay local.
+  Future<void> logMonthlyRecapShared() async {
+    await logEvent(name: AnalyticsEvents.monthlyRecapShared);
   }
 
   /// Log that a guest became a Google account (activation funnel).

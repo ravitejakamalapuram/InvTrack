@@ -53,6 +53,11 @@ class FakeAnalyticsService implements AnalyticsService {
   });
 
   @override
+  Future<void> logMonthlyRecapShared() async {
+    await logEvent(name: AnalyticsEvents.monthlyRecapShared);
+  }
+
+  @override
   Future<void> logXirrViewed({
     required String surface,
     required bool isEstimate,
