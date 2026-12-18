@@ -10,6 +10,7 @@ import 'package:inv_tracker/core/theme/app_spacing.dart';
 import 'package:inv_tracker/core/theme/app_typography.dart';
 import 'package:inv_tracker/core/utils/app_feedback.dart';
 import 'package:inv_tracker/core/utils/currency_utils.dart';
+import 'package:inv_tracker/features/investment/domain/entities/handover_details.dart';
 import 'package:inv_tracker/features/investment/domain/entities/investment_entity.dart';
 import 'package:inv_tracker/features/investment/domain/entities/investment_valuation_snapshot.dart';
 import 'package:inv_tracker/features/settings/data/services/handover_pdf_service.dart';
@@ -56,10 +57,15 @@ class _HandoverSheetScreenState extends ConsumerState<HandoverSheetScreen> {
 
   Future<void> _editDetails(InvestmentEntity investment) async {
     final l10n = AppLocalizations.of(context);
-    final details = await HandoverDetailsSheet.show(
-      context,
-      investmentName: investment.name,
-      initial: investment.handover,
+    final details = await showModalBottomSheet<HandoverDetails>(
+      context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      builder: (sheetContext) => HandoverDetailsSheet(
+        investmentName: investment.name,
+        initial: investment.handover,
+        onSave: (value) => Navigator.of(sheetContext).pop(value),
+      ),
     );
     if (details == null || !mounted) return;
     try {

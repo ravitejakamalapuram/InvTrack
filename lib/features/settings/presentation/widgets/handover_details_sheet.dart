@@ -7,29 +7,21 @@ import 'package:inv_tracker/core/theme/app_typography.dart';
 import 'package:inv_tracker/features/investment/domain/entities/handover_details.dart';
 import 'package:inv_tracker/l10n/generated/app_localizations.dart';
 
-/// Bottom sheet to edit the handover details of one investment. Pops with
-/// the new [HandoverDetails], or null when dismissed.
+/// Form to edit the handover details of one investment. The screen shows it in
+/// a bottom sheet and closes it from [onSave].
 class HandoverDetailsSheet extends StatefulWidget {
   const HandoverDetailsSheet({
     super.key,
     required this.investmentName,
+    required this.onSave,
     this.initial,
   });
 
   final String investmentName;
   final HandoverDetails? initial;
 
-  static Future<HandoverDetails?> show(
-    BuildContext context, {
-    required String investmentName,
-    HandoverDetails? initial,
-  }) => showModalBottomSheet<HandoverDetails>(
-    context: context,
-    isScrollControlled: true,
-    useSafeArea: true,
-    builder: (_) =>
-        HandoverDetailsSheet(investmentName: investmentName, initial: initial),
-  );
+  /// Called with the new details; the caller closes the sheet.
+  final ValueChanged<HandoverDetails> onSave;
 
   @override
   State<HandoverDetailsSheet> createState() => _HandoverDetailsSheetState();
@@ -124,7 +116,7 @@ class _HandoverDetailsSheetState extends State<HandoverDetailsSheet> {
             ),
             SizedBox(height: AppSpacing.sm),
             FilledButton(
-              onPressed: () => Navigator.of(context).pop(
+              onPressed: () => widget.onSave(
                 HandoverDetails.fromInput(
                   nominee: _nominee.text,
                   accountNumber: _account.text,
