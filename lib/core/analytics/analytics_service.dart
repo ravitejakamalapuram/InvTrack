@@ -127,6 +127,8 @@ class AnalyticsEvents {
   static const String telegramInviteShown = 'telegram_invite_shown';
   static const String telegramInviteTapped = 'telegram_invite_tapped';
   static const String telegramInviteDismissed = 'telegram_invite_dismissed';
+  static const String shareAppTapped = 'share_app_tapped';
+  static const String rateAppTapped = 'rate_app_tapped';
   static const String dailyTipShown = 'daily_tip_shown';
   static const String dailyTipDismissed = 'daily_tip_dismissed';
 
@@ -146,9 +148,16 @@ class AnalyticsEvents {
   static const String valuationCleared = 'valuation_cleared';
   static const String investmentUnarchived = 'investment_unarchived';
   static const String investmentDeleted = 'investment_deleted';
+  static const String investmentDeletedForever = 'investment_deleted_forever';
+  static const String investmentRestoredFromBin =
+      'investment_restored_from_bin';
+  static const String investmentsPurged = 'investments_purged';
 
   // Feature adoption
   static const String csvImportCompleted = 'csv_import_completed';
+
+  /// The platform a user would import statements from (A48 demand check).
+  static const String importPlatformRequested = 'import_platform_requested';
   static const String exportGenerated = 'export_generated';
 
   // Goals feature
@@ -577,6 +586,21 @@ class AnalyticsService {
   Future<void> logTelegramInviteDismissed() =>
       logEvent(name: AnalyticsEvents.telegramInviteDismissed);
 
+  /// Log a tap on Share InvTrack. [channel] is `whatsapp` or `share_sheet`;
+  /// [includeXirr] says whether the percentage line was ticked (sent as 1/0).
+  /// The text, link and figure are never sent.
+  Future<void> logShareAppTapped({
+    required String channel,
+    required bool includeXirr,
+  }) => logEvent(
+    name: AnalyticsEvents.shareAppTapped,
+    parameters: {'channel': channel, 'include_xirr': includeXirr ? 1 : 0},
+  );
+
+  /// Log a tap on Rate InvTrack.
+  Future<void> logRateAppTapped() =>
+      logEvent(name: AnalyticsEvents.rateAppTapped);
+
   /// Log that the Overview daily tip was shown (once per process). [tipId] is
   /// a content id from the bundled tips file, never user data.
   Future<void> logDailyTipShown({required String tipId}) => logEvent(
@@ -600,6 +624,14 @@ class AnalyticsService {
       parameters: {'row_count': rowCount, 'success_count': successCount},
     );
   }
+
+  /// Log which platform's statements the user would import (A48, #809).
+  /// [platform] is a fixed `StatementPlatform.analyticsId`, never user text.
+  Future<void> logImportPlatformRequested({required String platform}) =>
+      logEvent(
+        name: AnalyticsEvents.importPlatformRequested,
+        parameters: {'platform': platform},
+      );
 
   /// Log export generated
   Future<void> logExportGenerated({required String format}) async {
@@ -692,6 +724,39 @@ class AnalyticsService {
     await logEvent(
       name: AnalyticsEvents.investmentDeleted,
       parameters: {'investment_type': investmentType},
+    );
+  }
+
+  /// Log an investment deleted for good from Recently Deleted
+  Future<void> logInvestmentDeletedForever({
+    required String investmentType,
+  }) async {
+    await logEvent(
+      name: AnalyticsEvents.investmentDeletedForever,
+      parameters: {'investment_type': investmentType},
+    );
+  }
+
+  /// Log an investment restored from Recently Deleted; [toArchive] is 1 when
+  /// it went back to the archive (flags are sent as 1/0, never bool).
+  Future<void> logInvestmentRestoredFromBin({
+    required String investmentType,
+    required bool toArchive,
+  }) async {
+    await logEvent(
+      name: AnalyticsEvents.investmentRestoredFromBin,
+      parameters: {
+        'investment_type': investmentType,
+        'to_archive': toArchive ? 1 : 0,
+      },
+    );
+  }
+
+  /// Log how many investments the app purged after 30 days in the bin
+  Future<void> logInvestmentsPurged({required int count}) async {
+    await logEvent(
+      name: AnalyticsEvents.investmentsPurged,
+      parameters: {'count': count},
     );
   }
 

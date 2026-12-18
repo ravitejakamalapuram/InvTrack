@@ -90,8 +90,24 @@ class FakeAnalyticsService implements AnalyticsService {
       _log('telegram_invite_tapped', {'source': source});
 
   @override
+  Future<void> logImportPlatformRequested({required String platform}) async =>
+      _log('import_platform_requested', {'platform': platform});
+
+  @override
   Future<void> logTelegramInviteDismissed() async =>
       _log('telegram_invite_dismissed', {});
+
+  @override
+  Future<void> logShareAppTapped({
+    required String channel,
+    required bool includeXirr,
+  }) async => _log('share_app_tapped', {
+    'channel': channel,
+    'include_xirr': includeXirr ? 1 : 0,
+  });
+
+  @override
+  Future<void> logRateAppTapped() async => _log('rate_app_tapped', {});
 
   @override
   Future<void> logDailyTipShown({required String tipId}) async =>
@@ -180,6 +196,25 @@ class FakeAnalyticsService implements AnalyticsService {
     required String investmentType,
   }) async =>
       _log('investment_unarchived', {'investment_type': investmentType});
+
+  @override
+  Future<void> logInvestmentDeletedForever({
+    required String investmentType,
+  }) async =>
+      _log('investment_deleted_forever', {'investment_type': investmentType});
+
+  @override
+  Future<void> logInvestmentRestoredFromBin({
+    required String investmentType,
+    required bool toArchive,
+  }) async => _log('investment_restored_from_bin', {
+    'investment_type': investmentType,
+    'to_archive': toArchive ? 1 : 0,
+  });
+
+  @override
+  Future<void> logInvestmentsPurged({required int count}) async =>
+      _log('investments_purged', {'count': count});
 
   @override
   Future<void> logInvestmentDeleted({required String investmentType}) async =>

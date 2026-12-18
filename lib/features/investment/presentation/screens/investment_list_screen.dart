@@ -356,18 +356,14 @@ class _InvestmentListScreenState extends ConsumerState<InvestmentListScreen>
                     itemKey: investment.id,
                     enabled: !isSelectionMode,
                     deleteConfig: DeleteActionConfig(
-                      confirmTitle: 'Delete Investment?',
-                      confirmMessage:
-                          'This will permanently delete "${investment.name}" and all its transactions.',
-                      successMessage: 'Investment deleted',
-                      onDelete: () {
-                        final notifier = ref.read(
-                          investmentNotifierProvider.notifier,
-                        );
-                        return isArchived
-                            ? notifier.deleteArchivedInvestment(investment.id)
-                            : notifier.deleteInvestment(investment.id);
-                      },
+                      confirmTitle: l10n.deleteInvestment,
+                      confirmMessage: l10n.deleteInvestmentKeptMessage(
+                        investment.name,
+                      ),
+                      successMessage: l10n.investmentMovedToBin,
+                      onDelete: () => ref
+                          .read(investmentNotifierProvider.notifier)
+                          .moveToBin(investment.id),
                     ),
                     archiveConfig: ArchiveActionConfig(
                       confirmTitle: archiveToggleTitle(

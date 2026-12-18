@@ -1,3 +1,4 @@
+import 'package:inv_tracker/features/investment/domain/entities/handover_details.dart';
 import 'package:inv_tracker/core/calculations/investment_projector.dart';
 import 'package:inv_tracker/features/investment/domain/entities/metal.dart';
 
@@ -280,6 +281,18 @@ class InvestmentEntity {
   /// Whether this investment is archived (hidden from active view)
   final bool isArchived;
 
+  /// When the user deleted this investment into the "Recently deleted" bin, or
+  /// null if it is not there. A binned investment is kept in the archive
+  /// collections for [binRetention] and then deleted for good. Only the
+  /// archived document carries it.
+  final DateTime? deletedAt;
+
+  /// How long a deleted investment stays in the bin before it is purged.
+  static const Duration binRetention = Duration(days: 30);
+
+  /// The day the bin purges this investment, or null if it is not in the bin.
+  DateTime? get purgeAt => deletedAt?.add(binRetention);
+
   // ============ NEW ENHANCED DATA CAPTURE FIELDS ============
 
   /// Start date of the investment (when principal was invested)
@@ -346,6 +359,11 @@ class InvestmentEntity {
   /// before the choice existed.
   final Metal? metal;
 
+  /// Nominee, account, papers and contact for the family handover sheet;
+  /// null when the user has entered none. Not on the edit form: written only
+  /// through `InvestmentRepository.setHandoverDetails`.
+  final HandoverDetails? handover;
+
   const InvestmentEntity({
     required this.id,
     required this.name,
@@ -358,6 +376,7 @@ class InvestmentEntity {
     this.maturityDate,
     this.incomeFrequency,
     this.isArchived = false,
+    this.deletedAt,
     // New fields - all optional for backward compatibility
     this.startDate,
     this.expectedRate,
@@ -374,6 +393,7 @@ class InvestmentEntity {
     this.customTypeId,
     this.customTypeLabel,
     this.metal,
+    this.handover,
   });
 
   /// Whether this is an investment of type Other with a custom label (#936).
@@ -454,6 +474,8 @@ class InvestmentEntity {
     DateTime? maturityDate,
     IncomeFrequency? incomeFrequency,
     bool? isArchived,
+    DateTime? deletedAt,
+    bool clearDeletedAt = false,
     // New fields
     DateTime? startDate,
     double? expectedRate,
@@ -470,6 +492,7 @@ class InvestmentEntity {
     String? customTypeId,
     String? customTypeLabel,
     Metal? metal,
+    HandoverDetails? handover,
   }) {
     return InvestmentEntity(
       id: id ?? this.id,
@@ -483,6 +506,7 @@ class InvestmentEntity {
       maturityDate: maturityDate ?? this.maturityDate,
       incomeFrequency: incomeFrequency ?? this.incomeFrequency,
       isArchived: isArchived ?? this.isArchived,
+      deletedAt: clearDeletedAt ? null : (deletedAt ?? this.deletedAt),
       // New fields
       startDate: startDate ?? this.startDate,
       expectedRate: expectedRate ?? this.expectedRate,
@@ -501,8 +525,41 @@ class InvestmentEntity {
       customTypeId: customTypeId ?? this.customTypeId,
       customTypeLabel: customTypeLabel ?? this.customTypeLabel,
       metal: metal ?? this.metal,
+      handover: handover ?? this.handover,
     );
   }
+
+  /// This investment with [details] as its handover details; empty details
+  /// clear them, which copyWith cannot do.
+  InvestmentEntity withHandover(HandoverDetails? details) => InvestmentEntity(
+    id: id,
+    name: name,
+    type: type,
+    status: status,
+    notes: notes,
+    createdAt: createdAt,
+    closedAt: closedAt,
+    updatedAt: updatedAt,
+    maturityDate: maturityDate,
+    incomeFrequency: incomeFrequency,
+    isArchived: isArchived,
+    startDate: startDate,
+    expectedRate: expectedRate,
+    tenureMonths: tenureMonths,
+    platform: platform,
+    interestPayoutMode: interestPayoutMode,
+    autoRenewal: autoRenewal,
+    riskLevel: riskLevel,
+    compoundingFrequency: compoundingFrequency,
+    currency: currency,
+    currencyAssumed: currencyAssumed,
+    currentValue: currentValue,
+    currentValueDate: currentValueDate,
+    customTypeId: customTypeId,
+    customTypeLabel: customTypeLabel,
+    metal: metal,
+    handover: details == null || details.isEmpty ? null : details,
+  );
 
   @override
   bool operator ==(Object other) {
@@ -519,6 +576,7 @@ class InvestmentEntity {
         other.maturityDate == maturityDate &&
         other.incomeFrequency == incomeFrequency &&
         other.isArchived == isArchived &&
+        other.deletedAt == deletedAt &&
         // New fields
         other.startDate == startDate &&
         other.expectedRate == expectedRate &&
@@ -534,7 +592,8 @@ class InvestmentEntity {
         other.currentValueDate == currentValueDate &&
         other.customTypeId == customTypeId &&
         other.customTypeLabel == customTypeLabel &&
-        other.metal == metal;
+        other.metal == metal &&
+        other.handover == handover;
   }
 
   @override
@@ -551,6 +610,7 @@ class InvestmentEntity {
       maturityDate,
       incomeFrequency,
       isArchived,
+      deletedAt,
       // New fields
       startDate,
       expectedRate,
@@ -567,6 +627,7 @@ class InvestmentEntity {
       customTypeId,
       customTypeLabel,
       metal,
+      handover,
     ]);
   }
 }

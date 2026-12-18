@@ -27,6 +27,7 @@ Formatted strings and colours (`color` as a CSS colour). Never pass an unconvert
 - A mini stat (XIRR / MOIC) is one screen reader stop per tile, "XIRR:" then the value then the subtitle ("MOIC:", "1.28x", "2.2y"), or the one sentence a "so far" figure needs; in privacy mode the value reads "Hidden amount".
 - Positive and negative differ by icon and sign as well as colour.
 - A value that cannot be calculated is `—`, never `0`.
+- A metric label can carry an info icon (`MetricWithTooltip`, `metric_with_tooltip.dart`): a 16px help icon after the label, tap to show a short explanation for 5 seconds. Set `largeTapTarget` where the label has a line of its own, which grows the tap area to 48 x 48dp; leave it off in a tight row, where the icon stays small. The hero XIRR and Net Position labels use the large target.
 
 ## Contrast
 
