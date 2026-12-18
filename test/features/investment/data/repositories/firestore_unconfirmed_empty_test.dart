@@ -7,6 +7,7 @@
 
 import 'dart:async';
 
+import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:inv_tracker/features/investment/domain/entities/investment_entity.dart';
 import 'package:mocktail/mocktail.dart';
@@ -110,6 +111,27 @@ void main() {
       firestore.activeSnapshots.add(querySnapshot(fromCache: true));
       firestore.archivedSnapshots.add(querySnapshot(fromCache: true));
       await pumpEventQueue();
+      expect(emitted, [true]);
+    });
+
+    test('is true when the only archived documents are in Recently Deleted, '
+        'so Overview does not fall between its states', () async {
+      final emitted = collect(watch());
+
+      firestore.activeSnapshots.add(querySnapshot(fromCache: false));
+      firestore.archivedSnapshots.add(
+        querySnapshot(
+          docs: {
+            'inv-1': {
+              ...investmentDoc('Binned FD'),
+              'deletedAt': Timestamp.fromDate(DateTime.utc(2026, 12, 1)),
+            },
+          },
+          fromCache: false,
+        ),
+      );
+      await pumpEventQueue();
+
       expect(emitted, [true]);
     });
 

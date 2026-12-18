@@ -1,3 +1,4 @@
+import 'package:inv_tracker/features/investment/domain/entities/handover_details.dart';
 import 'package:inv_tracker/features/investment/domain/entities/investment_entity.dart';
 import 'package:inv_tracker/features/investment/domain/entities/transaction_entity.dart';
 import 'package:inv_tracker/features/investment/domain/repositories/investment_repository.dart';
@@ -111,7 +112,18 @@ class FakeInvestmentRepository implements InvestmentRepository {
   }) async {
     final index = _investments.indexWhere((i) => i.id == investment.id);
     if (index >= 0) {
-      _investments[index] = investment;
+      final stored = _investments[index];
+      _investments[index] = investment.handover == null
+          ? investment.withHandover(stored.handover)
+          : investment;
+    }
+  }
+
+  @override
+  Future<void> setHandoverDetails(String id, HandoverDetails details) async {
+    final index = _investments.indexWhere((i) => i.id == id);
+    if (index >= 0) {
+      _investments[index] = _investments[index].withHandover(details);
     }
   }
 
@@ -191,7 +203,73 @@ class FakeInvestmentRepository implements InvestmentRepository {
 
   @override
   Stream<List<InvestmentEntity>> watchArchivedInvestments() {
-    return Stream.value(List.from(_archivedInvestments));
+    return Stream.value(
+      _archivedInvestments.where((i) => i.deletedAt == null).toList(),
+    );
+  }
+
+  final Set<String> _binnedFromArchive = {};
+
+  @override
+  Future<bool> moveToBin(String id) async {
+    final now = DateTime.now();
+    final archivedIndex = _archivedInvestments.indexWhere((i) => i.id == id);
+    if (archivedIndex >= 0) {
+      _binnedFromArchive.add(id);
+      _archivedInvestments[archivedIndex] = _archivedInvestments[archivedIndex]
+          .copyWith(deletedAt: now);
+      return true;
+    }
+    if (!_investments.any((i) => i.id == id)) return false;
+    await archiveInvestment(id);
+    final index = _archivedInvestments.indexWhere((i) => i.id == id);
+    if (index >= 0) {
+      _archivedInvestments[index] = _archivedInvestments[index].copyWith(
+        deletedAt: now,
+      );
+    }
+    return true;
+  }
+
+  @override
+  Future<int> bulkMoveToBin(List<String> investmentIds) async {
+    var moved = 0;
+    for (final id in investmentIds) {
+      if (await moveToBin(id)) moved++;
+    }
+    return moved;
+  }
+
+  @override
+  Stream<List<InvestmentEntity>> watchDeletedInvestments() {
+    return Stream.value(
+      _archivedInvestments.where((i) => i.deletedAt != null).toList(),
+    );
+  }
+
+  @override
+  Future<RestoreOutcome> restoreDeletedInvestment(String id) async {
+    final index = _archivedInvestments.indexWhere((i) => i.id == id);
+    if (index < 0) return RestoreOutcome.notFound;
+    _archivedInvestments[index] = _archivedInvestments[index].copyWith(
+      clearDeletedAt: true,
+    );
+    if (_binnedFromArchive.remove(id)) return RestoreOutcome.archive;
+    await unarchiveInvestment(id);
+    return RestoreOutcome.active;
+  }
+
+  @override
+  Future<List<String>> purgeExpiredDeletedInvestments(DateTime now) async {
+    final cutoff = now.subtract(InvestmentEntity.binRetention);
+    final expired = [
+      for (final i in _archivedInvestments)
+        if (i.deletedAt != null && i.deletedAt!.isBefore(cutoff)) i.id,
+    ];
+    for (final id in expired) {
+      await deleteArchivedInvestment(id);
+    }
+    return expired;
   }
 
   /// The in-memory lists stand in for the server.

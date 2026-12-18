@@ -59,11 +59,15 @@ class DigestPayout {
   final DateTime date;
   final double amount;
 
+  /// Built-in type of the investment (never its custom label).
+  final InvestmentType type;
+
   const DigestPayout({
     required this.investmentId,
     required this.name,
     required this.date,
     required this.amount,
+    this.type = InvestmentType.other,
   });
 }
 
@@ -157,6 +161,7 @@ class MonthlyDigest {
     required Map<String, InvestmentStats> statsById,
   }) {
     final names = {for (final i in activeInvestments) i.id: i.name};
+    final types = {for (final i in activeInvestments) i.id: i.type};
     // Archived investments are left out of rows and totals alike (rule 9).
     final flows = convertedFlows
         .where((f) => names.containsKey(f.investmentId))
@@ -175,6 +180,7 @@ class MonthlyDigest {
                 name: names[f.investmentId]!,
                 date: DateTime(f.date.year, f.date.month, f.date.day),
                 amount: f.amount,
+                type: types[f.investmentId] ?? InvestmentType.other,
               ),
             )
             .toList()

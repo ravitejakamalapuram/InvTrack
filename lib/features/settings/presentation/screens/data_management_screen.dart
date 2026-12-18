@@ -6,6 +6,7 @@ import 'dart:typed_data';
 import 'package:file_picker/file_picker.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
 import 'package:inv_tracker/core/utils/app_feedback.dart';
 import 'package:inv_tracker/features/settings/data/services/backup_crypto.dart';
 import 'package:inv_tracker/features/settings/presentation/widgets/backup_password_dialogs.dart';
@@ -24,13 +25,21 @@ import 'package:inv_tracker/features/auth/presentation/providers/guest_backup_me
 import 'package:inv_tracker/features/bulk_import/presentation/screens/bulk_import_screen.dart';
 import 'package:inv_tracker/features/security/presentation/providers/security_provider.dart';
 import 'package:inv_tracker/features/settings/data/providers/data_export_provider.dart';
+import 'package:inv_tracker/features/settings/data/providers/safety_snapshot_provider.dart';
 import 'package:inv_tracker/features/settings/data/providers/data_import_provider.dart';
 import 'package:inv_tracker/features/settings/data/services/account_deletion_flow.dart';
 import 'package:inv_tracker/features/settings/data/services/data_import_service.dart';
 import 'package:inv_tracker/features/settings/presentation/providers/deletion_request_status_provider.dart';
 import 'package:inv_tracker/features/settings/presentation/providers/export_provider.dart';
+import 'package:inv_tracker/features/settings/presentation/screens/restore_previous_version_screen.dart';
 import 'package:inv_tracker/features/settings/presentation/widgets/support_ad_offer.dart';
+import 'package:inv_tracker/features/settings/presentation/widgets/tax_year_picker_dialog.dart';
+import 'package:inv_tracker/core/services/currency_conversion_service.dart';
+import 'package:inv_tracker/core/utils/currency_utils.dart';
+import 'package:inv_tracker/features/settings/data/services/tax_year_export_service.dart';
 import 'package:inv_tracker/features/settings/presentation/providers/settings_provider.dart';
+import 'package:inv_tracker/features/settings/presentation/screens/handover_sheet_screen.dart';
+import 'package:inv_tracker/features/settings/presentation/providers/handover_sheet_provider.dart';
 import 'package:inv_tracker/features/settings/presentation/utils/import_error_text.dart';
 import 'package:inv_tracker/features/settings/presentation/widgets/deletion_request_banner.dart';
 import 'package:inv_tracker/features/settings/presentation/widgets/saved_guest_backup_tile.dart';
@@ -56,6 +65,7 @@ class _DataManagementScreenState extends ConsumerState<DataManagementScreen> {
     final l10n = AppLocalizations.of(context);
     final exportState = ref.watch(exportStateProvider);
     final zipExportState = ref.watch(zipExportStateProvider);
+    final taxYearState = ref.watch(taxYearExportStateProvider);
     final zipImportState = ref.watch(zipImportStateProvider);
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final authState = ref.watch(authStateProvider);
@@ -94,6 +104,26 @@ class _DataManagementScreenState extends ConsumerState<DataManagementScreen> {
                 onTap: () => _handleCsvExport(context, ref),
               ),
               SettingsNavTile(
+                icon: Icons.receipt_long,
+                iconColor: isDark
+                    ? AppColors.successDark
+                    : AppColors.successLight,
+                title: l10n.taxYearExportTitle,
+                subtitle: l10n.taxYearExportSubtitle,
+                trailing: taxYearState.isLoading
+                    ? const SizedBox(
+                        width: 20,
+                        height: 20,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      )
+                    : null,
+                onTap: () {
+                  if (!taxYearState.isLoading) {
+                    _handleTaxYearExport(context, ref);
+                  }
+                },
+              ),
+              SettingsNavTile(
                 icon: Icons.folder_zip,
                 iconColor: Colors.indigo,
                 title: 'Export as ZIP',
@@ -106,6 +136,19 @@ class _DataManagementScreenState extends ConsumerState<DataManagementScreen> {
                       )
                     : null,
                 onTap: () => _handleZipExport(context, ref),
+              ),
+              SettingsNavTile(
+                icon: Icons.picture_as_pdf_outlined,
+                iconColor: Colors.deepOrange,
+                title: l10n.handoverEntryTitle,
+                subtitle: ref.watch(handoverSheetStaleMonthsProvider) == null
+                    ? l10n.handoverEntrySubtitle
+                    : l10n.handoverEntryStale,
+                onTap: () => Navigator.of(context).push(
+                  MaterialPageRoute(
+                    builder: (context) => const HandoverSheetScreen(),
+                  ),
+                ),
               ),
             ],
           ),
@@ -141,8 +184,32 @@ class _DataManagementScreenState extends ConsumerState<DataManagementScreen> {
                     : null,
                 onTap: () => _handleZipImport(context, ref),
               ),
+              SettingsNavTile(
+                icon: Icons.history,
+                iconColor: Colors.teal,
+                title: l10n.restorePreviousVersionTitle,
+                subtitle: l10n.restorePreviousVersionSubtitle,
+                onTap: () => Navigator.of(context).push(
+                  MaterialPageRoute(
+                    builder: (context) => const RestorePreviousVersionScreen(),
+                  ),
+                ),
+              ),
               // Undoes the fix for imports and merges saved in US dollars.
               const UsdTagRepairUndoTile(),
+            ],
+          ),
+
+          // Investments deleted in the last 30 days
+          SettingsSection(
+            children: [
+              SettingsNavTile(
+                icon: Icons.delete_sweep_outlined,
+                iconColor: Colors.orange,
+                title: l10n.recentlyDeleted,
+                subtitle: l10n.recentlyDeletedSubtitle,
+                onTap: () => context.push('/recently-deleted'),
+              ),
             ],
           ),
 
@@ -253,6 +320,57 @@ class _DataManagementScreenState extends ConsumerState<DataManagementScreen> {
       ref.read(analyticsServiceProvider).logExportGenerated(format: 'csv');
       if (context.mounted) await offerSupportAd(context, ref);
     }
+  }
+
+  Future<void> _handleTaxYearExport(BuildContext context, WidgetRef ref) async {
+    final l10n = AppLocalizations.of(context);
+    final notifier = ref.read(taxYearExportStateProvider.notifier);
+    final years = await notifier.availableYears();
+    if (!context.mounted) return;
+    if (years == null) {
+      _showTaxYearError(context, ref);
+      return;
+    }
+    if (years.isEmpty) {
+      AppFeedback.showInfo(context, l10n.taxYearNoData);
+      return;
+    }
+    final year = await showTaxYearPicker(
+      context,
+      years: years,
+      today: DateTime.now(),
+    );
+    if (year == null || !context.mounted) return;
+    await notifier.export(
+      fyStart: year,
+      shareText: l10n.taxYearShareText(
+        financialYearLabel(year),
+        ref.read(currencyCodeProvider),
+      ),
+    );
+    if (!context.mounted) return;
+    if (ref.read(taxYearExportStateProvider).hasError) {
+      _showTaxYearError(context, ref);
+    } else {
+      ref
+          .read(analyticsServiceProvider)
+          .logExportGenerated(format: 'tax_year_csv');
+      await offerSupportAd(context, ref);
+    }
+  }
+
+  void _showTaxYearError(BuildContext context, WidgetRef ref) {
+    final l10n = AppLocalizations.of(context);
+    final error = ref.read(taxYearExportStateProvider).error;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          error is CurrencyConversionException
+              ? l10n.taxYearNoRates
+              : exportFailureMessage(l10n, error ?? Exception()),
+        ),
+      ),
+    );
   }
 
   Future<void> _handleZipExport(BuildContext context, WidgetRef ref) async {
@@ -709,11 +827,16 @@ class _DataManagementScreenState extends ConsumerState<DataManagementScreen> {
     }
     final documentStorageService = ref.read(documentStorageServiceProvider);
     final guestBackups = ref.read(guestBackupMergeServiceProvider);
+    final snapshots = ref.read(safetySnapshotStoreProvider);
     return () async {
       await documentStorageService.deleteAllUserDocuments();
-      // Also deletes the backups an unfinished guest merge was moving into
-      // this account, and what the device kept about them.
-      await guestBackups.deleteBackupsForAccountDeletion(user);
+      try {
+        await snapshots.deleteAll(ownerId: user.id);
+      } finally {
+        // Also deletes the backups an unfinished guest merge was moving into
+        // this account, and what the device kept about them.
+        await guestBackups.deleteBackupsForAccountDeletion(user);
+      }
     };
   }
 }

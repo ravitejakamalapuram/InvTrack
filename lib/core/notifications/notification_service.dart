@@ -636,8 +636,10 @@ class NotificationService with NotificationPreferencesMixin {
     await _cancelPendingWhere(
       (id) =>
           NotificationIds.isIncomeReminderId(id) ||
-          NotificationIds.isMaturityReminderId(id),
+          NotificationIds.isMaturityReminderId(id) ||
+          NotificationIds.isFinishSetupReminderId(id),
     );
+    await _investmentHandler.forgetFinishSetupReminders();
   }
 
   /// Keep a due-day income reminder owed when its alarm is cancelled before
@@ -707,6 +709,7 @@ class NotificationService with NotificationPreferencesMixin {
   Future<void> cancelAll() async {
     await _markIncomeRemindersUndelivered();
     await _plugin.cancelAll();
+    await _investmentHandler.forgetFinishSetupReminders();
   }
 
   /// Uid of the account whose reminders are scheduled on this device, kept
@@ -885,14 +888,32 @@ class NotificationService with NotificationPreferencesMixin {
   Future<void> cancelMaturityReminders(String investmentId) =>
       _investmentHandler.cancelMaturityReminders(investmentId);
 
+  /// Schedule the nudge to finish setting up an investment that was created
+  /// without an amount, 24 hours after [createdAt].
+  Future<void> scheduleFinishSetupReminder({
+    required String investmentId,
+    required String investmentName,
+    required DateTime createdAt,
+  }) => _investmentHandler.scheduleFinishSetupReminder(
+    investmentId: investmentId,
+    investmentName: investmentName,
+    createdAt: createdAt,
+  );
+
+  /// Cancel the finish-setup nudge of an investment
+  Future<void> cancelFinishSetupReminder(String investmentId) =>
+      _investmentHandler.cancelFinishSetupReminder(investmentId);
+
   /// Re-schedule all notifications for the given investments
   Future<void> rescheduleAllNotifications(
     List<InvestmentEntity> investments, {
     required Map<String, DateTime> lastIncomeDates,
+    Set<String>? investmentIdsWithCashFlows,
     bool Function()? isCancelled,
   }) => _investmentHandler.rescheduleAllNotifications(
     investments,
     lastIncomeDates: lastIncomeDates,
+    investmentIdsWithCashFlows: investmentIdsWithCashFlows,
     isCancelled: isCancelled,
   );
 
@@ -983,6 +1004,7 @@ class NotificationService with NotificationPreferencesMixin {
     );
     if (!enabled) {
       await cancelActivationSequence();
+      await _investmentHandler.cancelAllFinishSetupReminders();
     }
   }
 
