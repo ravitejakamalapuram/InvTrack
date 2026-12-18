@@ -221,8 +221,24 @@ List<_CsvRecord> _readCsvRecords(
       continue;
     }
     if (record.cells.any((v) => v.isNotEmpty)) {
+      // A note that runs over lines which are rows themselves is kept as one
+      // record, but it may be a stray quote that hid real rows: say so.
+      final hidesRows =
+          header != null &&
+          [
+            for (var i = start + 1; i < record.end; i++) i,
+          ].any((i) => isRecord(header!, _readRecord([lines[i]], 0).cells));
       header ??= record.cells;
       records.add((rowNumber: rowNumber, values: record.cells, error: null));
+      if (hidesRows) {
+        records.add((
+          rowNumber: rowNumber,
+          values: const [],
+          error:
+              'a quoted note runs over lines that look like rows; check that '
+              'none of them was meant as a row of its own',
+        ));
+      }
     }
     start = record.end + 1;
   }
