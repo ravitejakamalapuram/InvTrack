@@ -1913,6 +1913,131 @@
     }
   },
 
+  "deleteInvestmentKeptMessage": "This moves \"{name}\" and its transactions to Recently Deleted. You can restore it for 30 days; after that it is deleted for good.",
+  "@deleteInvestmentKeptMessage": {
+    "description": "Confirmation message for deleting an investment into the 30-day bin",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+
+  "deleteInvestmentsKeptMessage": "They stay in Recently Deleted for 30 days, then are deleted for good. You can restore them until then.",
+  "@deleteInvestmentsKeptMessage": {
+    "description": "Confirmation message for deleting several investments into the 30-day bin"
+  },
+
+  "investmentMovedToBin": "Moved to Recently Deleted",
+  "@investmentMovedToBin": {
+    "description": "Snackbar after one investment is deleted into the bin"
+  },
+
+  "investmentsMovedToBin": "{count, plural, =1{1 investment moved to Recently Deleted} other{{count} investments moved to Recently Deleted}}",
+  "@investmentsMovedToBin": {
+    "description": "Snackbar after several investments are deleted into the bin",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+
+  "recentlyDeleted": "Recently Deleted",
+  "@recentlyDeleted": {
+    "description": "Title of the screen listing investments deleted in the last 30 days"
+  },
+
+  "recentlyDeletedSubtitle": "Restore within 30 days",
+  "@recentlyDeletedSubtitle": {
+    "description": "Subtitle of the Recently Deleted entry in Data and Account"
+  },
+
+  "recentlyDeletedEmptyTitle": "Nothing recently deleted",
+  "@recentlyDeletedEmptyTitle": {
+    "description": "Empty state title of the Recently Deleted screen"
+  },
+
+  "recentlyDeletedEmptyHint": "Investments you delete stay here for 30 days, then are deleted for good.",
+  "@recentlyDeletedEmptyHint": {
+    "description": "Empty state message of the Recently Deleted screen"
+  },
+
+  "recentlyDeletedDaysLeft": "{count, plural, =0{Deleted for good today} =1{1 day left} other{{count} days left}}",
+  "@recentlyDeletedDaysLeft": {
+    "description": "How long a binned investment is kept before it is deleted for good",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+
+  "recentlyDeletedLoadError": "Could not load Recently Deleted",
+  "@recentlyDeletedLoadError": {
+    "description": "Error title when the Recently Deleted list fails to load"
+  },
+
+  "restoreNamed": "Restore {name}",
+  "@restoreNamed": {
+    "description": "Screen reader label of the Restore button of one deleted investment",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+
+  "deleteForeverNamed": "Delete {name} forever",
+  "@deleteForeverNamed": {
+    "description": "Screen reader label of the Delete Forever button of one deleted investment",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+
+  "restoredToArchive": "Restored to Archived",
+  "@restoredToArchive": {
+    "description": "Snackbar after a deleted investment that was archived goes back to the archive"
+  },
+
+  "restoreDeletedGone": "It is no longer in Recently Deleted",
+  "@restoreDeletedGone": {
+    "description": "Snackbar when the investment to restore was already purged or deleted on another device"
+  },
+
+  "restore": "Restore",
+  "@restore": {
+    "description": "Button that takes an investment out of Recently Deleted"
+  },
+
+  "deleteForever": "Delete Forever",
+  "@deleteForever": {
+    "description": "Button and dialog title that permanently deletes an investment from Recently Deleted"
+  },
+
+  "deleteForeverMessage": "This will permanently delete \"{name}\" and all its transactions. This action cannot be undone.",
+  "@deleteForeverMessage": {
+    "description": "Confirmation message for deleting a binned investment for good",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+
+  "deleteForeverFailed": "Could not delete it. Try again.",
+  "@deleteForeverFailed": {
+    "description": "Error after deleting a binned investment for good fails"
+  },
+
+  "restoreDeletedFailed": "Could not restore it. Try again.",
+  "@restoreDeletedFailed": {
+    "description": "Error after restoring a binned investment fails"
+  },
+
   "actionCannotBeUndone": "This action cannot be undone.",
   "@actionCannotBeUndone": {
     "description": "Warning message for irreversible actions"

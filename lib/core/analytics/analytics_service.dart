@@ -146,6 +146,10 @@ class AnalyticsEvents {
   static const String valuationCleared = 'valuation_cleared';
   static const String investmentUnarchived = 'investment_unarchived';
   static const String investmentDeleted = 'investment_deleted';
+  static const String investmentDeletedForever = 'investment_deleted_forever';
+  static const String investmentRestoredFromBin =
+      'investment_restored_from_bin';
+  static const String investmentsPurged = 'investments_purged';
 
   // Feature adoption
   static const String csvImportCompleted = 'csv_import_completed';
@@ -692,6 +696,39 @@ class AnalyticsService {
     await logEvent(
       name: AnalyticsEvents.investmentDeleted,
       parameters: {'investment_type': investmentType},
+    );
+  }
+
+  /// Log an investment deleted for good from Recently Deleted
+  Future<void> logInvestmentDeletedForever({
+    required String investmentType,
+  }) async {
+    await logEvent(
+      name: AnalyticsEvents.investmentDeletedForever,
+      parameters: {'investment_type': investmentType},
+    );
+  }
+
+  /// Log an investment restored from Recently Deleted; [toArchive] is 1 when
+  /// it went back to the archive (flags are sent as 1/0, never bool).
+  Future<void> logInvestmentRestoredFromBin({
+    required String investmentType,
+    required bool toArchive,
+  }) async {
+    await logEvent(
+      name: AnalyticsEvents.investmentRestoredFromBin,
+      parameters: {
+        'investment_type': investmentType,
+        'to_archive': toArchive ? 1 : 0,
+      },
+    );
+  }
+
+  /// Log how many investments the app purged after 30 days in the bin
+  Future<void> logInvestmentsPurged({required int count}) async {
+    await logEvent(
+      name: AnalyticsEvents.investmentsPurged,
+      parameters: {'count': count},
     );
   }
 
