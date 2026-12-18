@@ -1545,6 +1545,46 @@
     "description": "Title for bulk import screen"
   },
 
+  "importPlatformPollTitle": "Have a statement from a platform?",
+  "@importPlatformPollTitle": {
+    "description": "Title of the import screen card that asks which platform's statements the user would import (A48 demand check)"
+  },
+
+  "importPlatformPollBody": "We''re picking one platform to read statements from directly. Tell us which one you use.",
+  "@importPlatformPollBody": {
+    "description": "Body of the import screen card that asks which platform's statements the user would import"
+  },
+
+  "importPlatformPollButton": "Choose your platform",
+  "@importPlatformPollButton": {
+    "description": "Button that opens the list of platforms whose statements the user would import"
+  },
+
+  "importPlatformPollSheetTitle": "Which platform''s statement would you import?",
+  "@importPlatformPollSheetTitle": {
+    "description": "Title of the bottom sheet listing platforms whose statements the user would import"
+  },
+
+  "importPlatformPollThanks": "Thanks. We''ll build the most requested platform first.",
+  "@importPlatformPollThanks": {
+    "description": "Shown in place of the button after the user picks a platform"
+  },
+
+  "importPlatformBankFd": "Bank FD statement",
+  "@importPlatformBankFd": {
+    "description": "Platform option: a bank's fixed deposit statement"
+  },
+
+  "importPlatformIncomeTaxAis": "Income-tax AIS",
+  "@importPlatformIncomeTaxAis": {
+    "description": "Platform option: India's Annual Information Statement from the income-tax portal"
+  },
+
+  "importPlatformOther": "Something else",
+  "@importPlatformOther": {
+    "description": "Platform option for any platform not in the list"
+  },
+
   "confirmImport": "Confirm Import",
   "@confirmImport": {
     "description": "Title for import confirmation screen"
