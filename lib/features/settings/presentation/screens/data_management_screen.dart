@@ -25,11 +25,13 @@ import 'package:inv_tracker/features/auth/presentation/providers/guest_backup_me
 import 'package:inv_tracker/features/bulk_import/presentation/screens/bulk_import_screen.dart';
 import 'package:inv_tracker/features/security/presentation/providers/security_provider.dart';
 import 'package:inv_tracker/features/settings/data/providers/data_export_provider.dart';
+import 'package:inv_tracker/features/settings/data/providers/safety_snapshot_provider.dart';
 import 'package:inv_tracker/features/settings/data/providers/data_import_provider.dart';
 import 'package:inv_tracker/features/settings/data/services/account_deletion_flow.dart';
 import 'package:inv_tracker/features/settings/data/services/data_import_service.dart';
 import 'package:inv_tracker/features/settings/presentation/providers/deletion_request_status_provider.dart';
 import 'package:inv_tracker/features/settings/presentation/providers/export_provider.dart';
+import 'package:inv_tracker/features/settings/presentation/screens/restore_previous_version_screen.dart';
 import 'package:inv_tracker/features/settings/presentation/widgets/support_ad_offer.dart';
 import 'package:inv_tracker/features/settings/presentation/providers/settings_provider.dart';
 import 'package:inv_tracker/features/settings/presentation/utils/import_error_text.dart';
@@ -141,6 +143,17 @@ class _DataManagementScreenState extends ConsumerState<DataManagementScreen> {
                       )
                     : null,
                 onTap: () => _handleZipImport(context, ref),
+              ),
+              SettingsNavTile(
+                icon: Icons.history,
+                iconColor: Colors.teal,
+                title: l10n.restorePreviousVersionTitle,
+                subtitle: l10n.restorePreviousVersionSubtitle,
+                onTap: () => Navigator.of(context).push(
+                  MaterialPageRoute(
+                    builder: (context) => const RestorePreviousVersionScreen(),
+                  ),
+                ),
               ),
               // Undoes the fix for imports and merges saved in US dollars.
               const UsdTagRepairUndoTile(),
@@ -723,11 +736,16 @@ class _DataManagementScreenState extends ConsumerState<DataManagementScreen> {
     }
     final documentStorageService = ref.read(documentStorageServiceProvider);
     final guestBackups = ref.read(guestBackupMergeServiceProvider);
+    final snapshots = ref.read(safetySnapshotStoreProvider);
     return () async {
       await documentStorageService.deleteAllUserDocuments();
-      // Also deletes the backups an unfinished guest merge was moving into
-      // this account, and what the device kept about them.
-      await guestBackups.deleteBackupsForAccountDeletion(user);
+      try {
+        await snapshots.deleteAll(ownerId: user.id);
+      } finally {
+        // Also deletes the backups an unfinished guest merge was moving into
+        // this account, and what the device kept about them.
+        await guestBackups.deleteBackupsForAccountDeletion(user);
+      }
     };
   }
 }

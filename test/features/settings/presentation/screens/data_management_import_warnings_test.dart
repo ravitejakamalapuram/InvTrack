@@ -33,8 +33,9 @@ class _FixedImport extends ZipImportNotifier {
   @override
   Future<ZipImportResult> importFromZip(
     Uint8List zipBytes,
-    ImportStrategy strategy,
-  ) async => result;
+    ImportStrategy strategy, {
+    bool takeSnapshot = true,
+  }) async => result;
 }
 
 class _TestSecurityNotifier extends SecurityNotifier {

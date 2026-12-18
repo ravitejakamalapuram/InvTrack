@@ -127,6 +127,11 @@ class HelpFaqScreen extends StatelessWidget {
               '${l10n.howToBackupDataDerivedNote}',
               isDark,
             ),
+            _buildFaqItem(
+              l10n.restoreFaqQuestion,
+              l10n.restoreFaqAnswer,
+              isDark,
+            ),
           ]),
           _buildSection(l10n.multiCurrencySupport, [
             _buildFaqItem(

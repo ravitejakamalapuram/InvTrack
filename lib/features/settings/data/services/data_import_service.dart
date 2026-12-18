@@ -493,6 +493,36 @@ class DataImportService {
     );
     investmentsImported += shells.length;
     investmentNameToIdMap.addAll(shells);
+
+    // Investments saved without an amount have neither cash flows nor values,
+    // so only investments.json knows them. After a Replace the account is
+    // empty, so they come back with their own ids (goals and documents that
+    // point at them keep working).
+    if (isReplace) {
+      final bare = [
+        for (final saved in backedUpInvestments.values)
+          if (!investmentIdMap.containsKey(saved.id) &&
+              !investmentNameToIdMap.containsKey(saved.name.toLowerCase()))
+            saved,
+      ];
+      if (bare.isNotEmpty) {
+        await _investmentRepository.bulkImport(
+          investments: bare,
+          cashFlows: const [],
+        );
+        final failed = await _archiveInvestments([
+          for (final inv in bare)
+            if (inv.isArchived) inv.id,
+        ]);
+        if (failed > 0) errors.add(ImportError.archiveFailures(failed));
+        for (final inv in bare) {
+          investmentIdMap[inv.id] = inv.id;
+          investmentNameToIdMap[inv.name.toLowerCase()] = inv.id;
+          importedInvestmentIds.add(inv.id);
+        }
+        investmentsImported += bare.length;
+      }
+    }
     var valuationsImported = 0;
     final valuationRepository = _valuationRepository;
     if (valuationRepository != null && snapshots.isNotEmpty) {
