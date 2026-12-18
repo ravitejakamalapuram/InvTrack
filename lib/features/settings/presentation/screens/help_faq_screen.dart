@@ -83,6 +83,12 @@ class HelpFaqScreen extends StatelessWidget {
               isDark,
             ),
             _buildFaqItem(l10n.whatIsXirr, l10n.whatIsXirrAnswer, isDark),
+            _buildFaqItem(l10n.whatIsMoic, l10n.whatIsMoicAnswer, isDark),
+            _buildFaqItem(
+              l10n.whatIsNetPosition,
+              l10n.whatIsNetPositionAnswer,
+              isDark,
+            ),
           ]),
           _buildSection(l10n.goalsSection, [
             _buildFaqItem(
@@ -116,12 +122,22 @@ class HelpFaqScreen extends StatelessWidget {
             ),
             _buildFaqItem(l10n.fyPdfFaqQuestion, l10n.fyPdfFaqAnswer, isDark),
             _buildFaqItem(
+              l10n.faqHandoverQuestion,
+              l10n.faqHandoverAnswer,
+              isDark,
+            ),
+            _buildFaqItem(
               l10n.howToBackupData,
               '${l10n.howToBackupDataAnswer}\n\n'
               '${l10n.howToBackupDataDerivedNote}',
               isDark,
             ),
             _buildFaqItem(l10n.shareFaqQuestion, l10n.shareFaqAnswer, isDark),
+            _buildFaqItem(
+              l10n.restoreFaqQuestion,
+              l10n.restoreFaqAnswer,
+              isDark,
+            ),
           ]),
           _buildSection(l10n.multiCurrencySupport, [
             _buildFaqItem(

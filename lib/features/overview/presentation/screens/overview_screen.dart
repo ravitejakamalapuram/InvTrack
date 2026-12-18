@@ -25,6 +25,7 @@ import 'package:inv_tracker/features/investment/presentation/providers/providers
 import 'package:inv_tracker/features/investment/presentation/screens/add_investment_screen.dart';
 import 'package:inv_tracker/features/investment/presentation/widgets/investment_list_enums.dart';
 import 'package:inv_tracker/features/tips/presentation/widgets/daily_tip_card.dart';
+import 'package:inv_tracker/features/upcoming/presentation/widgets/upcoming_card.dart';
 import 'package:inv_tracker/features/tips/presentation/widgets/tips_bell_button.dart';
 import 'package:inv_tracker/features/overview/presentation/widgets/hero_card.dart';
 import 'package:inv_tracker/features/portfolio_health/presentation/widgets/portfolio_health_dashboard_card.dart';
@@ -295,6 +296,9 @@ class _OverviewScreenState extends ConsumerState<OverviewScreen> {
 
         SizedBox(height: AppSpacing.xl),
 
+        // Next maturity or payment (hidden when there is none)
+        const UpcomingCard(),
+
         // One money-learning tip a day (below the money cards, so the hero
         // and the goal and FIRE cards keep the first screen)
         const DailyTipCard(),
@@ -452,6 +456,10 @@ class _OverviewScreenState extends ConsumerState<OverviewScreen> {
         ),
 
         const SizedBox(height: 32),
+
+        // An open investment with a maturity date but no amounts yet still
+        // belongs in the calendar (the card hides itself when it is empty).
+        const UpcomingCard(),
 
         // Enhanced empty state with callbacks
         OverviewEmptyState(
