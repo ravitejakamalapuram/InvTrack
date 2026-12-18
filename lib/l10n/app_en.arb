@@ -7205,8 +7205,6 @@
   "@upcomingCardNextPayment": {"description": "Overview card line naming the next payment", "placeholders": {"name": {"type": "String"}, "date": {"type": "String"}}},
   "upcomingCardSemantics": "Upcoming. {line}",
   "@upcomingCardSemantics": {"description": "Screen reader label of the Overview calendar card", "placeholders": {"line": {"type": "String"}}},
-  "upcomingCardSeeAll": "See the calendar",
-  "@upcomingCardSeeAll": {"description": "Overview card action opening the maturity and payout calendar"},
   "upcomingCardMaturedOnly": "{count, plural, =1{1 investment is past its maturity date} other{{count} investments are past their maturity date}}",
   "@upcomingCardMaturedOnly": {"description": "Overview card line when only matured but open investments exist", "placeholders": {"count": {"type": "int"}}}
 }
