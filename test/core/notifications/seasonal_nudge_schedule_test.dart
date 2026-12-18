@@ -40,23 +40,24 @@ void main() {
       ),
   };
 
-  test('INR: schedules the next RBI day then FY end at 10:00, only future '
-      'dates', () async {
-    final service = await build(DateTime(2026, 12, 13, 12), currency: 'INR');
-    await service.scheduleSeasonalNudges();
+  test(
+    'INR: schedules only the FY-end nudge at 10:00 (RBI days are off)',
+    () async {
+      final service = await build(DateTime(2026, 12, 13, 12), currency: 'INR');
+      await service.scheduleSeasonalNudges();
 
-    expect(scheduled(), {
-      NotificationIds.seasonalRbiBase: DateTime(2027, 2, 5, 10),
-      NotificationIds.seasonalFyEnd: DateTime(2027, 3, 28, 10),
-    });
-  });
+      expect(scheduled(), {
+        NotificationIds.seasonalFyEnd: DateTime(2027, 3, 28, 10),
+      });
+    },
+  );
 
   test('uses the reserved ids, the seasonal channel, low importance and a '
       'private lock screen', () async {
     final service = await build(DateTime(2026, 12, 13, 12), currency: 'INR');
     await service.scheduleSeasonalNudges();
 
-    expect(plugin.scheduledNotifications, hasLength(2));
+    expect(plugin.scheduledNotifications, hasLength(1));
     for (final n in plugin.scheduledNotifications) {
       expect(n.id, inInclusiveRange(2100, 2110));
       final android = n.notificationDetails!.android!;
@@ -79,12 +80,6 @@ void main() {
       fy.body,
       'A good moment to update current values for your open investments.',
     );
-    final rbi = byId[NotificationIds.seasonalRbiBase]!;
-    expect(rbi.title, 'RBI announces its rate decision today');
-    expect(
-      rbi.body,
-      'If you hold FDs or bonds, you may want to note when they renew.',
-    );
     for (final n in byId.values) {
       expect(
         NotificationPayload.parse(n.payload!).type,
@@ -96,7 +91,7 @@ void main() {
   test('not INR: nothing scheduled and existing nudges are removed', () async {
     final service = await build(DateTime(2026, 12, 13, 12), currency: 'INR');
     await service.scheduleSeasonalNudges();
-    expect(plugin.scheduledNotifications, hasLength(2));
+    expect(plugin.scheduledNotifications, hasLength(1));
 
     service.baseCurrency = 'USD';
     await service.scheduleSeasonalNudges();
@@ -122,7 +117,7 @@ void main() {
     final service = await build(DateTime(2026, 12, 13, 12), currency: 'INR');
     service.preferencesUid = 'a';
     await service.scheduleSeasonalNudges();
-    expect(plugin.scheduledNotifications, hasLength(2));
+    expect(plugin.scheduledNotifications, hasLength(1));
 
     await service.setSeasonalNudgesEnabled(false);
     expect(plugin.scheduledNotifications, isEmpty);
@@ -132,15 +127,15 @@ void main() {
     );
 
     await service.setSeasonalNudgesEnabled(true);
-    expect(plugin.scheduledNotifications, hasLength(2));
+    expect(plugin.scheduledNotifications, hasLength(1));
   });
 
-  test('tax reminders on: no FY-end nudge, RBI still scheduled', () async {
+  test('tax reminders on: no FY-end nudge, so no nudge at all', () async {
     final service = await build(DateTime(2026, 12, 13, 12), currency: 'INR');
     await service.setTaxRemindersEnabled(true);
     await service.scheduleSeasonalNudges();
     final nudges = Map.of(scheduled())..removeWhere((id, _) => id < 2100);
-    expect(nudges, {NotificationIds.seasonalRbiBase: DateTime(2027, 2, 5, 10)});
+    expect(nudges, isEmpty);
   });
 
   test('tax reminders off: FY-end nudge is scheduled', () async {
@@ -149,7 +144,6 @@ void main() {
     await service.setTaxRemindersEnabled(false);
     await service.scheduleSeasonalNudges();
     expect(scheduled(), {
-      NotificationIds.seasonalRbiBase: DateTime(2027, 2, 5, 10),
       NotificationIds.seasonalFyEnd: DateTime(2027, 3, 28, 10),
     });
   });
@@ -161,7 +155,6 @@ void main() {
     expect(scheduled().keys, contains(NotificationIds.seasonalFyEnd));
     await service.setTaxRemindersEnabled(true);
     expect(scheduled().keys, isNot(contains(NotificationIds.seasonalFyEnd)));
-    expect(scheduled().keys, contains(NotificationIds.seasonalRbiBase));
   });
 
   test('app-wide reminders include the nudges', () async {

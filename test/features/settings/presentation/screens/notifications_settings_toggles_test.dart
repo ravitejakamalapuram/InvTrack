@@ -81,8 +81,7 @@ void main() {
 
     expect(
       find.text(
-        'Occasional notes for India (INR): the financial year end and RBI '
-        'rate-decision days. At most one a month.',
+        'A note for India (INR) shortly before the financial year ends.',
       ),
       findsOneWidget,
     );

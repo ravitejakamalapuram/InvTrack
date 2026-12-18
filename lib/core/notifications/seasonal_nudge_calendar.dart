@@ -76,22 +76,11 @@ class SeasonalNudgeCalendar {
   /// No two nudges within this many days of each other.
   static const int minGapDays = 30;
 
-  /// RBI Monetary Policy Committee decision days (year, month, day): the last
-  /// day of each meeting, FY2026-27.
-  /// Source: rbi.org.in press release prid=62422.
-  ///
-  /// MAINTENANCE: the FY2027-28 schedule is not published yet. When the RBI
-  /// releases it, append the new days. Any number is fine: only the next
-  /// [NotificationIds.seasonalRbiSlots] upcoming ones are scheduled. Until
-  /// then only the FY-end nudge is scheduled after 5 February 2027.
-  static const List<(int, int, int)> rbiDecisionDays = [
-    (2026, 4, 8),
-    (2026, 6, 5),
-    (2026, 8, 5),
-    (2026, 10, 7),
-    (2026, 12, 4),
-    (2027, 2, 5),
-  ];
+  /// RBI decision-day nudges are off: they are generic news with no tie to
+  /// the user's data, and the dates need yearly upkeep (owner review,
+  /// 2026-12-18). The machinery stays so a later release can turn them on by
+  /// adding days here.
+  static const List<(int, int, int)> rbiDecisionDays = [];
 
   /// Keeps candidates greedily by date: a candidate less than [minGapDays]
   /// days after the previously kept one is dropped. Days are compared as

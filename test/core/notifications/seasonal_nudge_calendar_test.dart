@@ -73,32 +73,48 @@ void main() {
   });
 
   group('rbiDecisionDays', () {
-    test('are the six published FY2026-27 MPC decision days', () {
-      final fy2627 = SeasonalNudgeCalendar.rbiDecisionDays.where(
-        (d) => DateTime(d.$1, d.$2, d.$3).isBefore(DateTime(2027, 4, 1)),
-      );
-      expect(fy2627, [
-        (2026, 4, 8),
-        (2026, 6, 5),
-        (2026, 8, 5),
-        (2026, 10, 7),
-        (2026, 12, 4),
-        (2027, 2, 5),
-      ]);
+    test('are off by default: the list is empty', () {
+      // Owner review 2026-12-18: RBI nudges are generic news and need yearly
+      // upkeep, so only the FY-end nudge ships. The machinery below is still
+      // tested with explicit lists so a later release can turn them on.
+      expect(SeasonalNudgeCalendar.rbiDecisionDays, isEmpty);
     });
   });
 
+  const rbiDays = [(2027, 2, 5)];
+
   group('upcoming', () {
+    test('by default only the FY-end nudge', () {
+      final upcoming = SeasonalNudgeCalendar.upcoming(DateTime(2026, 12, 13));
+      expect(upcoming.map((n) => (n.kind, n.date)), [
+        (SeasonalNudgeKind.fyEnd, DateTime(2027, 3, 28, 10)),
+      ]);
+    });
+
+    test('without FY end and without RBI days: nothing', () {
+      expect(
+        SeasonalNudgeCalendar.upcoming(
+          DateTime(2026, 12, 13),
+          includeFyEnd: false,
+        ),
+        isEmpty,
+      );
+    });
+
     test('without FY end: only the RBI nudge', () {
       final upcoming = SeasonalNudgeCalendar.upcoming(
         DateTime(2026, 12, 13),
+        rbiDecisionDays: rbiDays,
         includeFyEnd: false,
       );
       expect(upcoming.map((n) => n.kind), [SeasonalNudgeKind.rbiDecision]);
     });
 
     test('RBI ids are by position in the result, not the calendar', () {
-      final upcoming = SeasonalNudgeCalendar.upcoming(DateTime(2026, 12, 13));
+      final upcoming = SeasonalNudgeCalendar.upcoming(
+        DateTime(2026, 12, 13),
+        rbiDecisionDays: rbiDays,
+      );
       expect(upcoming.first.notificationId, NotificationIds.seasonalRbiBase);
     });
 
@@ -119,8 +135,11 @@ void main() {
       ]);
     });
 
-    test('from 13 Dec 2026: the Feb RBI day then FY end, at 10:00', () {
-      final upcoming = SeasonalNudgeCalendar.upcoming(DateTime(2026, 12, 13));
+    test('with an RBI day: it comes before FY end, both at 10:00', () {
+      final upcoming = SeasonalNudgeCalendar.upcoming(
+        DateTime(2026, 12, 13),
+        rbiDecisionDays: rbiDays,
+      );
       expect(upcoming.map((n) => (n.kind, n.date)), [
         (SeasonalNudgeKind.rbiDecision, DateTime(2027, 2, 5, 10)),
         (SeasonalNudgeKind.fyEnd, DateTime(2027, 3, 28, 10)),
@@ -130,6 +149,7 @@ void main() {
     test('only future dates: on the day itself after 10:00 is past', () {
       final upcoming = SeasonalNudgeCalendar.upcoming(
         DateTime(2026, 10, 7, 10, 30),
+        rbiDecisionDays: const [(2026, 10, 7), (2026, 12, 4)],
       );
       expect(upcoming.first.date, DateTime(2026, 12, 4, 10));
     });
@@ -152,7 +172,10 @@ void main() {
     });
 
     test('copy is calm and carries no amounts or rate numbers', () {
-      for (final n in SeasonalNudgeCalendar.upcoming(DateTime(2026, 12, 13))) {
+      for (final n in SeasonalNudgeCalendar.upcoming(
+        DateTime(2026, 12, 13),
+        rbiDecisionDays: rbiDays,
+      )) {
         expect('${n.title} ${n.body}', isNot(matches(RegExp(r'[₹%]'))));
         expect(n.body, isNot(matches(RegExp(r'\d'))));
       }
