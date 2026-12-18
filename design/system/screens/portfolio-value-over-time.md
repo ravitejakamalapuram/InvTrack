@@ -31,7 +31,7 @@ Value at each month end. It includes money you added.
 - Touch a point: "31 Oct 2026 / ₹8,40,000" (or "Today / …"). A gap has no point to touch.
 - Notes appear only when they apply: gaps, estimates, more than one currency, archived investments. A month unknown only because an exchange rate is missing gets its own note ("a currency could not be converted"), since adding a value would not fill it.
 - Other currencies use one rate per currency, today's, for every point. The Overview's current value converts each value at its own date, so with foreign holdings the two can differ slightly; historical rates are #759.
-- A closed investment stops counting on the day it was sold or repaid in full. A loan written off (not repaid in full) counts at its outstanding principal until the day it was marked closed, because the app does not know the day it defaulted.
+- A closed investment stops counting on the day it was marked closed. The app does not guess the day it was sold or repaid, so one closed long after its sale still shows until then.
 - An open investment that has paid back its cost and has no value shows "so far" figures on the hero card (#954), but here it is a gap: its value is not known.
 - The card is hidden while there is nothing to draw (no holdings yet).
 

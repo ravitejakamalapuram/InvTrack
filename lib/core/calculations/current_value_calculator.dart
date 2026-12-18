@@ -315,11 +315,12 @@ class CurrentValueCalculator {
   ///
   /// An investment holds nothing before its first cash flow or dated value.
   /// A closed one holds nothing from the day it was closed ([closedAt], or
-  /// its last cash flow when that is missing), or from the day it was sold
-  /// or repaid when that is earlier (see [_soldOn]), even when the user
-  /// marked it closed later. A pair cleared by an older app reads
-  /// as no value on every day, as it does for [valuationOf]. Until then a closed
-  /// investment is valued as an open one. A held investment with no value
+  /// its last cash flow when that is missing); the sale day is not guessed
+  /// from the cash flows, so an investment closed long after it was sold
+  /// shows until the day it was closed. A pair cleared by an older app reads
+  /// as no value on every day, as it does for [valuationOf]. Until then a
+  /// closed investment is valued as an open one. A held investment with no
+  /// value
   /// that day is [DayValuationState.missing], never zero (money rule 4).
   /// [cashFlows] and [snapshots] may include other investments'; only this
   /// investment's are used.
@@ -331,11 +332,9 @@ class CurrentValueCalculator {
   }) {
     final day = _dateOnly(on);
     DateTime? lastFlow;
-    final all = <CashFlowEntity>[];
     final flows = <CashFlowEntity>[];
     for (final cf in cashFlows) {
       if (cf.investmentId != investment.id) continue;
-      all.add(cf);
       final d = _dateOnly(cf.date);
       if (lastFlow == null || d.isAfter(lastFlow)) lastFlow = d;
       if (!d.isAfter(day)) flows.add(cf);
@@ -355,11 +354,7 @@ class CurrentValueCalculator {
     if (flows.isEmpty && !datedByThen) return DayValuation.notHeld;
     if (investment.isClosed) {
       final closedAt = investment.closedAt;
-      var closeDay = closedAt == null ? lastFlow : _dateOnly(closedAt);
-      final soldOn = _soldOn(investment, all, own);
-      if (soldOn != null && (closeDay == null || soldOn.isBefore(closeDay))) {
-        closeDay = soldOn;
-      }
+      final closeDay = closedAt == null ? lastFlow : _dateOnly(closedAt);
       if (closeDay == null || !day.isBefore(closeDay)) {
         return DayValuation.notHeld;
       }
@@ -805,62 +800,6 @@ class CurrentValueCalculator {
       amount: math.max(0, winner.amount + _principalChange(later)),
       on: on,
     );
-  }
-
-  /// The day [investment] was sold or repaid, from its cash flows [flows]
-  /// (all dates), or null when they do not show one: the day of its last
-  /// INVEST or RETURN, when more came back than went in that day (or only
-  /// RETURNs, with no INVEST). Null for principal in more than one
-  /// currency. An opening baseline among [snapshots] counts as principal
-  /// still owed. A lending
-  /// type, carried at outstanding principal, is repaid only once all its
-  /// principal has come back; until then it is a write-off, held until it
-  /// was closed. A market type may be sold at a loss.
-  static DateTime? _soldOn(
-    InvestmentEntity investment,
-    List<CashFlowEntity> flows,
-    List<InvestmentValuationSnapshot> snapshots,
-  ) {
-    // Amounts in different currencies cannot be compared (money rule 2):
-    // the user's own closing date stands.
-    if (_sharedCurrency(flows.where(_isPrincipal)) == null) return null;
-    DateTime? last;
-    for (final cf in flows) {
-      if (!_isPrincipal(cf)) continue;
-      final d = _dateOnly(cf.date);
-      if (last == null || d.isAfter(last)) last = d;
-    }
-    if (last == null) return null;
-    final thatDay = [
-      for (final cf in flows)
-        if (_dateOnly(cf.date) == last) cf,
-    ];
-    // Money is compared to the paisa, so float noise cannot decide it. A
-    // day with as much put in as taken out is a rollover, not a sale.
-    final net = FinancialCalculator.roundMoney(_principalChange(thatDay));
-    final investedThatDay = thatDay.any((cf) => cf.type == CashFlowType.invest);
-    if (net > 0 || (net == 0 && investedThatDay)) return null;
-    if (estimableTypes.contains(investment.type)) {
-      // An opening baseline is principal with no INVEST behind it: what is
-      // still owed is the baseline plus the principal moved after it.
-      final baseline = ValuationSnapshotSelector.openingBaseline(
-        snapshots,
-        investmentId: investment.id,
-        currency: investment.currency,
-      );
-      final baseDay = baseline == null
-          ? null
-          : _dateOnly(baseline.effectiveDate);
-      final owed = baseline == null
-          ? _principalChange(flows)
-          : baseline.amount +
-                _principalChange([
-                  for (final cf in flows)
-                    if (_dateOnly(cf.date).isAfter(baseDay!)) cf,
-                ]);
-      if (FinancialCalculator.roundMoney(owed) > 0) return null;
-    }
-    return last;
   }
 
   static bool _hasManualValue(InvestmentEntity investment) {

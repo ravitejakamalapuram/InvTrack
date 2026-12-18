@@ -264,7 +264,7 @@ void main() {
     expect(points.map((p) => p.heldCount), [1, 0, 0, 0]);
   });
 
-  test('a sale ends the holding even when it was marked closed later', () {
+  test('a sale is not guessed: held until the day it was marked closed', () {
     final closed = InvestmentEntity(
       id: 'i1',
       name: 'i1',
@@ -282,9 +282,9 @@ void main() {
         testFlow('i1', CashFlowType.returnFlow, 56000, DateTime(2026, 2, 10)),
       ],
     );
-    // January: held, with no value (a gap). From the sale on: nothing held.
-    expect(points.map((p) => p.heldCount), [1, 0, 0, 0]);
-    expect(points.map(_inr), [null, 0.0, 0.0, 0.0]);
+    // Held, with no value (a gap), until the day it was closed.
+    expect(points.map((p) => p.heldCount), [1, 1, 1, 0]);
+    expect(points.map(_inr), [null, null, null, 0.0]);
   });
 
   test('a written-off loan is held until it was closed (#1286 review)', () {
@@ -345,7 +345,8 @@ void main() {
     expect(points.map(_inr), [100000.0, 100000.0, 100000.0, 0.0]);
   });
 
-  test('a market holding sold at a loss ends on the sale day', () {
+  test('a market holding sold at a loss is held until the day it was '
+      'closed (the sale day is not guessed)', () {
     final points = _build(
       [closedOn('i1', InvestmentType.stocks, DateTime(2026, 4, 15))],
       [
@@ -353,7 +354,7 @@ void main() {
         testFlow('i1', CashFlowType.returnFlow, 80000, DateTime(2026, 2, 10)),
       ],
     );
-    expect(points.map((p) => p.heldCount), [1, 0, 0, 0]);
+    expect(points.map((p) => p.heldCount), [1, 1, 1, 0]);
   });
 
   test('a market holding rolled over on one day is not sold', () {
@@ -368,7 +369,7 @@ void main() {
     expect(points.map((p) => p.heldCount), [1, 1, 1, 0]);
   });
 
-  test('a loan repaid in full ends on repayment, even if closed later', () {
+  test('a loan repaid in full is held until the day it was closed', () {
     final points = _build(
       [closedOn('i1', InvestmentType.p2pLending, DateTime(2026, 4, 15))],
       [
@@ -377,10 +378,10 @@ void main() {
         testFlow('i1', CashFlowType.income, 5000, DateTime(2026, 3, 1)),
       ],
     );
-    expect(points.map(_inr), [100000.0, 0.0, 0.0, 0.0]);
+    expect(points.map((p) => p.heldCount), [1, 1, 1, 0]);
   });
 
-  test('principal in two currencies leaves the closing date to the user', () {
+  test('principal in two currencies: held until the day it was closed', () {
     final points = _build(
       [closedOn('i1', InvestmentType.p2pLending, DateTime(2026, 4, 15))],
       [
