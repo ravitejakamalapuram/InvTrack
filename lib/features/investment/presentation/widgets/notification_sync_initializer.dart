@@ -179,6 +179,10 @@ class _NotificationSyncInitializerState
           if (signedInUid != null) {
             _applyBaseCurrency(notificationService);
             await notificationService.scheduleAppWideReminders();
+          } else {
+            // Signed out: forget the previous account's currency so nothing
+            // India-only is scheduled for the next user.
+            notificationService.baseCurrency = null;
           }
         } catch (e) {
           LoggerService.warn('Error clearing notifications', error: e);

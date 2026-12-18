@@ -21,6 +21,7 @@
 /// - `maturity_calendar:investment:id:days:N` - Maturity calendar report
 /// - `action_required` - Action items report
 /// - `portfolio_health` - Portfolio health report
+/// - `seasonal_nudge:key` - Seasonal nudge (`fy_end`, `rbi`)
 ///
 /// ### Future Notifications (Phase 3+)
 /// - `tax_reminder`, `weekly_check_in`
@@ -56,6 +57,9 @@ enum NotificationPayloadType {
 
   /// Navigate to goal detail screen
   goalDetail,
+
+  /// A seasonal nudge (FY end, RBI decision day): opens the dashboard
+  seasonalNudge,
 
   /// Navigate to the monthly recap of the month in params['month']
   monthlyRecap,
@@ -157,6 +161,11 @@ class NotificationPayload {
           type: NotificationPayloadType.overview,
         );
 
+      case 'seasonal_nudge':
+        return const NotificationPayload(
+          type: NotificationPayloadType.seasonalNudge,
+        );
+
       case 'weekly_check_in':
         // No investment is named, so open the list to pick one.
         return NotificationPayload(
@@ -247,6 +256,9 @@ class NotificationPayload {
 
   /// Create a payload string for tax reminder
   static String taxReminder(String reminderId) => 'tax_reminder:$reminderId';
+
+  /// Create a payload string for a seasonal nudge ([key]: `fy_end`, `rbi`)
+  static String seasonalNudge(String key) => 'seasonal_nudge:$key';
 
   /// Create a payload string for weekly check-in
   static String get weeklyCheckIn => 'weekly_check_in';

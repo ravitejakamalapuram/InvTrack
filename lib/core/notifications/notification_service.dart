@@ -583,6 +583,19 @@ class NotificationService with NotificationPreferencesMixin {
     } else {
       await cancelTaxReminders();
     }
+    // The FY-end nudge depends on this switch.
+    await scheduleSeasonalNudges();
+  }
+
+  /// Override to schedule/cancel seasonal nudges when preference changes
+  @override
+  Future<void> setSeasonalNudgesEnabled(bool enabled) async {
+    await super.setSeasonalNudgesEnabled(enabled);
+    if (enabled) {
+      await scheduleSeasonalNudges();
+    } else {
+      await cancelSeasonalNudges();
+    }
   }
 
   /// Override to schedule/cancel weekly check-in when preference changes
@@ -678,6 +691,14 @@ class NotificationService with NotificationPreferencesMixin {
   /// Cancel all tax reminder notifications
   Future<void> cancelTaxReminders() => _scheduledHandler.cancelTaxReminders();
 
+  /// Schedule the seasonal nudges (INR only, at most one per 30 days)
+  Future<void> scheduleSeasonalNudges() =>
+      _scheduledHandler.scheduleSeasonalNudges();
+
+  /// Cancel all seasonal nudges
+  Future<void> cancelSeasonalNudges() =>
+      _scheduledHandler.cancelSeasonalNudges();
+
   /// Schedule weekly check-in prompt for Sunday at 6 PM
   Future<void> scheduleWeeklyCheckIn() =>
       _scheduledHandler.scheduleWeeklyCheckIn();
@@ -714,6 +735,7 @@ class NotificationService with NotificationPreferencesMixin {
     await _plugin.cancel(id: NotificationIds.weeklySummary);
     await _plugin.cancel(id: NotificationIds.fySummary);
     await scheduleTaxReminders();
+    await scheduleSeasonalNudges();
     await scheduleWeeklyCheckIn();
   }
 

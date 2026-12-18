@@ -153,6 +153,7 @@ class NotificationNavigator {
         );
 
       case NotificationPayloadType.overview:
+      case NotificationPayloadType.seasonalNudge:
         return _navigateToOverview();
 
       case NotificationPayloadType.investmentList:

@@ -20,6 +20,7 @@ enum NotificationSettingType {
   milestones,
   goalMilestones,
   taxReminders,
+  seasonalNudges,
   weeklyCheckIn,
   fySummary,
   goalAtRisk,
@@ -35,6 +36,7 @@ class NotificationSettingsState {
   final bool milestonesEnabled;
   final bool goalMilestonesEnabled;
   final bool taxRemindersEnabled;
+  final bool seasonalNudgesEnabled;
   final bool weeklyCheckInEnabled;
   final bool fySummaryEnabled;
   final bool goalAtRiskEnabled;
@@ -48,6 +50,7 @@ class NotificationSettingsState {
     this.milestonesEnabled = true,
     this.goalMilestonesEnabled = true,
     this.taxRemindersEnabled = true,
+    this.seasonalNudgesEnabled = true,
     this.weeklyCheckInEnabled = true,
     this.fySummaryEnabled = true,
     this.goalAtRiskEnabled = true,
@@ -71,6 +74,8 @@ class NotificationSettingsState {
         return goalMilestonesEnabled;
       case NotificationSettingType.taxReminders:
         return taxRemindersEnabled;
+      case NotificationSettingType.seasonalNudges:
+        return seasonalNudgesEnabled;
       case NotificationSettingType.weeklyCheckIn:
         return weeklyCheckInEnabled;
       case NotificationSettingType.fySummary:
@@ -90,6 +95,7 @@ class NotificationSettingsState {
     bool? milestonesEnabled,
     bool? goalMilestonesEnabled,
     bool? taxRemindersEnabled,
+    bool? seasonalNudgesEnabled,
     bool? weeklyCheckInEnabled,
     bool? fySummaryEnabled,
     bool? goalAtRiskEnabled,
@@ -107,6 +113,8 @@ class NotificationSettingsState {
       goalMilestonesEnabled:
           goalMilestonesEnabled ?? this.goalMilestonesEnabled,
       taxRemindersEnabled: taxRemindersEnabled ?? this.taxRemindersEnabled,
+      seasonalNudgesEnabled:
+          seasonalNudgesEnabled ?? this.seasonalNudgesEnabled,
       weeklyCheckInEnabled: weeklyCheckInEnabled ?? this.weeklyCheckInEnabled,
       fySummaryEnabled: fySummaryEnabled ?? this.fySummaryEnabled,
       goalAtRiskEnabled: goalAtRiskEnabled ?? this.goalAtRiskEnabled,
@@ -140,6 +148,7 @@ class NotificationSettingsNotifier extends Notifier<NotificationSettingsState> {
       milestonesEnabled: service.milestonesEnabled,
       goalMilestonesEnabled: service.goalMilestonesEnabled,
       taxRemindersEnabled: service.taxRemindersEnabled,
+      seasonalNudgesEnabled: service.seasonalNudgesEnabled,
       weeklyCheckInEnabled: service.weeklyCheckInEnabled,
       fySummaryEnabled: service.fySummaryEnabled,
       goalAtRiskEnabled: service.goalAtRiskEnabled,
@@ -182,6 +191,9 @@ class NotificationSettingsNotifier extends Notifier<NotificationSettingsState> {
       case NotificationSettingType.taxReminders:
         await service.setTaxRemindersEnabled(enabled);
         state = state.copyWith(taxRemindersEnabled: enabled);
+      case NotificationSettingType.seasonalNudges:
+        await service.setSeasonalNudgesEnabled(enabled);
+        state = state.copyWith(seasonalNudgesEnabled: enabled);
       case NotificationSettingType.weeklyCheckIn:
         await service.setWeeklyCheckInEnabled(enabled);
         state = state.copyWith(weeklyCheckInEnabled: enabled);

@@ -152,6 +152,18 @@ class _NotificationsSettingsScreenState
                             value,
                           ),
                     ),
+                    SettingsToggleTile(
+                      icon: Icons.event_note,
+                      title: l10n.notificationToggleSeasonalNudges,
+                      subtitle: l10n.notificationToggleSeasonalNudgesSubtitle,
+                      value: settings.seasonalNudgesEnabled,
+                      onChanged: (value) => ref
+                          .read(notificationSettingsProvider.notifier)
+                          .setSetting(
+                            NotificationSettingType.seasonalNudges,
+                            value,
+                          ),
+                    ),
                   ],
                 ),
                 SettingsSection(
