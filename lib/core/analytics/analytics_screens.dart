@@ -23,6 +23,8 @@ class AnalyticsScreens {
   static const String portfolioHealth = 'portfolio_health';
   static const String monthlyRecap = 'monthly_recap';
   static const String pastSummaries = 'past_summaries';
+  static const String upcoming = 'upcoming';
+  static const String recentlyDeleted = 'recently_deleted';
 
   // Pages opened with Navigator.push on the way to a first investment. The
   // screen that adds a cash flow is [addCashFlow] however it is opened.

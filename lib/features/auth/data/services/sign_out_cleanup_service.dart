@@ -6,6 +6,8 @@ import 'package:inv_tracker/core/notifications/notification_constants.dart';
 import 'package:inv_tracker/features/investment/data/services/document_storage_service.dart';
 import 'package:inv_tracker/features/security/data/services/security_service.dart';
 import 'package:inv_tracker/features/settings/data/services/account_data_deletion_service.dart';
+import 'package:inv_tracker/features/settings/data/services/safety_snapshot_store.dart';
+import 'package:path_provider/path_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 /// Removes what the signed-out user left on this device: the Firestore
@@ -20,6 +22,7 @@ class SignOutCleanupService {
     required SecurityService security,
     required SharedPreferences prefs,
     Future<void> Function(String userId)? deleteDocuments,
+    Future<void> Function(String userId)? deleteSafetySnapshots,
     this.syncTimeout = const Duration(seconds: 5),
   }) : _firestore = firestore,
        _security = security,
@@ -27,12 +30,18 @@ class SignOutCleanupService {
        _deleteDocuments =
            deleteDocuments ??
            ((uid) =>
-               DocumentStorageService(userId: uid).deleteAllUserDocuments());
+               DocumentStorageService(userId: uid).deleteAllUserDocuments()),
+       _deleteSafetySnapshots =
+           deleteSafetySnapshots ??
+           ((uid) => SafetySnapshotStore(
+             getApplicationSupportDirectory,
+           ).deleteAll(ownerId: uid));
 
   final FirebaseFirestore _firestore;
   final SecurityService _security;
   final SharedPreferences _prefs;
   final Future<void> Function(String userId) _deleteDocuments;
+  final Future<void> Function(String userId) _deleteSafetySnapshots;
 
   /// How long to wait for offline edits to reach the server.
   final Duration syncTimeout;
@@ -74,6 +83,8 @@ class SignOutCleanupService {
   Future<void> wipe(String userId) async {
     await _step('pin', _security.removePin);
     await _step('documents', () => _deleteDocuments(userId));
+    // Safety snapshots hold the whole portfolio of the account.
+    await _step('safetySnapshots', () => _deleteSafetySnapshots(userId));
     await _step('prefs', () async {
       await AccountDataDeletionService(
         firestore: _firestore,

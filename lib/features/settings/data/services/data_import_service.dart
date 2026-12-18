@@ -9,6 +9,7 @@ import 'package:inv_tracker/core/logging/logger_service.dart';
 import 'package:inv_tracker/core/performance/performance_service.dart';
 import 'package:inv_tracker/core/utils/currency_utils.dart';
 import 'package:inv_tracker/core/utils/custom_type_label.dart';
+import 'package:inv_tracker/core/utils/flexible_date_reader.dart';
 import 'package:inv_tracker/core/utils/money_precision.dart';
 import 'package:inv_tracker/features/bulk_import/data/services/simple_csv_parser.dart';
 import 'package:inv_tracker/features/fire_number/domain/entities/fire_settings_entity.dart';
@@ -492,6 +493,36 @@ class DataImportService {
     );
     investmentsImported += shells.length;
     investmentNameToIdMap.addAll(shells);
+
+    // Investments saved without an amount have neither cash flows nor values,
+    // so only investments.json knows them. After a Replace the account is
+    // empty, so they come back with their own ids (goals and documents that
+    // point at them keep working).
+    if (isReplace) {
+      final bare = [
+        for (final saved in backedUpInvestments.values)
+          if (!investmentIdMap.containsKey(saved.id) &&
+              !investmentNameToIdMap.containsKey(saved.name.toLowerCase()))
+            saved,
+      ];
+      if (bare.isNotEmpty) {
+        await _investmentRepository.bulkImport(
+          investments: bare,
+          cashFlows: const [],
+        );
+        final failed = await _archiveInvestments([
+          for (final inv in bare)
+            if (inv.isArchived) inv.id,
+        ]);
+        if (failed > 0) errors.add(ImportError.archiveFailures(failed));
+        for (final inv in bare) {
+          investmentIdMap[inv.id] = inv.id;
+          investmentNameToIdMap[inv.name.toLowerCase()] = inv.id;
+          importedInvestmentIds.add(inv.id);
+        }
+        investmentsImported += bare.length;
+      }
+    }
     var valuationsImported = 0;
     final valuationRepository = _valuationRepository;
     if (valuationRepository != null && snapshots.isNotEmpty) {
@@ -783,6 +814,11 @@ class DataImportService {
       await _investmentRepository.deleteInvestment(inv.id);
     }
     for (final inv in archivedInvestments) {
+      await _investmentRepository.deleteArchivedInvestment(inv.id);
+    }
+    // The bin is user data too: a Replace import leaves nothing of the old.
+    final binned = await _investmentRepository.watchDeletedInvestments().first;
+    for (final inv in binned) {
       await _investmentRepository.deleteArchivedInvestment(inv.id);
     }
 
@@ -1104,6 +1140,19 @@ class DataImportService {
     final today = DateTime(now.year, now.month, now.day);
     final result = <(bool, String), List<_ImportedValuation>>{};
     final rowWarnings = <String>[];
+    final orderWarnings = <String>[];
+    // One reader for the whole Date column, so a file re-saved by Excel or
+    // Sheets (13/12/2026, 13-Dec-26, serial numbers) is read one consistent way.
+    final valuationDates = FlexibleDateReader.readColumn(
+      [
+        for (var i = 1; i < rows.length; i++)
+          dateCol < rows[i].length ? rows[i][dateCol].toString() : '',
+      ],
+      onUndecided: () => orderWarnings.add(
+        'Dates in valuations.csv could be day-first or month-first; '
+        'read as day-first',
+      ),
+    );
     for (var i = 1; i < rows.length; i++) {
       final row = rows[i];
       String cell(int col) =>
@@ -1111,7 +1160,7 @@ class DataImportService {
       final name = cell(nameCol);
       if (name.isEmpty) continue;
       final value = double.tryParse(cell(valueCol));
-      final parsedDate = DateTime.tryParse(cell(dateCol));
+      final parsedDate = valuationDates[i - 1];
       // A backup leaves the currency empty when the investment never had a
       // stored one; the importing account's base currency applies, as for
       // cash flows and goals without one.
@@ -1199,7 +1248,9 @@ class DataImportService {
           );
     }
     if (result.isEmpty && rowWarnings.isNotEmpty) return null;
-    warnings.addAll(rowWarnings);
+    warnings
+      ..addAll(rowWarnings)
+      ..addAll(orderWarnings);
     return result;
   }
 

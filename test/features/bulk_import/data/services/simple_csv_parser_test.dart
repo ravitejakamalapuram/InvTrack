@@ -961,4 +961,28 @@ bad-date,Bad,invest,1000
       });
     });
   });
+
+  test('a quoted note holding a compact date line stays one record', () {
+    const csv =
+        'Date,Investment Name,Type,Amount,Notes\n'
+        '2026-01-01,F,INVEST,100,"first line\n20261213,Example,INVEST,200\nlast line"';
+    final result = SimpleCsvParser.parseString(csv);
+    expect(result.validRows, 1);
+    expect(result.rows.single.investmentName, 'F');
+    expect(result.errors, isEmpty);
+  });
+
+  test('a note line with a spreadsheet-style date does not split the note', () {
+    for (final line in [
+      "'2026-01-02,Example,INVEST,200",
+      '20261213,Example,INVEST,200',
+    ]) {
+      final csv =
+          'Date,Investment Name,Type,Amount,Notes\n'
+          '2026-01-01,F,INVEST,100,"first line\n$line"';
+      final result = SimpleCsvParser.parseString(csv);
+      expect(result.rows.map((r) => r.investmentName), ['F'], reason: line);
+      expect(result.errors, isEmpty, reason: line);
+    }
+  });
 }

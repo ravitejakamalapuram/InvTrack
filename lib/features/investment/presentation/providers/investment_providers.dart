@@ -204,6 +204,15 @@ final archivedInvestmentsProvider = StreamProvider<List<InvestmentEntity>>((
   return ref.watch(investmentRepositoryProvider).watchArchivedInvestments();
 });
 
+/// Watch the investments in the "Recently deleted" bin (reactive), newest
+/// first as the repository returns them. Empty if not authenticated.
+final deletedInvestmentsProvider = StreamProvider<List<InvestmentEntity>>((
+  ref,
+) {
+  if (!ref.watch(isAuthenticatedProvider)) return Stream.value([]);
+  return ref.watch(investmentRepositoryProvider).watchDeletedInvestments();
+});
+
 /// Watch archived cash flows for an investment (reactive).
 /// Returns empty list if user is not authenticated.
 /// Errors propagate to UI for proper error handling.
