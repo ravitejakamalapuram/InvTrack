@@ -14,6 +14,10 @@ void main() {
 
     test('should have correct feature adoption event names', () {
       expect(AnalyticsEvents.csvImportCompleted, 'csv_import_completed');
+      expect(
+        AnalyticsEvents.importPlatformRequested,
+        'import_platform_requested',
+      );
       expect(AnalyticsEvents.exportGenerated, 'export_generated');
     });
   });

@@ -84,6 +84,14 @@ mixin NotificationPreferencesMixin {
     await _setFlag(NotificationPrefsKeys.taxRemindersEnabled, enabled);
   }
 
+  /// Seasonal nudges (FY end, RBI decision days) enabled
+  bool get seasonalNudgesEnabled =>
+      _flag(NotificationPrefsKeys.seasonalNudgesEnabled);
+
+  Future<void> setSeasonalNudgesEnabled(bool enabled) async {
+    await _setFlag(NotificationPrefsKeys.seasonalNudgesEnabled, enabled);
+  }
+
   /// Weekly check-in (Sunday prompt) enabled
   bool get weeklyCheckInEnabled =>
       _flag(NotificationPrefsKeys.weeklyCheckInEnabled);

@@ -91,6 +91,8 @@ void main() {
       '/recap/:month': 'monthly_recap',
       '/recaps': 'past_summaries',
       '/held-with': 'held_with',
+      '/upcoming': 'upcoming',
+      '/recently-deleted': 'recently_deleted',
     });
   });
 

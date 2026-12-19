@@ -2,6 +2,7 @@ import 'dart:math' as math;
 
 import 'package:inv_tracker/core/calculations/financial_calculator.dart';
 import 'package:inv_tracker/core/calculations/valuation_snapshot_selector.dart';
+import 'package:inv_tracker/core/utils/stored_date.dart';
 import 'package:inv_tracker/features/investment/domain/entities/investment_entity.dart';
 import 'package:inv_tracker/features/investment/domain/entities/investment_valuation_snapshot.dart';
 import 'package:inv_tracker/features/investment/domain/entities/transaction_entity.dart';
@@ -17,6 +18,23 @@ enum ValuationSource {
 
   /// Principal not yet returned (payout FD, bonds, P2P and other lending).
   outstandingPrincipal,
+}
+
+/// Whether an investment held anything on a day, and if so whether its value
+/// is known. See [CurrentValueCalculator.valuationOnDay].
+enum DayValuationState { notHeld, missing, valued }
+
+/// The value of one investment at the end of a day.
+class DayValuation {
+  final DayValuationState state;
+
+  /// Set only when [state] is [DayValuationState.valued].
+  final InvestmentValuation? valuation;
+
+  const DayValuation._(this.state, this.valuation);
+
+  static const notHeld = DayValuation._(DayValuationState.notHeld, null);
+  static const missing = DayValuation._(DayValuationState.missing, null);
 }
 
 /// A dated current value of one investment, in [currency].
@@ -287,6 +305,92 @@ class CurrentValueCalculator {
       snapshots: snapshots,
     );
     return valuation != null && valuation.needsNewerValue ? null : valuation;
+  }
+
+  /// What [investment] was worth at the end of the day [on], as
+  /// [valuationOf] would have said on that day: only cash flows and
+  /// snapshots dated on or before it count, and the investment's
+  /// current-value pair only once it is dated. For history (the portfolio
+  /// value chart); the current value itself comes from [valuationOf].
+  ///
+  /// An investment holds nothing before its first cash flow or dated value.
+  /// A closed one holds nothing from the day it was closed ([closedAt], or
+  /// its last cash flow when that is missing); the sale day is not guessed
+  /// from the cash flows, so an investment closed long after it was sold
+  /// shows until the day it was closed. A pair cleared by an older app reads
+  /// as no value on every day, as it does for [valuationOf]. Until then a
+  /// closed investment is valued as an open one. A held investment with no
+  /// value
+  /// that day is [DayValuationState.missing], never zero (money rule 4).
+  /// [cashFlows] and [snapshots] may include other investments'; only this
+  /// investment's are used.
+  static DayValuation valuationOnDay(
+    InvestmentEntity investment,
+    List<CashFlowEntity> cashFlows, {
+    required DateTime on,
+    List<InvestmentValuationSnapshot> snapshots = const [],
+  }) {
+    final day = _dateOnly(on);
+    DateTime? lastFlow;
+    final flows = <CashFlowEntity>[];
+    for (final cf in cashFlows) {
+      if (cf.investmentId != investment.id) continue;
+      final d = _dateOnly(cf.date);
+      if (lastFlow == null || d.isAfter(lastFlow)) lastFlow = d;
+      if (!d.isAfter(day)) flows.add(cf);
+    }
+    final own = [
+      for (final s in snapshots)
+        if (ValuationSnapshotSelector.applies(
+          s,
+          investment.id,
+          investment.currency,
+        ))
+          s,
+    ];
+    final datedByThen = own.any(
+      (s) => !_dateOnly(s.effectiveDate).isAfter(day),
+    );
+    if (flows.isEmpty && !datedByThen) return DayValuation.notHeld;
+    if (investment.isClosed) {
+      final closedAt = investment.closedAt;
+      final closeDay = closedAt == null ? lastFlow : _dateOnly(closedAt);
+      if (closeDay == null || !day.isBefore(closeDay)) {
+        return DayValuation.notHeld;
+      }
+    }
+
+    // With dated values, the selector already ignores anything dated after
+    // [day], the pair included; the pair mirrors the latest snapshot, so
+    // dropping it would read as a value cleared by an older app. Without
+    // them the pair is the user's value only from its own date.
+    var asOpen = _withCurrentValue(
+      investment,
+      investment.currentValue,
+      investment.currentValueDate,
+      status: InvestmentStatus.open,
+    );
+    if (own.isEmpty) {
+      final compatDate = investment.currentValueDate;
+      if (compatDate != null &&
+          StoredDate.fromStorage(compatDate).isAfter(day)) {
+        asOpen = _withCurrentValue(
+          investment,
+          null,
+          null,
+          status: InvestmentStatus.open,
+        );
+      }
+    }
+    final valuation = valuationOf(
+      asOpen,
+      flows,
+      asOf: day,
+      snapshots: {investment.id: own},
+    );
+    return valuation == null
+        ? DayValuation.missing
+        : DayValuation._(DayValuationState.valued, valuation);
   }
 
   /// The market value of [investment] that a buy or a sale has made out of
@@ -582,12 +686,13 @@ class CurrentValueCalculator {
   static InvestmentEntity _withCurrentValue(
     InvestmentEntity investment,
     double? value,
-    DateTime? date,
-  ) => InvestmentEntity(
+    DateTime? date, {
+    InvestmentStatus? status,
+  }) => InvestmentEntity(
     id: investment.id,
     name: investment.name,
     type: investment.type,
-    status: investment.status,
+    status: status ?? investment.status,
     createdAt: investment.createdAt,
     closedAt: investment.closedAt,
     updatedAt: investment.updatedAt,

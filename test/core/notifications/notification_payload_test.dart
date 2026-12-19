@@ -156,6 +156,18 @@ void main() {
       expect(payload, 'tax_reminder:80c');
     });
 
+    test('seasonal nudge payloads open the dashboard', () {
+      expect(
+        NotificationPayload.seasonalNudge('fy_end'),
+        'seasonal_nudge:fy_end',
+      );
+      for (final raw in ['seasonal_nudge:fy_end', 'seasonal_nudge:rbi']) {
+        final parsed = NotificationPayload.parse(raw);
+        expect(parsed.type, NotificationPayloadType.seasonalNudge);
+        expect(parsed.investmentId, isNull);
+      }
+    });
+
     test('should parse tax_reminder payload correctly', () {
       final parsed = NotificationPayload.parse('tax_reminder:advance_q1');
 

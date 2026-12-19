@@ -686,8 +686,24 @@
     "description": "FAQ question"
   },
 
-  "whatIsXirrAnswer": "XIRR is the industry-standard method for calculating returns on investments with multiple cash flows at different times. It accounts for when you invested and when you withdrew money.",
+  "whatIsXirrAnswer": "XIRR is the industry-standard method for calculating returns on investments with multiple cash flows at different times. It accounts for when you invested and when you withdrew money. Example: 100 invested grows to 110 in a year, so XIRR is 10% a year.",
   "@whatIsXirrAnswer": {
+    "description": "FAQ answer"
+  },
+  "whatIsMoic": "What is MOIC?",
+  "@whatIsMoic": {
+    "description": "FAQ question"
+  },
+  "whatIsMoicAnswer": "MOIC (money multiple) is what you got back, plus what it is worth now, divided by what you put in. Example: 100 invested and 150 back is 1.50x. Unlike XIRR it ignores timing, so it does not say how fast you earned it.",
+  "@whatIsMoicAnswer": {
+    "description": "FAQ answer"
+  },
+  "whatIsNetPosition": "What is Net Position?",
+  "@whatIsNetPosition": {
+    "description": "FAQ question"
+  },
+  "whatIsNetPositionAnswer": "Net Position is money received minus money put in. Example: 100 put in and 130 received is +30. Below zero means you have not got all your money back yet.",
+  "@whatIsNetPositionAnswer": {
     "description": "FAQ answer"
   },
 
@@ -1529,6 +1545,46 @@
     "description": "Title for bulk import screen"
   },
 
+  "importPlatformPollTitle": "Have a statement from a platform?",
+  "@importPlatformPollTitle": {
+    "description": "Title of the import screen card that asks which platform's statements the user would import (A48 demand check)"
+  },
+
+  "importPlatformPollBody": "We''re picking one platform to read statements from directly. Tell us which one you use.",
+  "@importPlatformPollBody": {
+    "description": "Body of the import screen card that asks which platform's statements the user would import"
+  },
+
+  "importPlatformPollButton": "Choose your platform",
+  "@importPlatformPollButton": {
+    "description": "Button that opens the list of platforms whose statements the user would import"
+  },
+
+  "importPlatformPollSheetTitle": "Which platform''s statement would you import?",
+  "@importPlatformPollSheetTitle": {
+    "description": "Title of the bottom sheet listing platforms whose statements the user would import"
+  },
+
+  "importPlatformPollThanks": "Thanks. We''ll build the most requested platform first.",
+  "@importPlatformPollThanks": {
+    "description": "Shown in place of the button after the user picks a platform"
+  },
+
+  "importPlatformBankFd": "Bank FD statement",
+  "@importPlatformBankFd": {
+    "description": "Platform option: a bank's fixed deposit statement"
+  },
+
+  "importPlatformIncomeTaxAis": "Income-tax AIS",
+  "@importPlatformIncomeTaxAis": {
+    "description": "Platform option: India's Annual Information Statement from the income-tax portal"
+  },
+
+  "importPlatformOther": "Something else",
+  "@importPlatformOther": {
+    "description": "Platform option for any platform not in the list"
+  },
+
   "confirmImport": "Confirm Import",
   "@confirmImport": {
     "description": "Title for import confirmation screen"
@@ -1911,6 +1967,131 @@
         "type": "String"
       }
     }
+  },
+
+  "deleteInvestmentKeptMessage": "This moves \"{name}\" and its transactions to Recently Deleted. You can restore it for 30 days; after that it is deleted for good.",
+  "@deleteInvestmentKeptMessage": {
+    "description": "Confirmation message for deleting an investment into the 30-day bin",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+
+  "deleteInvestmentsKeptMessage": "They stay in Recently Deleted for 30 days, then are deleted for good. You can restore them until then.",
+  "@deleteInvestmentsKeptMessage": {
+    "description": "Confirmation message for deleting several investments into the 30-day bin"
+  },
+
+  "investmentMovedToBin": "Moved to Recently Deleted",
+  "@investmentMovedToBin": {
+    "description": "Snackbar after one investment is deleted into the bin"
+  },
+
+  "investmentsMovedToBin": "{count, plural, =1{1 investment moved to Recently Deleted} other{{count} investments moved to Recently Deleted}}",
+  "@investmentsMovedToBin": {
+    "description": "Snackbar after several investments are deleted into the bin",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+
+  "recentlyDeleted": "Recently Deleted",
+  "@recentlyDeleted": {
+    "description": "Title of the screen listing investments deleted in the last 30 days"
+  },
+
+  "recentlyDeletedSubtitle": "Restore within 30 days",
+  "@recentlyDeletedSubtitle": {
+    "description": "Subtitle of the Recently Deleted entry in Data and Account"
+  },
+
+  "recentlyDeletedEmptyTitle": "Nothing recently deleted",
+  "@recentlyDeletedEmptyTitle": {
+    "description": "Empty state title of the Recently Deleted screen"
+  },
+
+  "recentlyDeletedEmptyHint": "Investments you delete stay here for 30 days, then are deleted for good.",
+  "@recentlyDeletedEmptyHint": {
+    "description": "Empty state message of the Recently Deleted screen"
+  },
+
+  "recentlyDeletedDaysLeft": "{count, plural, =0{Deleted for good today} =1{1 day left} other{{count} days left}}",
+  "@recentlyDeletedDaysLeft": {
+    "description": "How long a binned investment is kept before it is deleted for good",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+
+  "recentlyDeletedLoadError": "Could not load Recently Deleted",
+  "@recentlyDeletedLoadError": {
+    "description": "Error title when the Recently Deleted list fails to load"
+  },
+
+  "restoreNamed": "Restore {name}",
+  "@restoreNamed": {
+    "description": "Screen reader label of the Restore button of one deleted investment",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+
+  "deleteForeverNamed": "Delete {name} forever",
+  "@deleteForeverNamed": {
+    "description": "Screen reader label of the Delete Forever button of one deleted investment",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+
+  "restoredToArchive": "Restored to Archived",
+  "@restoredToArchive": {
+    "description": "Snackbar after a deleted investment that was archived goes back to the archive"
+  },
+
+  "restoreDeletedGone": "It is no longer in Recently Deleted",
+  "@restoreDeletedGone": {
+    "description": "Snackbar when the investment to restore was already purged or deleted on another device"
+  },
+
+  "restore": "Restore",
+  "@restore": {
+    "description": "Button that takes an investment out of Recently Deleted"
+  },
+
+  "deleteForever": "Delete Forever",
+  "@deleteForever": {
+    "description": "Button and dialog title that permanently deletes an investment from Recently Deleted"
+  },
+
+  "deleteForeverMessage": "This will permanently delete \"{name}\" and all its transactions. This action cannot be undone.",
+  "@deleteForeverMessage": {
+    "description": "Confirmation message for deleting a binned investment for good",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+
+  "deleteForeverFailed": "Could not delete it. Try again.",
+  "@deleteForeverFailed": {
+    "description": "Error after deleting a binned investment for good fails"
+  },
+
+  "restoreDeletedFailed": "Could not restore it. Try again.",
+  "@restoreDeletedFailed": {
+    "description": "Error after restoring a binned investment fails"
   },
 
   "actionCannotBeUndone": "This action cannot be undone.",
@@ -4318,6 +4499,10 @@
   "heroInvestedTitle": "Invested",
   "@heroInvestedTitle": {
     "description": "Title of the Overview hero card's headline amount: everything put into open and closed investments"
+  },
+  "heroRealizedNetPositionTitle": "Realized Net Position",
+  "@heroRealizedNetPositionTitle": {
+    "description": "Title of the Overview hero card's headline amount in the Realized view: money received minus money put in on closed investments. An info icon beside it shows netPositionTooltip"
   },
 
   "heroValueNowLabel": "Value now",
@@ -6770,6 +6955,79 @@
   "@monthlyRecapUpdate": {
     "description": "Button that opens the investment to add a current value"
   },
+  "monthlyRecapShareTooltip": "Share this month",
+  "@monthlyRecapShareTooltip": {
+    "description": "Tooltip of the share button on the monthly recap"
+  },
+  "digestShareTitle": "Your {month}",
+  "@digestShareTitle": {
+    "description": "Title on the shareable monthly card, e.g. Your October",
+    "placeholders": {
+      "month": { "type": "String" }
+    }
+  },
+  "digestShareUp": "Payouts up {percent}%",
+  "@digestShareUp": {
+    "description": "Headline of the share card when payouts rose; percent may be 999+",
+    "placeholders": {
+      "percent": { "type": "String" }
+    }
+  },
+  "digestShareDown": "Payouts down {percent}%",
+  "@digestShareDown": {
+    "description": "Headline of the share card when payouts fell",
+    "placeholders": {
+      "percent": { "type": "String" }
+    }
+  },
+  "digestShareSame": "Same as {previous}",
+  "@digestShareSame": {
+    "description": "Headline of the share card when payouts did not change; previous is a month name",
+    "placeholders": {
+      "previous": { "type": "String" }
+    }
+  },
+  "digestShareUnknown": "Your payouts this month",
+  "@digestShareUnknown": {
+    "description": "Headline of the share card when the month before has nothing to compare with"
+  },
+  "digestShareFirst": "First month with payouts",
+  "@digestShareFirst": {
+    "description": "Headline of the share card when the month before had no payouts"
+  },
+  "digestShareOtherTypes": "Other types",
+  "@digestShareOtherTypes": {
+    "description": "Row on the share card folding the smaller investment types"
+  },
+  "digestShareMixRowSemantics": "{type} {percent} percent",
+  "@digestShareMixRowSemantics": {
+    "description": "Screen reader text of one type row on the share card",
+    "placeholders": {
+      "type": { "type": "String" },
+      "percent": { "type": "int" }
+    }
+  },
+  "digestShareSemantics": "Share preview. {month}. {headline}. {mix}",
+  "@digestShareSemantics": {
+    "description": "Screen reader text of the share card preview",
+    "placeholders": {
+      "month": { "type": "String" },
+      "headline": { "type": "String" },
+      "mix": { "type": "String" }
+    }
+  },
+  "digestShareCaption": "My {month} on InvTrack: {headline}",
+  "@digestShareCaption": {
+    "description": "Text shared with the card image; never an amount",
+    "placeholders": {
+      "month": { "type": "String" },
+      "headline": { "type": "String" }
+    }
+  },
+  "digestShareFailed": "Could not share. Please try again.",
+  "@digestShareFailed": {
+    "description": "Snackbar when sharing the monthly card failed"
+  },
   "monthlyRecapArchivedNote": "Archived investments are not included.",
   "@monthlyRecapArchivedNote": {
     "description": "Footer note on the monthly recap (money rule 9)"
@@ -6829,6 +7087,80 @@
   "telegramInviteOpenFailed": "Could not open Telegram. The channel is t.me/invtrack_tips",
   "@telegramInviteOpenFailed": {
     "description": "Snackbar shown when the Telegram channel link cannot be opened"
+  },
+
+  "rateInvTrack": "Rate InvTrack",
+  "@rateInvTrack": {
+    "description": "Settings row that opens InvTrack's rating screen on Google Play"
+  },
+
+  "shareInvTrack": "Share InvTrack",
+  "@shareInvTrack": {
+    "description": "Settings row and sheet title for sharing InvTrack with a friend"
+  },
+
+  "shareSheetSubtitle": "Tell a friend who tracks FDs, bonds or chit funds.",
+  "@shareSheetSubtitle": {
+    "description": "Line under the title of the Share InvTrack sheet"
+  },
+
+  "shareMessageIntro": "I track my FDs, bonds and other investments in InvTrack. Free, no bank login.",
+  "@shareMessageIntro": {
+    "description": "First line of the text shared with a friend; the Play link follows it"
+  },
+
+  "shareMessageXirrLine": "My {label}: {figure}",
+  "@shareMessageXirrLine": {
+    "description": "Optional line of the shared text with the user's XIRR percentage, e.g. 'My XIRR: +9.4%'. Never an amount.",
+    "placeholders": {
+      "label": {"type": "String", "example": "XIRR"},
+      "figure": {"type": "String", "example": "+9.4%"}
+    }
+  },
+
+  "shareIncludeXirr": "Include my XIRR",
+  "@shareIncludeXirr": {
+    "description": "Switch on the Share sheet; off by default"
+  },
+
+  "shareIncludeXirrHint": "A percentage only, never amounts",
+  "@shareIncludeXirrHint": {
+    "description": "Hint under the Include my XIRR switch"
+  },
+
+  "shareXirrPrivacyOff": "Turn off privacy mode to share your XIRR.",
+  "@shareXirrPrivacyOff": {
+    "description": "Shown on the Share sheet instead of the XIRR switch while privacy mode is on"
+  },
+
+  "shareOnWhatsApp": "Share on WhatsApp",
+  "@shareOnWhatsApp": {
+    "description": "Primary button of the Share sheet; opens WhatsApp with the message"
+  },
+
+  "shareMoreApps": "More apps",
+  "@shareMoreApps": {
+    "description": "Secondary button of the Share sheet; opens the system share sheet"
+  },
+
+  "shareOpenFailed": "Could not open sharing. Try again.",
+  "@shareOpenFailed": {
+    "description": "Snackbar when neither WhatsApp nor the system share sheet could open"
+  },
+
+  "shareFaqQuestion": "How do I share InvTrack with a friend?",
+  "@shareFaqQuestion": {
+    "description": "FAQ question about Settings > Share InvTrack"
+  },
+
+  "shareFaqAnswer": "Open Settings and tap Share InvTrack. WhatsApp is the main option; More apps opens the system share sheet, and it also opens if WhatsApp is not installed. You can tick Include my XIRR to add one line with your return as a percentage. It never shows amounts, and it is offered only when your XIRR is ready (not while an open investment still awaits a current value). It is hidden while Privacy mode is on. The box is unticked every time you open the sheet.",
+  "@shareFaqAnswer": {
+    "description": "FAQ answer about sharing InvTrack and the optional XIRR line"
+  },
+
+  "rateOpenFailed": "Could not open Google Play.",
+  "@rateOpenFailed": {
+    "description": "Snackbar when the Play listing cannot be opened"
   },
 
   "howToBackupDataDerivedNote": "A backup does not include expected cash flows or health scores. The app calculates them again from your restored data.",
@@ -6945,6 +7277,16 @@
   "notificationToggleTaxRemindersSubtitle": "India tax deadlines and advance-tax dates",
   "@notificationToggleTaxRemindersSubtitle": {
     "description": "Subtitle of the Settings > Notifications switch for the India tax reminder notification"
+  },
+
+  "notificationToggleSeasonalNudges": "Seasonal Nudges",
+  "@notificationToggleSeasonalNudges": {
+    "description": "Title of the Settings > Notifications switch for the seasonal nudges (financial year end; India only)"
+  },
+
+  "notificationToggleSeasonalNudgesSubtitle": "A note for India (INR) shortly before the financial year ends.",
+  "@notificationToggleSeasonalNudgesSubtitle": {
+    "description": "Subtitle of the Settings > Notifications switch for the seasonal nudges"
   },
 
   "notificationToggleWeeklyCheckIn": "Weekly Check-In",
@@ -7218,5 +7560,265 @@
   "heldWithFaqQuestion": "Where can I see how much I hold with each bank?",
   "@heldWithFaqQuestion": {"description": "Help & FAQ question about the Held with screen"},
   "heldWithFaqAnswer": "Tap the Held with card on Overview. It groups your open investments by the bank or platform you typed when adding them, at current value. Investments without a current value are listed but not counted, and archived ones are left out. If your fixed deposits in rupees at one name add up to more than ₹5 lakh, it warns you: DICGC deposit insurance covers up to ₹5 lakh per depositor in each bank. InvTrack cannot tell whether a name is a bank, so company and NBFC deposits, which DICGC does not insure, can show the warning too. The warning is hidden in privacy mode.",
-  "@heldWithFaqAnswer": {"description": "Help & FAQ answer explaining the Held with screen and its deposit-insurance check"}
+  "@heldWithFaqAnswer": {"description": "Help & FAQ answer explaining the Held with screen and its deposit-insurance check"},
+  "portfolioValueTitle": "Portfolio value over time",
+  "@portfolioValueTitle": {"description": "Title of the Overview card that charts the portfolio's value at each month end"},
+  "portfolioValueCaption": "Value at each month end. It includes money you added.",
+  "@portfolioValueCaption": {"description": "Caption under the portfolio value chart title: the value is not a return"},
+  "portfolioValueRangeYear": "1Y",
+  "@portfolioValueRangeYear": {"description": "Chip that shows the last 12 months of the portfolio value chart"},
+  "portfolioValueRangeAll": "All",
+  "@portfolioValueRangeAll": {"description": "Chip that shows the whole history of the portfolio value chart"},
+  "portfolioValueToday": "Today",
+  "@portfolioValueToday": {"description": "Label of the last point of the portfolio value chart"},
+  "portfolioValueNoValue": "No value",
+  "@portfolioValueNoValue": {"description": "Read by screen readers as the latest value of the portfolio value chart when it is not known"},
+  "portfolioValueGaps": "{count, plural, =1{1 month has no value: an investment had no known value then. Add or update its value to fill the gap.} other{{count} months have no value: an investment had no known value then. Add or update its values to fill the gaps.}}",
+  "@portfolioValueGaps": {"description": "Note under the portfolio value chart when some points are gaps", "placeholders": {"count": {"type": "int", "example": "2"}}},
+  "portfolioValueEstimates": "Includes estimates for deposits and lending.",
+  "@portfolioValueEstimates": {"description": "Note under the portfolio value chart when a value is an estimate"},
+  "portfolioValueTodaysRates": "Other currencies at today’s rates.",
+  "@portfolioValueTodaysRates": {"description": "Note under the portfolio value chart when values in other currencies were converted at today's exchange rates"},
+  "portfolioValueArchivedNote": "Archived investments are not included.",
+  "@portfolioValueArchivedNote": {"description": "Note under the portfolio value chart when the user has archived investments"},
+  "portfolioValueSemantics": "Portfolio value over time. {count, plural, =1{1 point} other{{count} points}}. Latest: {latest}.",
+  "@portfolioValueSemantics": {"description": "Screen reader label of the portfolio value chart", "placeholders": {"count": {"type": "int", "example": "13"}, "latest": {"type": "String", "example": "12,40,000 rupees"}}},
+  "portfolioValueUnconverted": "{count, plural, =1{1 month has no value: a currency could not be converted. It fills in once rates load.} other{{count} months have no value: a currency could not be converted. They fill in once rates load.}}",
+  "@portfolioValueUnconverted": {"description": "Note under the portfolio value chart when points are unknown because an exchange rate was missing", "placeholders": {"count": {"type": "int", "example": "2"}}},
+  "portfolioValueLastKnownRates": "Other currencies at the last known rates: today’s could not be fetched.",
+  "@portfolioValueLastKnownRates": {"description": "Note under the portfolio value chart when today's exchange rate could not be fetched and the last known one was used"},
+  "portfolioValueFaqQuestion": "What does “Portfolio value over time” show?",
+  "@portfolioValueFaqQuestion": {"description": "Help & FAQ question about the portfolio value chart on Overview"},
+  "portfolioValueFaqAnswer": "The value of your investments at the end of each month, and today. It includes money you added, so a rise is not a return; see XIRR for that. Values come from the current values you record, and from estimates for deposits and lending, which the card notes. A month is left as a gap when an investment you held then had no known value: add or update its value to fill it. Other currencies are converted at today’s rate. If today’s rate cannot be fetched, the last known rate is used and the card says so; if no rate is known, that point is left as a gap. Archived investments are not included.",
+  "@portfolioValueFaqAnswer": {"description": "Help & FAQ answer about the portfolio value chart on Overview"},
+  "taxYearExportTitle": "Tax-year statement",
+  "@taxYearExportTitle": {"description": "Settings tile that exports one Indian financial year as CSV files for an accountant"},
+  "taxYearExportSubtitle": "Income, interest and gains for one financial year, for your CA",
+  "@taxYearExportSubtitle": {"description": "Subtitle of the tax-year statement tile"},
+  "taxYearPickTitle": "Choose a financial year",
+  "@taxYearPickTitle": {"description": "Title of the dialog that lists financial years to export"},
+  "taxYearSoFar": "{year} (so far)",
+  "@taxYearSoFar": {"description": "The current financial year in the picker, which is not over yet", "placeholders": {"year": {"type": "String", "example": "FY 2026-27"}}},
+  "taxYearNoData": "No transactions to export yet",
+  "@taxYearNoData": {"description": "Shown when the user has no cash flows to put in a tax-year statement"},
+  "taxYearNoRates": "Couldn''t get exchange rates for some transactions. Connect to the internet and try again.",
+  "@taxYearNoRates": {"description": "Shown when a tax-year statement cannot be made because an exchange rate is missing"},
+  "taxYearShareText": "Your InvTrack statement for {year}, in {currency}. It lists your transactions and is not tax advice.",
+  "@taxYearShareText": {"description": "Text sent with the tax-year statement files", "placeholders": {"year": {"type": "String", "example": "FY 2025-26"}, "currency": {"type": "String", "example": "INR"}}},
+  "upcomingTitle": "Upcoming",
+  "@upcomingTitle": {"description": "Title of the maturity and payout calendar screen"},
+  "upcomingLoadError": "Couldn''t load your upcoming dates.",
+  "@upcomingLoadError": {"description": "Error title when the maturity and payout calendar fails to load"},
+  "upcomingEmptyTitle": "Nothing coming up",
+  "@upcomingEmptyTitle": {"description": "Empty state title of the maturity and payout calendar"},
+  "upcomingEmptyHint": "Maturity dates and future-dated payments of your open investments show up here.",
+  "@upcomingEmptyHint": {"description": "Empty state hint of the maturity and payout calendar"},
+  "upcomingNote": "Dates only. Future payments are not counted in your returns until their day.",
+  "@upcomingNote": {"description": "Note at the top of the calendar saying upcoming payments do not count yet"},
+  "upcomingMatures": "Matures",
+  "@upcomingMatures": {"description": "Label of a calendar row for an investment reaching its maturity date"},
+  "upcomingPaymentDue": "Payment due",
+  "@upcomingPaymentDue": {"description": "Label of a calendar row for a future-dated payment"},
+  "upcomingMaturedHeading": "Matured, still open",
+  "@upcomingMaturedHeading": {"description": "Section heading for investments past their maturity date that are still open"},
+  "upcomingMaturedOn": "Matured {date}",
+  "@upcomingMaturedOn": {"description": "Row text for an open investment past its maturity date", "placeholders": {"date": {"type": "String"}}},
+  "upcomingRowSemantics": "{name}, {label}, {date}, {amount}",
+  "@upcomingRowSemantics": {"description": "Screen reader label of a calendar row", "placeholders": {"name": {"type": "String"}, "label": {"type": "String"}, "date": {"type": "String"}, "amount": {"type": "String"}}},
+  "upcomingRowSemanticsNoAmount": "{name}, {label}, {date}",
+  "@upcomingRowSemanticsNoAmount": {"description": "Screen reader label of a calendar row without an amount", "placeholders": {"name": {"type": "String"}, "label": {"type": "String"}, "date": {"type": "String"}}},
+  "upcomingCardNextMaturity": "Next: {name} matures {date}",
+  "@upcomingCardNextMaturity": {"description": "Overview card line naming the next maturity", "placeholders": {"name": {"type": "String"}, "date": {"type": "String"}}},
+  "upcomingCardNextPayment": "Next: payment from {name} due {date}",
+  "@upcomingCardNextPayment": {"description": "Overview card line naming the next payment", "placeholders": {"name": {"type": "String"}, "date": {"type": "String"}}},
+  "upcomingCardSemantics": "Upcoming. {line}",
+  "@upcomingCardSemantics": {"description": "Screen reader label of the Overview calendar card", "placeholders": {"line": {"type": "String"}}},
+  "upcomingCardMaturedOnly": "{count, plural, =1{1 investment is past its maturity date} other{{count} investments are past their maturity date}}",
+  "@upcomingCardMaturedOnly": {"description": "Overview card line when only matured but open investments exist", "placeholders": {"count": {"type": "int"}}},
+  "handoverEntryTitle": "Family handover sheet",
+  "@handoverEntryTitle": {"description": "Settings row title for the family handover PDF"},
+  "handoverEntrySubtitle": "A PDF for a nominee or family member",
+  "@handoverEntrySubtitle": {"description": "Settings row subtitle"},
+  "handoverIntro": "Make a PDF that lists what you hold and where, with maturity dates, so a nominee or family member knows where to look. Closed and archived investments are left out.",
+  "@handoverIntro": {"description": "Intro on the handover sheet screen"},
+  "handoverFamilyNoteLabel": "Notes for the family",
+  "@handoverFamilyNoteLabel": {"description": "Label of the optional note field"},
+  "handoverFamilyNoteHint": "For example: who to call, where papers are kept",
+  "@handoverFamilyNoteHint": {"description": "Hint of the optional note field"},
+  "handoverFamilyNoteHelp": "This note goes into the PDF only. InvTrack does not save it.",
+  "@handoverFamilyNoteHelp": {"description": "Helper text under the note field"},
+  "handoverPrivacyOn": "Privacy mode is on, so the PDF will leave out every amount. Turn privacy mode off if the family needs the amounts. Notes saved on each investment are left out too.",
+  "@handoverPrivacyOn": {"description": "Notice when privacy mode is on"},
+  "handoverShareWarning": "Anyone who gets this file can read it. Share it only with people you trust, and delete it from chats and downloads when it is no longer needed.",
+  "@handoverShareWarning": {"description": "Warning before sharing the PDF"},
+  "handoverPreviewCount": "{count, plural, =0{No open investments} =1{1 open investment} other{{count} open investments}} will be included.",
+  "@handoverPreviewCount": {"description": "Count of holdings in the PDF", "placeholders": {"count": {"type": "int"}}},
+  "handoverEmpty": "There are no open investments to include yet.",
+  "@handoverEmpty": {"description": "Shown when there is nothing to put in the PDF"},
+  "handoverCreate": "Create and share PDF",
+  "@handoverCreate": {"description": "Button that creates and shares the PDF"},
+  "handoverFailed": "Could not create the PDF. Please try again.",
+  "@handoverFailed": {"description": "Error when PDF creation fails"},
+  "handoverPdfTitle": "Family handover sheet",
+  "@handoverPdfTitle": {"description": "Title at the top of the PDF"},
+  "handoverPdfSubtitle": "What I hold and where",
+  "@handoverPdfSubtitle": {"description": "Subtitle at the top of the PDF"},
+  "handoverPdfGeneratedOn": "Made on {date}",
+  "@handoverPdfGeneratedOn": {"description": "PDF line with the creation date", "placeholders": {"date": {"type": "String"}}},
+  "handoverPdfNoPlatform": "Platform not recorded",
+  "@handoverPdfNoPlatform": {"description": "PDF heading for investments with no platform"},
+  "handoverPdfMatures": "Matures",
+  "@handoverPdfMatures": {"description": "PDF label for the maturity date"},
+  "handoverPdfNoMaturity": "No maturity date",
+  "@handoverPdfNoMaturity": {"description": "PDF text when there is no maturity date"},
+  "handoverPdfInvested": "Invested",
+  "@handoverPdfInvested": {"description": "PDF label for the amount invested"},
+  "handoverPdfValue": "Current value",
+  "@handoverPdfValue": {"description": "PDF label for the current value"},
+  "handoverPdfAwaitingValue": "Awaiting current value",
+  "@handoverPdfAwaitingValue": {"description": "PDF text when no current value is known"},
+  "handoverPdfEstimate": "estimate",
+  "@handoverPdfEstimate": {"description": "PDF tag next to a calculated current value"},
+  "handoverPdfAsOf": "as of {date}",
+  "@handoverPdfAsOf": {"description": "PDF text with the date of a value", "placeholders": {"date": {"type": "String"}}},
+  "handoverPdfAmountsLeftOut": "Amounts are left out of this sheet.",
+  "@handoverPdfAmountsLeftOut": {"description": "PDF line when privacy mode left the amounts out"},
+  "handoverPdfClosedLeftOut": "{count, plural, =1{1 closed investment is not listed.} other{{count} closed investments are not listed.}}",
+  "@handoverPdfClosedLeftOut": {"description": "PDF line about closed investments", "placeholders": {"count": {"type": "int"}}},
+  "handoverPdfNotesHeading": "Notes for the family",
+  "@handoverPdfNotesHeading": {"description": "PDF heading of the family note"},
+  "handoverPdfFooter": "Made with InvTrack from your own records. It is not a statement from any bank or platform, so check balances with the institution.",
+  "@handoverPdfFooter": {"description": "PDF footer"},
+  "handoverPdfStatHoldings": "Holdings",
+  "@handoverPdfStatHoldings": {"description": "PDF summary label: number of investments"},
+  "handoverPdfStatPlatforms": "Platforms",
+  "@handoverPdfStatPlatforms": {"description": "PDF summary label: number of banks or platforms"},
+  "handoverPdfStatNextMaturity": "Next maturity",
+  "@handoverPdfStatNextMaturity": {"description": "PDF summary label: nearest upcoming maturity date"},
+  "handoverPdfFirstTitle": "What to do first",
+  "@handoverPdfFirstTitle": {"description": "PDF heading of the first steps box"},
+  "handoverPdfFirst1": "Keep several certified copies of the death certificate. Most institutions ask for one each.",
+  "@handoverPdfFirst1": {"description": "PDF first step 1"},
+  "handoverPdfFirst2": "Do not log in to the accounts or use cards and PINs of the person who has died.",
+  "@handoverPdfFirst2": {"description": "PDF first step 2"},
+  "handoverPdfFirst3": "Write to each institution below, say what has happened and ask if a nominee is registered and what papers they need.",
+  "@handoverPdfFirst3": {"description": "PDF first step 3"},
+  "handoverPdfFirst4": "Act first on the dates listed in this sheet, especially renewals and maturities that have passed.",
+  "@handoverPdfFirst4": {"description": "PDF first step 4"},
+  "handoverPdfFirst5": "This is general guidance, not legal advice. Each institution sets its own rules, so confirm with them.",
+  "@handoverPdfFirst5": {"description": "PDF first step 5"},
+  "handoverPdfDatesTitle": "Dates to act on",
+  "@handoverPdfDatesTitle": {"description": "PDF heading of the maturity date list"},
+  "handoverPdfOverdue": "Date has passed",
+  "@handoverPdfOverdue": {"description": "PDF tag on a maturity date that is in the past"},
+  "handoverPdfAutoRenews": "Renews by itself at maturity",
+  "@handoverPdfAutoRenews": {"description": "PDF tag on an investment that auto-renews"},
+  "handoverPdfStale": "Ask for a newer copy if this sheet is more than 6 months old.",
+  "@handoverPdfStale": {"description": "PDF line under the made-on date"},
+  "handoverPdfNominee": "Nominee",
+  "@handoverPdfNominee": {"description": "PDF label for the nominee name"},
+  "handoverPdfAccount": "Account or folio",
+  "@handoverPdfAccount": {"description": "PDF label for the account number ending"},
+  "handoverPdfAccountEnding": "ending {last4}",
+  "@handoverPdfAccountEnding": {"description": "PDF value: account number ending", "placeholders": {"last4": {"type": "String"}}},
+  "handoverPdfPapers": "Papers",
+  "@handoverPdfPapers": {"description": "PDF label for where the papers are kept"},
+  "handoverPdfContact": "Contact",
+  "@handoverPdfContact": {"description": "PDF label for whom to contact"},
+  "handoverPdfClaimTitle": "How to claim each type",
+  "@handoverPdfClaimTitle": {"description": "PDF heading of the claim guidance"},
+  "handoverPdfClaimFooter": "General guidance for India as of 2026. Rules change and differ by institution, so confirm with each one.",
+  "@handoverPdfClaimFooter": {"description": "PDF line under the claim guidance"},
+  "handoverClaimFixedDeposit": "Fixed deposits: the bank pays the surviving joint holder or the registered nominee after a claim form and the death certificate. With neither, it asks for proof of legal heirs.",
+  "@handoverClaimFixedDeposit": {"description": "Claim guidance for fixed deposits"},
+  "handoverClaimBonds": "Bonds: for bonds in a demat account, ask the broker (depository participant) to transmit them. For paper certificates, contact the issuer’s registrar.",
+  "@handoverClaimBonds": {"description": "Claim guidance for bonds"},
+  "handoverClaimRealEstate": "Property: transfer needs a will, succession or legal heir papers, and a change of name in the local land or municipal records. A lawyer can help.",
+  "@handoverClaimRealEstate": {"description": "Claim guidance for property"},
+  "handoverClaimPrivateEquity": "Private equity: contact the fund manager. Transfer follows the fund’s documents.",
+  "@handoverClaimPrivateEquity": {"description": "Claim guidance for private equity"},
+  "handoverClaimAngelInvesting": "Startup shares: contact the company or the investing platform. Transfer follows the shareholder agreement.",
+  "@handoverClaimAngelInvesting": {"description": "Claim guidance for angel investments"},
+  "handoverClaimChitFunds": "Chit funds: contact the chit company or foreman. Ask about instalments paid, any prize amount due and their claim process. If the prize was already taken, the remaining instalments are still owed.",
+  "@handoverClaimChitFunds": {"description": "Claim guidance for chit funds"},
+  "handoverClaimGold": "Gold: physical gold passes with the estate. For digital gold, gold bonds or gold funds, contact the platform or issuer listed.",
+  "@handoverClaimGold": {"description": "Claim guidance for gold"},
+  "handoverClaimCrypto": "Crypto: the exchange needs a claim with the death certificate and proof of legal heirs. Coins in a private wallet cannot be recovered without its recovery phrase.",
+  "@handoverClaimCrypto": {"description": "Claim guidance for crypto"},
+  "handoverClaimMutualFunds": "Mutual funds: send a transmission request to the fund’s registrar (such as CAMS or KFintech) with the folio number. A registered nominee gets the units.",
+  "@handoverClaimMutualFunds": {"description": "Claim guidance for mutual funds"},
+  "handoverClaimStocks": "Shares: ask the broker (depository participant) for transmission to the nominee’s demat account. With no nominee, legal heirs apply with succession papers.",
+  "@handoverClaimStocks": {"description": "Claim guidance for shares"},
+  "handoverClaimInvoiceDiscounting": "Invoice discounting: write to the platform with the account details. Payouts may keep arriving in the linked bank account.",
+  "@handoverClaimInvoiceDiscounting": {"description": "Claim guidance for invoice discounting"},
+  "handoverClaimFinancing": "Financing platforms: write to the platform with the account details. Repayments may keep arriving in the linked bank account.",
+  "@handoverClaimFinancing": {"description": "Claim guidance for financing platforms"},
+  "handoverClaimP2pLending": "P2P lending: write to the platform with the account details and ask how pending loans are repaid. Repayments may keep arriving in the linked bank account.",
+  "@handoverClaimP2pLending": {"description": "Claim guidance for P2P lending"},
+  "handoverDetailsTitle": "Details for your family",
+  "@handoverDetailsTitle": {"description": "Section heading on the handover screen"},
+  "handoverDetailsHelp": "For each investment, add the nominee, where the papers are and whom to call. They go into every sheet you make.",
+  "@handoverDetailsHelp": {"description": "Help text of the details section"},
+  "handoverDetailsAdd": "Add nominee, papers and contact",
+  "@handoverDetailsAdd": {"description": "Subtitle of an investment with no handover details"},
+  "handoverDetailsSummaryNominee": "Nominee: {name}",
+  "@handoverDetailsSummaryNominee": {"description": "Subtitle with the nominee name", "placeholders": {"name": {"type": "String"}}},
+  "handoverDetailsSummarySaved": "Details added",
+  "@handoverDetailsSummarySaved": {"description": "Subtitle when details exist but no nominee"},
+  "handoverDetailsNomineeLabel": "Nominee",
+  "@handoverDetailsNomineeLabel": {"description": "Field label"},
+  "handoverDetailsAccountLabel": "Account or folio number",
+  "@handoverDetailsAccountLabel": {"description": "Field label"},
+  "handoverDetailsAccountHelp": "Only the last 4 characters are saved.",
+  "@handoverDetailsAccountHelp": {"description": "Helper under the account field"},
+  "handoverDetailsPapersLabel": "Where the papers are",
+  "@handoverDetailsPapersLabel": {"description": "Field label"},
+  "handoverDetailsPapersHint": "For example: blue file in the home cupboard",
+  "@handoverDetailsPapersHint": {"description": "Field hint"},
+  "handoverDetailsContactLabel": "Whom to contact",
+  "@handoverDetailsContactLabel": {"description": "Field label"},
+  "handoverDetailsContactHint": "For example: branch manager, phone number",
+  "@handoverDetailsContactHint": {"description": "Field hint"},
+  "handoverDetailsSave": "Save",
+  "@handoverDetailsSave": {"description": "Save button"},
+  "handoverDetailsSaved": "Saved",
+  "@handoverDetailsSaved": {"description": "Snackbar after saving details"},
+  "handoverDetailsSaveFailed": "Could not save. Please try again.",
+  "@handoverDetailsSaveFailed": {"description": "Error after saving details fails"},
+  "handoverStale": "Your last sheet is {months} months old. Make a new one so the family has current details.",
+  "@handoverStale": {"description": "Banner when the last sheet is old", "placeholders": {"months": {"type": "int"}}},
+  "handoverEntryStale": "Last made over 6 months ago",
+  "@handoverEntryStale": {"description": "Settings row subtitle when the sheet is old"},
+  "handoverLoadFailed": "Could not load your investments.",
+  "@handoverLoadFailed": {"description": "Shown on the handover screen when the investment list fails to load"},
+  "faqHandoverQuestion": "How do I make a handover sheet for my family?",
+  "@faqHandoverQuestion": {"description": "Help FAQ question about the family handover sheet"},
+  "faqHandoverAnswer": "Go to Settings, Data & Account, Family handover sheet. Add the nominee, the last 4 characters of the account number, where the papers are and whom to call for each investment, then tap Create and share PDF and send it to someone you trust. With privacy mode on, the sheet leaves out every amount and your investment notes. The app keeps no copy, and reminds you when your last sheet is more than 6 months old: make a new one and share it again.",
+  "@faqHandoverAnswer": {"description": "Help FAQ answer about the family handover sheet"},
+  "restorePreviousVersionTitle": "Restore a previous version",
+  "@restorePreviousVersionTitle": {"description": "Title of the screen and settings row that bring back an automatic copy of the user's data"},
+  "restorePreviousVersionSubtitle": "Copies saved before risky changes",
+  "@restorePreviousVersionSubtitle": {"description": "Subtitle of the settings row for restoring a previous version"},
+  "restorePreviousVersionIntro": "InvTrack saves a copy of your data on this device before you replace it with an import. The last 5 copies are kept. They stay on this phone only, and are removed when you sign out, clear app data or uninstall.",
+  "@restorePreviousVersionIntro": {"description": "Explains the automatic copies at the top of the restore screen"},
+  "restorePreviousVersionEmpty": "No saved copies yet. One is saved automatically before you replace your data with an import.",
+  "@restorePreviousVersionEmpty": {"description": "Empty state of the restore screen"},
+  "snapshotReasonReplaceImport": "Before importing a backup",
+  "@snapshotReasonReplaceImport": {"description": "Label of a saved copy taken before a Replace import"},
+  "restoreSnapshotConfirmTitle": "Restore this version?",
+  "@restoreSnapshotConfirmTitle": {"description": "Title of the confirmation before restoring a saved copy"},
+  "restoreSnapshotConfirmMessage": "Your current data will be replaced with this copy. A copy of your current data is saved first, so you can undo this.",
+  "@restoreSnapshotConfirmMessage": {"description": "Body of the confirmation before restoring a saved copy"},
+  "restoreSnapshotAction": "Restore",
+  "@restoreSnapshotAction": {"description": "Confirm button that restores a saved copy"},
+  "restoreSnapshotDone": "Previous version restored",
+  "@restoreSnapshotDone": {"description": "Shown after a saved copy was restored"},
+  "restoreSnapshotFailed": "Couldn’t restore this version. Please try again.",
+  "@restoreSnapshotFailed": {"description": "Shown when a saved copy could not be read or restored"},
+  "restoreSnapshotNoSafetyCopy": "Couldn’t save a copy of your current data first, so nothing was changed. Please try again.",
+  "@restoreSnapshotNoSafetyCopy": {"description": "Shown when a restore is stopped because the safety copy of the current data could not be saved"},
+  "restoreFaqQuestion": "Can I get my data back after a mistake?",
+  "@restoreFaqQuestion": {"description": "FAQ question about restoring a previous version of the data"},
+  "restoreFaqAnswer": "Before you replace your data by importing a backup, InvTrack saves a copy of your current data on this phone, and keeps the last 5. To bring one back, open Settings, Data Management, Restore a previous version, and tap a copy. These copies stay on this phone only. They are removed when you sign out, clear the app data or uninstall, so keep exporting a ZIP backup too. Deleting an investment is not saved this way.",
+  "@restoreFaqAnswer": {"description": "FAQ answer about restoring a previous version of the data and its limits"}
 }

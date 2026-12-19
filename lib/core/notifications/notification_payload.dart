@@ -9,6 +9,7 @@
 /// - `income_reminder:investmentId` - Add cash flow screen
 /// - `maturity_reminder:investmentId:days` - Investment detail with maturity context
 /// - `milestone:investmentId:moic` - Investment detail with celebration
+/// - `finish_setup:investmentId` - Investment detail (add the amount)
 ///
 /// ### Dynamic Reports (Phase 2 - Current)
 /// - `weekly_summary` - Weekly summary report
@@ -20,6 +21,7 @@
 /// - `maturity_calendar:investment:id:days:N` - Maturity calendar report
 /// - `action_required` - Action items report
 /// - `portfolio_health` - Portfolio health report
+/// - `seasonal_nudge:key` - Seasonal nudge (`fy_end`, `rbi`)
 ///
 /// ### Future Notifications (Phase 3+)
 /// - `tax_reminder`, `weekly_check_in`
@@ -55,6 +57,9 @@ enum NotificationPayloadType {
 
   /// Navigate to goal detail screen
   goalDetail,
+
+  /// A seasonal nudge (FY end, RBI decision day): opens the dashboard
+  seasonalNudge,
 
   /// Navigate to the monthly recap of the month in params['month']
   monthlyRecap,
@@ -112,6 +117,13 @@ class NotificationPayload {
           },
         );
 
+      case 'finish_setup':
+        return NotificationPayload(
+          type: NotificationPayloadType.investmentDetail,
+          investmentId: parts.length > 1 ? parts[1] : null,
+          params: {'source': 'finish_setup'},
+        );
+
       case 'monthly_recap':
         return NotificationPayload(
           type: NotificationPayloadType.monthlyRecap,
@@ -147,6 +159,11 @@ class NotificationPayload {
       case 'tax_reminder':
         return const NotificationPayload(
           type: NotificationPayloadType.overview,
+        );
+
+      case 'seasonal_nudge':
+        return const NotificationPayload(
+          type: NotificationPayloadType.seasonalNudge,
         );
 
       case 'weekly_check_in':
@@ -220,6 +237,10 @@ class NotificationPayload {
   static String incomeReminder(String investmentId) =>
       'income_reminder:$investmentId';
 
+  /// Create a payload string for the "finish setting up" nudge
+  static String finishSetup(String investmentId) =>
+      'finish_setup:$investmentId';
+
   /// Create a payload string for maturity reminder
   static String maturityReminder(String investmentId, int daysToMaturity) =>
       'maturity_reminder:$investmentId:$daysToMaturity';
@@ -235,6 +256,9 @@ class NotificationPayload {
 
   /// Create a payload string for tax reminder
   static String taxReminder(String reminderId) => 'tax_reminder:$reminderId';
+
+  /// Create a payload string for a seasonal nudge ([key]: `fy_end`, `rbi`)
+  static String seasonalNudge(String key) => 'seasonal_nudge:$key';
 
   /// Create a payload string for weekly check-in
   static String get weeklyCheckIn => 'weekly_check_in';

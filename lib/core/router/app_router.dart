@@ -22,9 +22,11 @@ import 'package:inv_tracker/features/fire_number/presentation/screens/fire_setup
 import 'package:inv_tracker/features/fire_number/presentation/screens/fire_settings_screen.dart';
 import 'package:inv_tracker/features/portfolio_health/presentation/screens/portfolio_health_details_screen.dart';
 import 'package:inv_tracker/features/exposure/presentation/screens/held_with_screen.dart';
+import 'package:inv_tracker/features/upcoming/presentation/screens/upcoming_screen.dart';
 import 'package:inv_tracker/features/digest/domain/monthly_digest.dart';
 import 'package:inv_tracker/features/digest/presentation/screens/monthly_recap_screen.dart';
 import 'package:inv_tracker/features/digest/presentation/screens/past_summaries_screen.dart';
+import 'package:inv_tracker/features/investment/presentation/screens/recently_deleted_screen.dart';
 import 'package:inv_tracker/features/settings/presentation/screens/settings_screen.dart';
 import 'package:inv_tracker/features/security/presentation/providers/security_provider.dart';
 import 'package:inv_tracker/features/security/presentation/screens/passcode_screen.dart';
@@ -259,6 +261,12 @@ final routerProvider = Provider<GoRouter>((ref) {
         name: AnalyticsScreens.portfolioHealth,
         builder: (context, state) => const PortfolioHealthDetailsScreen(),
       ),
+      // Maturity and payout calendar
+      GoRoute(
+        path: '/upcoming',
+        name: AnalyticsScreens.upcoming,
+        builder: (context, state) => const UpcomingScreen(),
+      ),
       // Past monthly summaries, opened from Settings > Notifications
       GoRoute(
         path: '/recaps',
@@ -270,6 +278,12 @@ final routerProvider = Provider<GoRouter>((ref) {
         path: '/held-with',
         name: AnalyticsScreens.heldWith,
         builder: (context, state) => const HeldWithScreen(),
+      ),
+      // Investments deleted in the last 30 days, opened from Data and Account
+      GoRoute(
+        path: '/recently-deleted',
+        name: AnalyticsScreens.recentlyDeleted,
+        builder: (context, state) => const RecentlyDeletedScreen(),
       ),
       // Monthly recap, opened from its notification or the past summaries
       GoRoute(

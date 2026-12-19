@@ -57,6 +57,7 @@ class FakeNotificationService implements NotificationService {
   Future<void> rescheduleAllNotifications(
     List<InvestmentEntity> investments, {
     required Map<String, DateTime> lastIncomeDates,
+    Set<String>? investmentIdsWithCashFlows,
     bool Function()? isCancelled,
   }) async {
     _logScheduled('reschedule_all');
@@ -105,6 +106,9 @@ class FakeNotificationService implements NotificationService {
 
   @override
   bool get taxRemindersEnabled => true;
+
+  @override
+  bool get seasonalNudgesEnabled => true;
 
   @override
   bool get weeklyCheckInEnabled => true;
