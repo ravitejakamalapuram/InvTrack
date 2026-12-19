@@ -1,6 +1,6 @@
 # Connect InvTrack to the user's own AI agents (MCP) — design
 
-Status: proposal, 2026-12-19. Nothing is built or deployed. Owner approval needed before any server code.
+Status: **parked, 2026-12-19.** Nothing is built or deployed. The owner will build this only if it can be done without running a server. Every design below needs one (OAuth service plus tool server), so it stays on hold. A serverless version would need a different design, for example the app's own "copy summary for AI" export (section 9), and has not been designed.
 
 ## 1. What it is and why
 
