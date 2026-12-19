@@ -817,11 +817,9 @@ class DataImportService {
     for (final inv in archivedInvestments) {
       await _investmentRepository.deleteArchivedInvestment(inv.id);
     }
-    // The bin is user data too: a Replace import leaves nothing of the old.
-    final binned = await _investmentRepository.watchDeletedInvestments().first;
-    for (final inv in binned) {
-      await _investmentRepository.deleteArchivedInvestment(inv.id);
-    }
+    // The Recently Deleted bin is left alone (#1299): an export does not
+    // contain it, so export then Replace would otherwise destroy items the user
+    // was promised they could restore for 30 days. They purge on their own.
 
     // Delete all goals
     final goals = await _goalRepository.getAllGoals();

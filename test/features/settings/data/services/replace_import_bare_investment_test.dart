@@ -128,4 +128,28 @@ void main() {
     expect(back.handover?.nominee, 'Asha');
     expect(back.currentValue, 50000);
   });
+
+  // #1299: the export leaves out the Recently Deleted bin, so a Replace import
+  // must not delete it: export, then Replace, would lose items the user was
+  // promised they could restore for 30 days.
+  test('Replace import leaves the Recently Deleted bin alone', () async {
+    repo.seed(
+      investments: [
+        testInvestment('keep').copyWith(name: 'Kept'),
+        testInvestment('gone').copyWith(name: 'Binned'),
+      ],
+    );
+    expect(await repo.moveToBin('gone'), isTrue);
+    final bytes = (await exportService.exportAsZipBytes()).bytes;
+
+    final result = await importService.importFromZip(
+      bytes,
+      ImportStrategy.replace,
+      baseCurrency: 'INR',
+    );
+
+    expect(result.errors, isEmpty);
+    final binned = await repo.watchDeletedInvestments().first;
+    expect(binned.map((i) => i.name), ['Binned']);
+  });
 }
