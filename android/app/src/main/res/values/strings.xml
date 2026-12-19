@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="widget_app_name" translatable="false">InvTrack</string>
+    <string name="widget_description">Net worth and your next payout</string>
+    <string name="widget_net_worth">Net worth</string>
+    <string name="widget_no_value">—</string>
+    <string name="widget_event">%1$s · %2$s</string>
+    <string name="widget_today">today</string>
+    <string name="widget_tomorrow">tomorrow</string>
+    <plurals name="widget_in_days">
+        <item quantity="one">in %d day</item>
+        <item quantity="other">in %d days</item>
+    </plurals>
+    <string name="widget_hidden_title">Amounts hidden</string>
+    <string name="widget_open_app_view">Open InvTrack to view</string>
+    <string name="widget_open_app_refresh">Open InvTrack to refresh</string>
+    <string name="widget_open_app_signed_out">Open InvTrack to see your portfolio</string>
+    <plurals name="widget_awaiting">
+        <item quantity="one">%d needs a value</item>
+        <item quantity="other">%d need a value</item>
+    </plurals>
+    <plurals name="widget_matured">
+        <item quantity="one">%d matured, still open</item>
+        <item quantity="other">%d matured, still open</item>
+    </plurals>
+</resources>

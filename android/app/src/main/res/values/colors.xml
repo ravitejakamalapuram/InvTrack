@@ -3,4 +3,7 @@
     <color name="ic_launcher_background">#1A1A2E</color>
     <color name="splash_background">#1A1A2E</color>
     <color name="primary">#6C63FF</color>
+    <color name="widget_card">#FFFFFF</color>
+    <color name="widget_text">#0A0A0A</color>
+    <color name="widget_text_muted">#525252</color>
 </resources>

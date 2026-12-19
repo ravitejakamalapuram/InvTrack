@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:inv_tracker/features/home_widget/presentation/providers/home_widget_sync_provider.dart';
 import 'package:inv_tracker/app/user_identity_sync.dart';
 import 'package:inv_tracker/app/user_properties_sync.dart';
 import 'package:inv_tracker/core/logging/logger_service.dart';
@@ -35,6 +36,9 @@ class InvTrackerApp extends ConsumerWidget {
     ref.watch(userIdentitySyncProvider);
     // Analytics user properties (guest or not, base currency) follow it too.
     ref.watch(userPropertiesSyncProvider);
+    // The Android home-screen widget follows the portfolio, privacy mode and
+    // the signed-in account.
+    ref.watch(homeWidgetSyncProvider);
     // Dated valuations left behind by an investment deleted offline (#964).
     ref.watch(orphanedValuationSweepProvider);
     // Investments deleted over 30 days ago leave Recently Deleted for good.
