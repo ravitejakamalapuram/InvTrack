@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:intl/intl.dart';
 import 'package:inv_tracker/core/logging/logger_service.dart';
@@ -458,6 +460,150 @@ class InvestmentNotificationHandler with NotificationPreferencesMixin {
     return buffer.toString();
   }
 
+  // ============ Finish-setup nudge ============
+
+  /// How long after creation an investment without an amount is nudged.
+  static const Duration finishSetupDelay = Duration(hours: 24);
+
+  Map<String, int> _finishSetupTracked() {
+    final raw = _prefs.getString(NotificationPrefsKeys.finishSetupNudges);
+    if (raw == null) return {};
+    try {
+      return (jsonDecode(raw) as Map<String, dynamic>).cast<String, int>();
+    } catch (_) {
+      return {};
+    }
+  }
+
+  Future<void> _saveFinishSetupTracked(Map<String, int> tracked) async {
+    if (tracked.isEmpty) {
+      await _prefs.remove(NotificationPrefsKeys.finishSetupNudges);
+    } else {
+      await _prefs.setString(
+        NotificationPrefsKeys.finishSetupNudges,
+        jsonEncode(tracked),
+      );
+    }
+  }
+
+  /// Tail of the queue that serialises every change to the finish-setup
+  /// state (the tracked map and its alarms), so a sync that is mid-loop cannot
+  /// overwrite a nudge scheduled meanwhile. [_finishSetupQueued] counts the
+  /// actions running or waiting; an action that finds the queue empty starts
+  /// at once, so an uncontended call costs no extra event-loop turns.
+  Future<void> _finishSetupLock = Future<void>.value();
+  int _finishSetupQueued = 0;
+
+  Future<T> _withFinishSetupLock<T>(Future<T> Function() action) {
+    final idle = _finishSetupQueued == 0;
+    _finishSetupQueued++;
+    final Future<T> result = idle
+        ? action()
+        : _finishSetupLock.then((_) => action());
+    final tail = result.then<void>((_) {}, onError: (Object _) {});
+    _finishSetupLock = tail;
+    tail.whenComplete(() => _finishSetupQueued--);
+    return result;
+  }
+
+  bool get _activationEnabled =>
+      _prefs.getBool(NotificationPrefsKeys.activationNotificationsEnabled) ??
+      true;
+
+  /// A tracked entry whose investment is missing from a sync snapshot is kept
+  /// when it was created this recently: the snapshot may predate it.
+  static const Duration _finishSetupFreshWindow = Duration(minutes: 10);
+
+  /// Schedule the one nudge for an investment that was created without an
+  /// amount: it fires at [createdAt] + 24 hours, and not at all when that
+  /// time has passed or activation nudges are turned off. Only investments
+  /// created here are tracked, so an import never gets one.
+  Future<void> scheduleFinishSetupReminder({
+    required String investmentId,
+    required String investmentName,
+    required DateTime createdAt,
+  }) async {
+    await ensureInitialized();
+    await _withFinishSetupLock(() async {
+      final fireAt = createdAt.add(finishSetupDelay);
+      if (!_activationEnabled || !fireAt.isAfter(_clock())) {
+        await _cancelFinishSetupUnlocked(investmentId);
+        return;
+      }
+      final tracked = _finishSetupTracked();
+      tracked[investmentId] = createdAt.millisecondsSinceEpoch;
+      await _saveFinishSetupTracked(tracked);
+      await _scheduleFinishSetup(investmentId, investmentName, fireAt);
+    });
+  }
+
+  Future<void> _scheduleFinishSetup(
+    String investmentId,
+    String investmentName,
+    DateTime fireAt,
+  ) async {
+    const details = NotificationDetails(
+      android: AndroidNotificationDetails(
+        NotificationChannels.activation,
+        'Activation',
+        channelDescription: 'New user activation nudges',
+        importance: Importance.defaultImportance,
+        priority: Priority.defaultPriority,
+        playSound: true,
+        visibility: NotificationVisibility.private,
+      ),
+      iOS: DarwinNotificationDetails(
+        presentAlert: true,
+        presentBadge: true,
+        presentSound: true,
+      ),
+    );
+    // A name is not an amount, and income and maturity reminders carry it
+    // too (privacy mode hides amounts only).
+    await _plugin.zonedSchedule(
+      id: NotificationIds.finishSetupReminder(investmentId),
+      title: 'Finish setting up $investmentName',
+      body: 'Add the amount you invested in $investmentName to see returns.',
+      scheduledDate: tz.TZDateTime.from(fireAt, tz.local),
+      notificationDetails: details,
+      androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
+      payload: NotificationPayload.finishSetup(investmentId),
+    );
+  }
+
+  /// Cancel the nudge and forget the investment. Does nothing for an
+  /// investment that is not tracked (the sync sweeps strays), so it never
+  /// allocates an id slot for one.
+  Future<void> cancelFinishSetupReminder(String investmentId) =>
+      _withFinishSetupLock(() => _cancelFinishSetupUnlocked(investmentId));
+
+  Future<void> _cancelFinishSetupUnlocked(String investmentId) async {
+    final tracked = _finishSetupTracked();
+    if (!tracked.containsKey(investmentId)) return;
+    await _plugin.cancel(id: NotificationIds.finishSetupReminder(investmentId));
+    tracked.remove(investmentId);
+    await _saveFinishSetupTracked(tracked);
+  }
+
+  /// Forget every tracked nudge (their alarms are cancelled by the caller).
+  Future<void> forgetFinishSetupReminders() => _withFinishSetupLock(
+    () => _prefs.remove(NotificationPrefsKeys.finishSetupNudges),
+  );
+
+  /// Cancel every finish-setup alarm and forget the tracked nudges.
+  Future<void> cancelAllFinishSetupReminders() =>
+      _withFinishSetupLock(_cancelAllFinishSetupUnlocked);
+
+  Future<void> _cancelAllFinishSetupUnlocked() async {
+    final pending = await _plugin.pendingNotificationRequests();
+    for (final request in pending) {
+      if (NotificationIds.isFinishSetupReminderId(request.id)) {
+        await _plugin.cancel(id: request.id);
+      }
+    }
+    await _prefs.remove(NotificationPrefsKeys.finishSetupNudges);
+  }
+
   // ============ Multi-Device Sync Support ============
 
   /// Re-schedule all notifications for the given investments.
@@ -468,12 +614,18 @@ class InvestmentNotificationHandler with NotificationPreferencesMixin {
   /// income and maturity reminders for investments that are closed or no
   /// longer present are cancelled.
   ///
+  /// [investmentIdsWithCashFlows] (null while cash flows are unknown) decides
+  /// the finish-setup nudges: one that is tracked keeps its alarm while its
+  /// investment is open, unarchived and has no cash flow, and is dropped
+  /// otherwise.
+  ///
   /// One investment that fails to schedule is logged and skipped, so it
   /// cannot block the others or the stale-reminder sweep. When [isCancelled]
   /// returns true (the account changed), the remaining work is dropped.
   Future<void> rescheduleAllNotifications(
     List<InvestmentEntity> investments, {
     required Map<String, DateTime> lastIncomeDates,
+    Set<String>? investmentIdsWithCashFlows,
     bool Function()? isCancelled,
   }) async {
     bool cancelled() => isCancelled?.call() ?? false;
@@ -531,6 +683,15 @@ class InvestmentNotificationHandler with NotificationPreferencesMixin {
 
     if (cancelled()) return;
 
+    if (investmentIdsWithCashFlows != null) {
+      try {
+        await _syncFinishSetupNudges(investments, investmentIdsWithCashFlows);
+      } catch (e) {
+        LoggerService.warn('Error syncing finish-setup nudges', error: e);
+      }
+    }
+    if (cancelled()) return;
+
     // Drop reminders for investments closed, deleted or archived elsewhere.
     final pending = await _plugin.pendingNotificationRequests();
     for (final request in pending) {
@@ -548,6 +709,74 @@ class InvestmentNotificationHandler with NotificationPreferencesMixin {
 
     LoggerService.info('Finished re-scheduling all notifications');
   }
+
+  Future<void> _syncFinishSetupNudges(
+    List<InvestmentEntity> investments,
+    Set<String> withCashFlows,
+  ) => _withFinishSetupLock(() async {
+    if (!_activationEnabled) {
+      await _cancelAllFinishSetupUnlocked();
+      return;
+    }
+    final snapshot = _finishSetupTracked();
+    final byId = {for (final i in investments) i.id: i};
+    final now = _clock();
+    final wanted = <int>{};
+    final dropped = <String>[];
+    for (final entry in snapshot.entries) {
+      final createdMs = entry.value;
+      final investment = byId[entry.key];
+      final alarmId = NotificationIds.finishSetupReminder(entry.key);
+      if (investment == null) {
+        // Possibly created after the snapshot was taken: keep it for a while.
+        final age = now.difference(
+          DateTime.fromMillisecondsSinceEpoch(createdMs),
+        );
+        if (age < _finishSetupFreshWindow) {
+          wanted.add(alarmId);
+        } else {
+          dropped.add(entry.key);
+        }
+        continue;
+      }
+      final stillNeeded =
+          investment.isOpen &&
+          !investment.isArchived &&
+          !withCashFlows.contains(entry.key);
+      final fireAt = DateTime.fromMillisecondsSinceEpoch(
+        createdMs,
+      ).add(finishSetupDelay);
+      if (stillNeeded && fireAt.isAfter(now)) {
+        wanted.add(alarmId);
+        try {
+          await _scheduleFinishSetup(entry.key, investment.name, fireAt);
+        } catch (e) {
+          LoggerService.warn('Error scheduling finish-setup nudge', error: e);
+        }
+      } else {
+        dropped.add(entry.key);
+      }
+    }
+
+    // Re-read: only remove what this sync decided to drop.
+    final current = _finishSetupTracked();
+    if (dropped.any(current.containsKey)) {
+      dropped.forEach(current.remove);
+      await _saveFinishSetupTracked(current);
+    }
+
+    final trackedAlarmIds = {
+      for (final key in current.keys) NotificationIds.finishSetupReminder(key),
+    };
+    final pending = await _plugin.pendingNotificationRequests();
+    for (final request in pending) {
+      if (NotificationIds.isFinishSetupReminderId(request.id) &&
+          !wanted.contains(request.id) &&
+          !trackedAlarmIds.contains(request.id)) {
+        await _plugin.cancel(id: request.id);
+      }
+    }
+  });
 
   // ============ Summary Notifications ============
 

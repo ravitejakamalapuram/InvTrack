@@ -1,0 +1,50 @@
+<!doctype html>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Upcoming calendar mock (#939, #938)</title>
+<!-- Visual mock. Tokens from design/system/tokens.json: screen-edge 16, list-item-gap 12, section-gap 24,
+     radius-xl 20 (GlassCard). Text version: upcoming-calendar.md -->
+<style>
+:root{--bg:#faf9f6;--card:#fff;--ink:#1c1b1a;--muted:#6b6862;--line:#ece9e2;--edge:16px;--gap:12px;--sec:24px;--r:20px}
+body{margin:0;background:#d9d6cf;font:14px/1.4 Inter,system-ui,sans-serif;color:var(--ink)}
+.row{display:flex;gap:32px;justify-content:center;padding:24px;flex-wrap:wrap}
+.phone{width:360px;background:var(--bg);border-radius:28px;overflow:hidden;box-shadow:0 4px 24px #0003;min-height:640px}
+.cap{font-weight:600;text-align:center;margin:0 0 8px;color:#444}
+.bar{display:flex;align-items:center;gap:12px;height:64px;padding:0 var(--edge)}
+.back{width:40px;height:40px;border-radius:12px;background:#e8e6f4;display:grid;place-items:center}
+h1{font-size:20px;margin:0}h3{font-size:16px;margin:var(--gap) 0}
+.body{padding:var(--sec) var(--edge) 32px;padding-top:8px}
+.note{color:var(--muted);font-size:12px;margin-bottom:16px}
+.card{display:flex;align-items:center;gap:12px;background:var(--card);border-radius:var(--r);padding:16px;margin-bottom:var(--gap);border:1px solid var(--line)}
+.card .t{flex:1;min-width:0}.card b{font-weight:500;display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.card small{color:var(--muted);font-size:12px}.amt{font-weight:500}.ic{color:var(--muted)}
+.priv{letter-spacing:2px;color:var(--muted)}
+.ov{padding:var(--edge)}
+.ov .card{margin-bottom:var(--sec)}
+.stub{height:90px;border-radius:var(--r);background:#efece5;margin-bottom:var(--sec)}
+</style>
+<div class="row">
+ <div><p class="cap">Upcoming screen</p><div class="phone">
+  <div class="bar"><div class="back">←</div><h1>Upcoming</h1></div>
+  <div class="body">
+   <div class="note">Dates only. Future payments are not counted in your returns until their day.</div>
+   <h3>Matured, still open</h3>
+   <div class="card"><span class="ic">⊘</span><div class="t"><b>Old Bond</b><small>Matured 1 Dec 2026</small></div><span class="ic">›</span></div>
+   <h3>January 2027</h3>
+   <div class="card"><span class="ic">₹</span><div class="t"><b>HDFC FD</b><small>Payment due · 5 Jan 2027</small></div><span class="amt">₹1.25K</span><span class="ic">›</span></div>
+   <h3>March 2027</h3>
+   <div class="card"><span class="ic">▣</span><div class="t"><b>HDFC FD</b><small>Matures · 1 Mar 2027</small></div><span class="ic">›</span></div>
+  </div></div></div>
+ <div><p class="cap">Privacy mode</p><div class="phone">
+  <div class="bar"><div class="back">←</div><h1>Upcoming</h1></div>
+  <div class="body">
+   <div class="note">Dates only. Future payments are not counted in your returns until their day.</div>
+   <h3>January 2027</h3>
+   <div class="card"><span class="ic">₹</span><div class="t"><b>HDFC FD</b><small>Payment due · 5 Jan 2027</small></div><span class="priv">•••••</span><span class="ic">›</span></div>
+   <p class="note">Spoken label: “HDFC FD, Payment due, 5 Jan 2027, Hidden amount”.</p>
+  </div></div></div>
+ <div><p class="cap">Overview card</p><div class="phone"><div class="ov">
+  <div class="stub"></div>
+  <div class="card"><span class="ic">▣</span><div class="t"><b>Upcoming</b><small>Next: payment from HDFC FD due 5 Jan 2027</small></div><span class="ic">›</span></div>
+  <div class="stub"></div>
+ </div></div></div>
+</div>

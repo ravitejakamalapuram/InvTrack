@@ -6,7 +6,7 @@ enum UpcomingEventKind {
   /// An open investment reaches its maturity date.
   maturity,
 
-  /// A future-dated INCOME or RETURN payment is due. It is saved but does not
+  /// A future-dated INCOME or RETURN payment is still to come. It is saved but does not
   /// count in any metric until its day (see `SettledCashFlows`).
   payout,
 }
@@ -42,7 +42,8 @@ class UpcomingEvent {
 /// and cash flows. Pure and UI-free so other surfaces (a home-screen widget)
 /// can reuse it: [next] is the earliest upcoming event.
 class UpcomingEvents {
-  /// Maturities and payouts dated today or later, earliest first.
+  /// Maturities dated today or later and payouts dated after today, earliest
+  /// first.
   final List<UpcomingEvent> upcoming;
 
   /// Maturities already past for investments still open: the user may want to
@@ -97,8 +98,9 @@ class UpcomingEvents {
         continue;
       }
       if (!live.containsKey(flow.investmentId)) continue;
-      // Due today or later; a payout dated today is still shown as due.
-      if (_dateOnly(flow.date).isBefore(day)) continue;
+      // Strictly after today: a flow dated today already counts in the
+      // returns (SettledCashFlows), so it is not "still to come".
+      if (!_dateOnly(flow.date).isAfter(day)) continue;
       upcoming.add(
         UpcomingEvent(
           id: flow.id,
@@ -122,7 +124,10 @@ class UpcomingEvents {
       final byKind = b.kind.index.compareTo(a.kind.index);
       return byKind != 0 ? byKind : a.id.compareTo(b.id);
     });
-    matured.sort((a, b) => b.date.compareTo(a.date));
+    matured.sort((a, b) {
+      final byDate = b.date.compareTo(a.date);
+      return byDate != 0 ? byDate : a.id.compareTo(b.id);
+    });
     return UpcomingEvents(upcoming: bounded, matured: matured);
   }
 

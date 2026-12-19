@@ -1,4 +1,5 @@
 import 'package:inv_tracker/core/utils/currency_utils.dart';
+import 'package:inv_tracker/features/investment/domain/entities/handover_details.dart';
 import 'package:inv_tracker/features/investment/domain/entities/investment_entity.dart';
 import 'package:inv_tracker/features/investment/domain/entities/metal.dart';
 
@@ -35,6 +36,9 @@ Map<String, dynamic> investmentToBackupJson(InvestmentEntity inv) => {
   if (inv.compoundingFrequency != null)
     'compoundingFrequency': inv.compoundingFrequency!.name,
   if (inv.metal != null) 'metal': inv.metal!.name,
+  if (inv.handover != null)
+    for (final e in inv.handover!.toFirestore().entries)
+      if (e.value != null) e.key: e.value,
 };
 
 T? _enumNamed<T extends Enum>(List<T> values, Object? name) {
@@ -104,5 +108,6 @@ InvestmentEntity? investmentFromBackupJson(Object? row) {
       row['compoundingFrequency'],
     ),
     metal: type == InvestmentType.gold ? Metal.tryParse(row['metal']) : null,
+    handover: HandoverDetails.fromMap(row),
   );
 }
