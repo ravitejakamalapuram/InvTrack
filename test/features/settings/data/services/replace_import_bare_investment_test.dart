@@ -2,6 +2,9 @@
 // A Replace import (and so a restore of a previous version) must bring it back
 // from investments.json instead of dropping it and still reporting success.
 import 'package:flutter_test/flutter_test.dart';
+import 'package:inv_tracker/features/investment/domain/entities/handover_details.dart';
+import 'package:inv_tracker/features/investment/domain/entities/investment_entity.dart';
+import 'package:inv_tracker/features/investment/domain/repositories/valuation_repository.dart';
 import 'package:inv_tracker/core/performance/performance_service.dart';
 import 'package:inv_tracker/features/investment/data/services/document_storage_service.dart';
 import 'package:inv_tracker/features/investment/domain/repositories/document_repository.dart';
@@ -82,6 +85,48 @@ void main() {
     final restored = (await repo.getAllInvestments()).single;
     expect(restored.name, 'Plot in Pune');
     expect(repo.cashFlows, isEmpty);
+  });
+
+  // #1298: an investment with values but no cash flows was rebuilt from its
+  // valuation rows alone, so its platform, rate, notes and handover details
+  // were lost on restore.
+  test('restore keeps the details of an investment that has values and no '
+      'cash flows', () async {
+    final saved = testInvestment('val', type: InvestmentType.fixedDeposit)
+        .copyWith(
+          name: 'Bank FD',
+          platform: 'HDFC',
+          expectedRate: 7.1,
+          notes: 'Renew in March',
+          autoRenewal: true,
+          handover: const HandoverDetails(nominee: 'Asha'),
+        );
+    repo.seed(investments: [saved]);
+    final snapshot = testSnapshot(
+      'aaaaaaaaaaaaaaaaaaaaaaaa',
+      investmentId: 'val',
+      amount: 50000,
+      date: DateTime(2026, 3, 1),
+    );
+    await valuations.save(snapshot, mirror: CompatMirror.of('val', snapshot));
+    final bytes = (await exportService.exportAsZipBytes()).bytes;
+    repo.reset();
+    valuations.docs.clear();
+
+    final result = await importService.importFromZip(
+      bytes,
+      ImportStrategy.replace,
+      baseCurrency: 'INR',
+    );
+
+    expect(result.errors, isEmpty);
+    final back = (await repo.getAllInvestments()).single;
+    expect(back.platform, 'HDFC');
+    expect(back.expectedRate, 7.1);
+    expect(back.notes, 'Renew in March');
+    expect(back.autoRenewal, isTrue);
+    expect(back.handover?.nominee, 'Asha');
+    expect(back.currentValue, 50000);
   });
 
   // #1299: the export leaves out the Recently Deleted bin, so a Replace import
