@@ -1,6 +1,7 @@
 # Create a "production" environment (Settings > Environments) with required reviewers to gate it.
 # Also limit that environment's deployment branches to main: this file and the guard come from the dispatched ref.
-# Staged rollout: auto-release starts at 5%; after 48 h run `rollout` 0.2 or `complete` (see the guard job).
+# Releases currently go straight to 100% (owner decision 2026-12-19, until 250 live users) and the guard is off; with the
+# repository variable STAGED_ROLLOUT="true" and a 0.05 rollout_fraction, auto-release starts at 5% and after 48 h you run `rollout` 0.2 or `complete`.
 name: promote
 # The guard reads this title back from earlier runs to find when a partial production rollout began.
 run-name: promote action=${{ inputs.action }} to=${{ inputs.to_track }} fraction=${{ inputs.user_fraction }}
@@ -51,8 +52,13 @@ jobs:
         with:
           persist-credentials: false
       - uses: dart-lang/setup-dart@6afc89df92d6eb3834022f73cd65adc8cdfcb92d # v1.8.1
+      # Owner decision 2026-12-19: until there are at least 250 live users, releases go straight to 100%, so
+      # the soak and crash-free checks are skipped (the promote job then gets empty values for them). Set the
+      # repository variable STAGED_ROLLOUT to "true" to bring them back together with a 0.05 rollout_fraction
+      # in auto-release.yml.
       - name: Check rollout soak time
         id: guard
+        if: ${{ vars.STAGED_ROLLOUT == 'true' }}
         env:
           GH_TOKEN: ${{ github.token }}
           ACTION: ${{ inputs.action }}
