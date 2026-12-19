@@ -3,18 +3,35 @@ package com.invtracker.inv_tracker
 import io.flutter.embedding.android.FlutterFragmentActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
+import android.content.Intent
 import android.os.SystemClock
+import androidx.core.content.FileProvider
+import java.io.File
 import android.view.WindowManager
 
 // FlutterFragmentActivity is required for local_auth biometric dialogs to work
 class MainActivity : FlutterFragmentActivity() {
     private val CHANNEL = "com.invtracker/security"
+    private val SHARE_CHANNEL = "com.invtracker/share"
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
 
         // Screenshot restriction disabled by default globally - users can take screenshots generally.
         // We enable FLAG_SECURE dynamically for sensitive screens via MethodChannel.
+
+        // Opens WhatsApp itself with a picture and a caption; false when it is
+        // not installed, so Dart falls back to the system share sheet.
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, SHARE_CHANNEL).setMethodCallHandler { call, result ->
+            when (call.method) {
+                "shareImageToWhatsApp" -> {
+                    val path = call.argument<String>("path")
+                    val text = call.argument<String>("text") ?: ""
+                    result.success(path != null && shareImageToWhatsApp(path, text))
+                }
+                else -> result.notImplemented()
+            }
+        }
 
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, CHANNEL).setMethodCallHandler { call, result ->
             when (call.method) {
@@ -34,5 +51,20 @@ class MainActivity : FlutterFragmentActivity() {
                 else -> result.notImplemented()
             }
         }
+    }
+
+    private fun shareImageToWhatsApp(path: String, text: String): Boolean = try {
+        val uri = FileProvider.getUriForFile(this, "$packageName.fileprovider", File(path))
+        val intent = Intent(Intent.ACTION_SEND).apply {
+            type = "image/png"
+            putExtra(Intent.EXTRA_STREAM, uri)
+            putExtra(Intent.EXTRA_TEXT, text)
+            setPackage("com.whatsapp")
+            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        }
+        startActivity(intent)
+        true
+    } catch (e: Exception) {
+        false
     }
 }

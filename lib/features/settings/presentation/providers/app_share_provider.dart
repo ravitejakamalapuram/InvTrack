@@ -2,17 +2,21 @@
 /// place each action opens something (Settings rows and the Share sheet).
 library;
 
+import 'dart:typed_data';
+import 'dart:ui' as ui;
+
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:inv_tracker/core/analytics/analytics_service.dart';
 import 'package:inv_tracker/core/growth/app_share_links.dart';
 import 'package:inv_tracker/core/growth/app_share_message.dart';
+import 'package:inv_tracker/core/growth/share_image_sender.dart' as sender;
 import 'package:inv_tracker/core/providers/privacy_mode_provider.dart';
 import 'package:inv_tracker/features/investment/presentation/providers/multi_currency_providers.dart';
 import 'package:inv_tracker/features/investment/presentation/utils/return_display.dart';
 import 'package:inv_tracker/features/settings/presentation/providers/sample_data_provider.dart';
 import 'package:inv_tracker/l10n/generated/app_localizations.dart';
-import 'package:share_plus/share_plus.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 /// Wraps a URL launcher so a thrown failure counts as "not opened".
@@ -34,11 +38,36 @@ final appShareLauncherProvider = Provider<Future<bool> Function(Uri)>(
   ),
 );
 
-/// Opens the system share sheet with a text; tests replace it.
-final systemShareProvider = Provider<Future<void> Function(String)>(
-  (ref) =>
-      (text) => SharePlus.instance.share(ShareParams(text: text)),
-);
+/// Opens the system share sheet with a text and, when given, the picture;
+/// tests replace it.
+final systemShareProvider =
+    Provider<Future<void> Function(String, {Uint8List? png})>(
+      (ref) => sender.shareViaSystemSheet,
+    );
+
+/// Opens WhatsApp with the picture and a caption. False when WhatsApp is not
+/// there; tests replace it.
+final whatsAppImageShareProvider =
+    Provider<Future<bool> Function(Uint8List, String)>(
+      (ref) => sender.shareImageToWhatsApp,
+    );
+
+/// Draws the share card to PNG bytes (null when it cannot be drawn, so the
+/// text is sent). Tests replace it: real image capture does not finish under
+/// the widget-test clock.
+final shareCardRendererProvider =
+    Provider<Future<Uint8List?> Function(RenderRepaintBoundary)>(
+      (ref) => (boundary) async {
+        try {
+          final image = await boundary.toImage(pixelRatio: 3);
+          final bytes = await image.toByteData(format: ui.ImageByteFormat.png);
+          image.dispose();
+          return bytes?.buffer.asUint8List();
+        } catch (_) {
+          return null;
+        }
+      },
+    );
 
 /// The portfolio XIRR the user may add to a share, or null when none may be
 /// shared: privacy mode (the hero card hides it too), sample data, stats not
@@ -58,7 +87,7 @@ final shareableXirrProvider = Provider<ReturnDisplay?>((ref) {
   return AppShareMessage.canShareXirr(display) ? display : null;
 });
 
-/// Shares InvTrack through [channel]. Returns whether something opened; the
+/// Shares InvTrack through [channel], with [png] (the card) when given. Returns whether something opened; the
 /// caller tells the user when not. WhatsApp not installed falls back to the
 /// system share sheet, and the event and the link then both say so.
 Future<bool> shareInvTrack(
@@ -66,6 +95,7 @@ Future<bool> shareInvTrack(
   WidgetRef ref, {
   required ShareChannel channel,
   required bool includeXirr,
+  Uint8List? png,
 }) async {
   final l10n = AppLocalizations.of(context);
   // Everything is read from ref before the first await: the sheet may be
@@ -73,6 +103,7 @@ Future<bool> shareInvTrack(
   final analytics = ref.read(analyticsServiceProvider);
   final launch = ref.read(appShareLauncherProvider);
   final systemShare = ref.read(systemShareProvider);
+  final whatsAppImage = ref.read(whatsAppImageShareProvider);
   // The figure is read now, never carried over from when the sheet opened.
   final xirr = includeXirr ? ref.read(shareableXirrProvider) : null;
 
@@ -87,6 +118,11 @@ Future<bool> shareInvTrack(
         channel: ShareChannel.whatsapp,
         xirr: xirr,
       );
+      // The picture goes first; text-only WhatsApp is the fallback.
+      if (png != null && await whatsAppImage(png, text)) {
+        await log(ShareChannel.whatsapp);
+        return true;
+      }
       if (await launch(AppShareLinks.whatsAppShare(text))) {
         await log(ShareChannel.whatsapp);
         return true;
@@ -97,7 +133,7 @@ Future<bool> shareInvTrack(
       channel: ShareChannel.shareSheet,
       xirr: xirr,
     );
-    await systemShare(text);
+    await systemShare(text, png: png);
     await log(ShareChannel.shareSheet);
     return true;
   } catch (_) {

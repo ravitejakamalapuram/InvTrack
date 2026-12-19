@@ -7118,6 +7118,11 @@
     }
   },
 
+  "shareCardFooter": "Free on Google Play",
+  "@shareCardFooter": {
+    "description": "Footer of the picture shared with a friend (Share InvTrack)"
+  },
+
   "shareIncludeXirr": "Include my XIRR",
   "@shareIncludeXirr": {
     "description": "Switch on the Share sheet; off by default"
