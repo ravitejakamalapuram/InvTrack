@@ -21,6 +21,7 @@ import 'package:inv_tracker/features/fire_number/presentation/screens/fire_dashb
 import 'package:inv_tracker/features/fire_number/presentation/screens/fire_setup_screen.dart';
 import 'package:inv_tracker/features/fire_number/presentation/screens/fire_settings_screen.dart';
 import 'package:inv_tracker/features/portfolio_health/presentation/screens/portfolio_health_details_screen.dart';
+import 'package:inv_tracker/features/exposure/presentation/screens/held_with_screen.dart';
 import 'package:inv_tracker/features/upcoming/presentation/screens/upcoming_screen.dart';
 import 'package:inv_tracker/features/digest/domain/monthly_digest.dart';
 import 'package:inv_tracker/features/digest/presentation/screens/monthly_recap_screen.dart';
@@ -271,6 +272,12 @@ final routerProvider = Provider<GoRouter>((ref) {
         path: '/recaps',
         name: AnalyticsScreens.pastSummaries,
         builder: (context, state) => const PastSummariesScreen(),
+      ),
+      // Money by bank or platform, with the deposit-insurance check
+      GoRoute(
+        path: '/held-with',
+        name: AnalyticsScreens.heldWith,
+        builder: (context, state) => const HeldWithScreen(),
       ),
       // Investments deleted in the last 30 days, opened from Data and Account
       GoRoute(

@@ -20,6 +20,7 @@ class AnalyticsScreens {
   static const String fire = 'fire';
   static const String fireSetup = 'fire_setup';
   static const String fireSettings = 'fire_settings';
+  static const String heldWith = 'held_with';
   static const String portfolioHealth = 'portfolio_health';
   static const String monthlyRecap = 'monthly_recap';
   static const String pastSummaries = 'past_summaries';

@@ -30,6 +30,7 @@ import 'package:inv_tracker/features/tips/presentation/widgets/tips_bell_button.
 import 'package:inv_tracker/features/overview/presentation/widgets/portfolio_value_history_card.dart';
 import 'package:inv_tracker/features/overview/presentation/widgets/hero_card.dart';
 import 'package:inv_tracker/features/portfolio_health/presentation/widgets/portfolio_health_dashboard_card.dart';
+import 'package:inv_tracker/features/exposure/presentation/widgets/held_with_card.dart';
 import 'package:inv_tracker/features/overview/presentation/widgets/overview_analytics.dart';
 import 'package:inv_tracker/features/overview/presentation/widgets/overview_all_archived_card.dart';
 import 'package:inv_tracker/features/overview/presentation/widgets/overview_empty_state.dart';
@@ -286,6 +287,10 @@ class _OverviewScreenState extends ConsumerState<OverviewScreen> {
         const PortfolioHealthDashboardCard(),
 
         SizedBox(height: AppSpacing.xl),
+
+        // Money by bank or platform; warns when deposits at one bank are
+        // above the deposit-insurance cover (hidden with no platform entered)
+        const HeldWithCard(),
 
         // Goals Summary Card
         const GoalsDashboardCard(),
