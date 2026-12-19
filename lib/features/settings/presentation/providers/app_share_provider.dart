@@ -164,3 +164,32 @@ Future<bool> rateInvTrack(BuildContext context, WidgetRef ref) async {
   }
   return opened;
 }
+
+/// Sends a rendered card picture through WhatsApp or the system share sheet.
+/// [caption] carries the link tagged for the card, so it is the same either
+/// way. [log] gets the channel that really opened (`whatsapp` or
+/// `share_sheet`). Returns whether something opened. Without a drawn picture
+/// the text alone goes to the share sheet.
+Future<bool> shareCardPicture(
+  WidgetRef ref, {
+  required RenderRepaintBoundary? boundary,
+  required bool whatsApp,
+  required String caption,
+  required Future<void> Function(String channel) log,
+}) async {
+  final render = ref.read(shareCardRendererProvider);
+  final whatsAppImage = ref.read(whatsAppImageShareProvider);
+  final systemShare = ref.read(systemShareProvider);
+  try {
+    final png = boundary == null ? null : await render(boundary);
+    if (whatsApp && png != null && await whatsAppImage(png, caption)) {
+      await log(ShareChannel.whatsapp.medium);
+      return true;
+    }
+    await systemShare(caption, png: png);
+    await log(ShareChannel.shareSheet.medium);
+    return true;
+  } catch (_) {
+    return false;
+  }
+}

@@ -130,6 +130,7 @@ class AnalyticsEvents {
   static const String telegramInviteDismissed = 'telegram_invite_dismissed';
   static const String shareAppTapped = 'share_app_tapped';
   static const String rateAppTapped = 'rate_app_tapped';
+  static const String goalShared = 'goal_shared';
   static const String dailyTipShown = 'daily_tip_shown';
   static const String dailyTipDismissed = 'daily_tip_dismissed';
 
@@ -602,6 +603,17 @@ class AnalyticsService {
   }) => logEvent(
     name: AnalyticsEvents.shareAppTapped,
     parameters: {'channel': channel, 'include_xirr': includeXirr ? 1 : 0},
+  );
+
+  /// Log that a goal milestone card was handed to WhatsApp or the share
+  /// sheet. [milestone] is the percentage level (25..100); the goal's id,
+  /// name and amounts are never sent.
+  Future<void> logGoalShared({
+    required String channel,
+    required int milestone,
+  }) => logEvent(
+    name: AnalyticsEvents.goalShared,
+    parameters: {'channel': channel, 'milestone': milestone},
   );
 
   /// Log a tap on Rate InvTrack.

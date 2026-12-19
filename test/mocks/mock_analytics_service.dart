@@ -152,6 +152,15 @@ class FakeAnalyticsService implements AnalyticsService {
   );
 
   @override
+  Future<void> logGoalShared({
+    required String channel,
+    required int milestone,
+  }) => logEvent(
+    name: AnalyticsEvents.goalShared,
+    parameters: {'channel': channel, 'milestone': milestone},
+  );
+
+  @override
   Future<void> logRateAppTapped() =>
       logEvent(name: AnalyticsEvents.rateAppTapped);
 

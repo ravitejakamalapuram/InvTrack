@@ -13,6 +13,7 @@ import 'package:inv_tracker/core/logging/logger_service.dart';
 import 'package:inv_tracker/core/theme/app_spacing.dart';
 import 'package:inv_tracker/features/digest/domain/digest_share.dart';
 import 'package:inv_tracker/features/digest/presentation/widgets/digest_share_card.dart';
+import 'package:inv_tracker/features/settings/presentation/providers/app_share_provider.dart';
 import 'package:inv_tracker/l10n/generated/app_localizations.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:share_plus/share_plus.dart';
@@ -85,15 +86,39 @@ class _DigestShareSheetState extends ConsumerState<DigestShareSheet> {
   final _boundaryKey = GlobalKey();
   bool _busy = false;
 
-  Future<void> _share() async {
+  /// Sends the card straight to WhatsApp (the share sheet when it cannot).
+  Future<void> _shareWhatsApp() async {
     final l10n = AppLocalizations.of(context);
     final messenger = ScaffoldMessenger.of(context);
+    final analytics = ref.read(analyticsServiceProvider);
+    final boundary = _boundaryKey.currentContext?.findRenderObject();
+    final caption = _caption(l10n);
+    setState(() => _busy = true);
+    final opened = await shareCardPicture(
+      ref,
+      boundary: boundary is RenderRepaintBoundary ? boundary : null,
+      whatsApp: true,
+      caption: caption,
+      log: (_) => analytics.logMonthlyRecapShared(),
+    );
+    if (!opened) {
+      messenger.showSnackBar(SnackBar(content: Text(l10n.digestShareFailed)));
+    }
+    if (mounted) setState(() => _busy = false);
+  }
+
+  String _caption(AppLocalizations l10n) {
     final locale = Localizations.localeOf(context).toString();
     final monthName = DateFormat.MMMM(locale).format(widget.share.month.start);
     // The tagged Play link, so a friend who sees the card can install.
-    final caption =
-        '${l10n.digestShareCaption(monthName, digestShareHeadline(l10n, widget.share, locale))}\n'
+    return '${l10n.digestShareCaption(monthName, digestShareHeadline(l10n, widget.share, locale))}\n'
         '${AppShareLinks.playListing(ShareChannel.monthlyRecap)}';
+  }
+
+  Future<void> _share() async {
+    final l10n = AppLocalizations.of(context);
+    final messenger = ScaffoldMessenger.of(context);
+    final caption = _caption(l10n);
     final analytics = ref.read(analyticsServiceProvider);
     setState(() => _busy = true);
     try {
@@ -136,6 +161,15 @@ class _DigestShareSheetState extends ConsumerState<DigestShareSheet> {
             SizedBox(
               width: double.infinity,
               child: FilledButton.icon(
+                onPressed: _busy ? null : _shareWhatsApp,
+                icon: const Icon(Icons.chat),
+                label: Text(l10n.shareOnWhatsApp),
+              ),
+            ),
+            const SizedBox(height: AppSpacing.sm),
+            SizedBox(
+              width: double.infinity,
+              child: OutlinedButton.icon(
                 onPressed: _busy ? null : _share,
                 icon: const Icon(Icons.ios_share_rounded),
                 label: Text(l10n.share),

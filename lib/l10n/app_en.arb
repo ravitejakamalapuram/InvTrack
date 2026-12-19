@@ -7118,6 +7118,24 @@
     }
   },
 
+  "goalShareButton": "Share my progress",
+  "@goalShareButton": {"description": "Button on Goal details that opens the milestone share sheet"},
+
+  "goalShareTitle": "Share your progress",
+  "@goalShareTitle": {"description": "Title of the goal milestone share sheet"},
+
+  "goalShareCardLine": "{percent}% of a goal reached",
+  "@goalShareCardLine": {
+    "description": "Line on the goal milestone picture; never names the goal",
+    "placeholders": {"percent": {"type": "int", "example": "50"}}
+  },
+
+  "goalShareCaption": "I reached {percent}% of a goal in InvTrack.",
+  "@goalShareCaption": {
+    "description": "Text shared with the goal milestone picture; the Play link follows it",
+    "placeholders": {"percent": {"type": "int", "example": "50"}}
+  },
+
   "shareCardFooter": "Free on Google Play",
   "@shareCardFooter": {
     "description": "Footer of the picture shared with a friend (Share InvTrack)"

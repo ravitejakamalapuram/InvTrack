@@ -9,7 +9,8 @@ const invTrackPlayPackage = 'com.invtracker.inv_tracker';
 enum ShareChannel {
   whatsapp('whatsapp'),
   shareSheet('share_sheet'),
-  monthlyRecap('monthly_recap');
+  monthlyRecap('monthly_recap'),
+  goalShare('goal_share');
 
   const ShareChannel(this.medium);
   final String medium;

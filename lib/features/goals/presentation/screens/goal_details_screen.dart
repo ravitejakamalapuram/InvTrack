@@ -19,6 +19,7 @@ import 'package:inv_tracker/features/goals/presentation/providers/goal_progress_
 import 'package:inv_tracker/features/goals/presentation/providers/goals_provider.dart';
 import 'package:inv_tracker/features/goals/presentation/screens/create_goal_screen.dart';
 import 'package:inv_tracker/features/goals/presentation/widgets/goal_progress_ring.dart';
+import 'package:inv_tracker/features/goals/presentation/widgets/goal_share_sheet.dart';
 import 'package:inv_tracker/features/goals/presentation/widgets/shared_goals_chip.dart';
 import 'package:inv_tracker/l10n/generated/app_localizations.dart';
 
@@ -162,7 +163,7 @@ class GoalDetailsScreen extends ConsumerWidget {
                 SizedBox(height: AppSpacing.lg),
                 _buildMilestonesSection(context, progress, isDark),
                 SizedBox(height: AppSpacing.lg),
-                _buildActionsSection(context, ref, goal, isDark),
+                _buildActionsSection(context, ref, goal, progress, isDark),
                 SizedBox(height: AppSpacing.xl),
               ]),
             ),
@@ -683,12 +684,28 @@ class GoalDetailsScreen extends ConsumerWidget {
     BuildContext context,
     WidgetRef ref,
     GoalEntity goal,
+    GoalProgress? progress,
     bool isDark,
   ) {
     final l10n = AppLocalizations.of(context);
+    final shareMilestone = goal.isArchived
+        ? null
+        : shareableGoalMilestone(progress);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
+        if (shareMilestone != null) ...[
+          FilledButton.icon(
+            onPressed: () =>
+                showGoalShareSheet(context, milestone: shareMilestone),
+            icon: const Icon(Icons.ios_share_rounded),
+            label: Text(l10n.goalShareButton),
+            style: FilledButton.styleFrom(
+              padding: EdgeInsets.symmetric(vertical: AppSpacing.md),
+            ),
+          ),
+          SizedBox(height: AppSpacing.sm),
+        ],
         OutlinedButton.icon(
           onPressed: () => _navigateToEdit(context, goal),
           icon: const Icon(Icons.edit_rounded),
