@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:inv_tracker/core/analytics/analytics_service.dart';
 import 'package:inv_tracker/core/calculations/period_inflows.dart';
+import 'package:inv_tracker/core/growth/app_share_links.dart';
 import 'package:inv_tracker/core/providers/privacy_mode_provider.dart';
 import 'package:inv_tracker/core/utils/currency_utils.dart';
 import 'package:inv_tracker/features/digest/domain/digest_share.dart';
@@ -15,6 +16,7 @@ import 'package:inv_tracker/features/digest/presentation/screens/monthly_recap_s
 import 'package:inv_tracker/features/digest/presentation/widgets/digest_share_card.dart';
 import 'package:inv_tracker/features/digest/presentation/widgets/digest_share_sheet.dart';
 import 'package:inv_tracker/features/investment/domain/entities/investment_entity.dart';
+import 'package:inv_tracker/features/settings/presentation/providers/app_share_provider.dart';
 import 'package:inv_tracker/l10n/generated/app_localizations.dart';
 
 import '../../helpers/inter_font.dart';
@@ -130,6 +132,36 @@ void main() {
     expect(find.byTooltip('Share this month'), findsNothing);
   });
 
+  testWidgets('Share on WhatsApp sends the card with the tagged link', (
+    tester,
+  ) async {
+    final share = DigestShare.from(_digest())!;
+    final analytics = FakeAnalyticsService();
+    final png = Uint8List.fromList([1, 2, 3]);
+    final sent = <String>[];
+    await tester.pumpWidget(
+      _app(
+        overrides: [
+          analyticsServiceProvider.overrideWithValue(analytics),
+          shareCardRendererProvider.overrideWithValue((_) async => png),
+          whatsAppImageShareProvider.overrideWithValue((bytes, text) async {
+            expect(bytes, png);
+            sent.add(text);
+            return true;
+          }),
+        ],
+        Scaffold(body: DigestShareSheet(share: share)),
+      ),
+    );
+    await tester.tap(find.text('Share on WhatsApp'));
+    await tester.pumpAndSettle();
+    expect(sent.single, startsWith('My October on InvTrack: Payouts up 12%'));
+    expect(sent.single, contains('utm_medium%3Dmonthly_recap'));
+    expect(analytics.loggedEvents.map((e) => e.name), [
+      'monthly_recap_shared',
+    ]);
+  });
+
   testWidgets('Share renders the card to a PNG and hands it over', (
     tester,
   ) async {
@@ -162,7 +194,11 @@ void main() {
     expect(analytics.loggedEvents.map((e) => (e.name, e.parameters)), [
       ('monthly_recap_shared', null),
     ]);
-    expect(captionSent, 'My October on InvTrack: Payouts up 12%');
+    expect(
+      captionSent,
+      'My October on InvTrack: Payouts up 12%\n'
+      '${AppShareLinks.playListing(ShareChannel.monthlyRecap)}',
+    );
   });
 
   testWidgets('the card survives a huge text scale and has a semantics label', (

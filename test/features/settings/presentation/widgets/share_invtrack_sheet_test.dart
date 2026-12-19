@@ -1,4 +1,6 @@
 // Rate and Share InvTrack: the sheet, the launchers and the privacy rules.
+import 'dart:typed_data';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -8,6 +10,7 @@ import 'package:inv_tracker/core/providers/shared_preferences_provider.dart';
 import 'package:inv_tracker/features/investment/domain/entities/investment_stats.dart';
 import 'package:inv_tracker/features/investment/presentation/utils/return_display.dart';
 import 'package:inv_tracker/features/settings/presentation/providers/app_share_provider.dart';
+import 'package:inv_tracker/features/settings/presentation/widgets/app_share_card.dart';
 import 'package:inv_tracker/features/settings/presentation/screens/settings_screen.dart';
 import 'package:inv_tracker/features/settings/presentation/widgets/share_invtrack_sheet.dart';
 import 'package:inv_tracker/l10n/generated/app_localizations.dart';
@@ -46,6 +49,8 @@ class _Harness {
   bool shareSheetThrows = false;
   final launched = <Uri>[];
   final systemShared = <String>[];
+  final systemSharedPng = <Uint8List?>[];
+  final whatsAppImages = <({Uint8List png, String text})>[];
   final analytics = FakeAnalyticsService();
 }
 
@@ -56,6 +61,9 @@ Future<_Harness> _pump(
   bool whatsappInstalled = true,
   bool playInstalled = true,
   bool launcherThrows = false,
+  // The card picture; null mimics a card that could not be drawn.
+  Uint8List? cardPng,
+  bool whatsAppImageWorks = true,
 }) async {
   SharedPreferences.setMockInitialValues({
     if (privacy) 'privacy_mode_enabled': true,
@@ -82,9 +90,16 @@ Future<_Harness> _pump(
           return true;
         }),
       ),
-      systemShareProvider.overrideWithValue((text) async {
+      shareCardRendererProvider.overrideWithValue((_) async => cardPng),
+      whatsAppImageShareProvider.overrideWithValue((png, text) async {
+        if (!whatsAppImageWorks) return false;
+        h.whatsAppImages.add((png: png, text: text));
+        return true;
+      }),
+      systemShareProvider.overrideWithValue((text, {png}) async {
         if (h.shareSheetThrows) throw Exception('no share sheet');
         h.systemShared.add(text);
+        h.systemSharedPng.add(png);
       }),
     ],
   );
@@ -221,15 +236,62 @@ void main() {
     );
   });
 
-  testWidgets('the preview shows the exact text, XIRR line included', (
+  testWidgets('the preview is the picture, with the XIRR only once ticked', (
     tester,
   ) async {
     await _pump(tester, xirr: _display);
     await _openSheet(tester);
-    expect(find.textContaining('My XIRR'), findsNothing);
+    expect(find.byType(AppShareCard), findsOneWidget);
+    expect(find.text('+9.4%'), findsNothing);
     await tester.tap(find.byType(SwitchListTile));
     await tester.pump();
-    expect(find.textContaining('My XIRR: +9.4%'), findsOneWidget);
+    expect(find.text('+9.4%'), findsOneWidget);
+  });
+
+  testWidgets('WhatsApp sends the picture with the tagged text as caption', (
+    tester,
+  ) async {
+    final png = Uint8List.fromList([1, 2, 3]);
+    final h = await _pump(tester, xirr: null, cardPng: png);
+    await _openSheet(tester);
+    await tester.tap(find.text('Share on WhatsApp'));
+    await tester.pumpAndSettle();
+
+    expect(h.whatsAppImages.single.png, png);
+    expect(_referrer(h.whatsAppImages.single.text)['utm_medium'], 'whatsapp');
+    expect(h.launched, isEmpty);
+    expect(h.systemShared, isEmpty);
+    expect(h.analytics.loggedEvents.single.parameters!['channel'], 'whatsapp');
+  });
+
+  testWidgets('WhatsApp image failing falls back to the text link', (
+    tester,
+  ) async {
+    final h = await _pump(
+      tester,
+      xirr: null,
+      cardPng: Uint8List.fromList([1]),
+      whatsAppImageWorks: false,
+    );
+    await _openSheet(tester);
+    await tester.tap(find.text('Share on WhatsApp'));
+    await tester.pumpAndSettle();
+
+    expect(h.launched.single.scheme, 'whatsapp');
+    expect(h.systemShared, isEmpty);
+  });
+
+  testWidgets('More apps sends the picture through the system sheet', (
+    tester,
+  ) async {
+    final png = Uint8List.fromList([9, 9]);
+    final h = await _pump(tester, xirr: null, cardPng: png);
+    await _openSheet(tester);
+    await tester.tap(find.text('More apps'));
+    await tester.pumpAndSettle();
+
+    expect(h.systemSharedPng.single, png);
+    expect(_referrer(h.systemShared.single)['utm_medium'], 'share_sheet');
   });
 
   testWidgets('privacy turning on mid-sheet drops the figure and resets the '

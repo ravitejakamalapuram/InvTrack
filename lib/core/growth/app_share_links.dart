@@ -8,7 +8,9 @@ const invTrackPlayPackage = 'com.invtracker.inv_tracker';
 /// Where a shared link was sent from. The value is the `utm_medium`.
 enum ShareChannel {
   whatsapp('whatsapp'),
-  shareSheet('share_sheet');
+  shareSheet('share_sheet'),
+  monthlyRecap('monthly_recap'),
+  goalShare('goal_share');
 
   const ShareChannel(this.medium);
   final String medium;

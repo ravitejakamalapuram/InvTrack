@@ -112,6 +112,12 @@ class FakeAnalyticsService implements AnalyticsService {
   });
 
   @override
+  Future<void> logGoalShared({
+    required String channel,
+    required int milestone,
+  }) async => _log('goal_shared', {'channel': channel, 'milestone': milestone});
+
+  @override
   Future<void> logRateAppTapped() async => _log('rate_app_tapped', {});
 
   @override
