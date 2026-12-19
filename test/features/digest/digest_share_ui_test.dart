@@ -2,6 +2,7 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
+import 'package:inv_tracker/core/growth/app_share_links.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:inv_tracker/core/analytics/analytics_service.dart';
@@ -162,7 +163,11 @@ void main() {
     expect(analytics.loggedEvents.map((e) => (e.name, e.parameters)), [
       ('monthly_recap_shared', null),
     ]);
-    expect(captionSent, 'My October on InvTrack: Payouts up 12%');
+    expect(
+      captionSent,
+      'My October on InvTrack: Payouts up 12%\n'
+      '${AppShareLinks.playListing(ShareChannel.monthlyRecap)}',
+    );
   });
 
   testWidgets('the card survives a huge text scale and has a semantics label', (

@@ -8,6 +8,7 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 import 'package:inv_tracker/core/analytics/analytics_service.dart';
+import 'package:inv_tracker/core/growth/app_share_links.dart';
 import 'package:inv_tracker/core/logging/logger_service.dart';
 import 'package:inv_tracker/core/theme/app_spacing.dart';
 import 'package:inv_tracker/features/digest/domain/digest_share.dart';
@@ -89,10 +90,10 @@ class _DigestShareSheetState extends ConsumerState<DigestShareSheet> {
     final messenger = ScaffoldMessenger.of(context);
     final locale = Localizations.localeOf(context).toString();
     final monthName = DateFormat.MMMM(locale).format(widget.share.month.start);
-    final caption = l10n.digestShareCaption(
-      monthName,
-      digestShareHeadline(l10n, widget.share, locale),
-    );
+    // The tagged Play link, so a friend who sees the card can install.
+    final caption =
+        '${l10n.digestShareCaption(monthName, digestShareHeadline(l10n, widget.share, locale))}\n'
+        '${AppShareLinks.playListing(ShareChannel.monthlyRecap)}';
     final analytics = ref.read(analyticsServiceProvider);
     setState(() => _busy = true);
     try {
