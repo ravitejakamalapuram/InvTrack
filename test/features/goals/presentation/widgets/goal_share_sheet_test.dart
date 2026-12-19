@@ -23,8 +23,11 @@ _pump(WidgetTester tester, {bool whatsAppWorks = true, Uint8List? png}) async {
       overrides: [
         analyticsServiceProvider.overrideWithValue(analytics),
         shareCardRendererProvider.overrideWithValue((_) async => png),
-        whatsAppImageShareProvider.overrideWithValue((_, text) async {
-          if (whatsAppWorks) whatsApp.add(text);
+        whatsAppImageShareProvider.overrideWithValue((bytes, text) async {
+          if (whatsAppWorks) {
+            expect(bytes, isNotEmpty);
+            whatsApp.add(text);
+          }
           return whatsAppWorks;
         }),
         systemShareProvider.overrideWithValue((text, {png}) async {

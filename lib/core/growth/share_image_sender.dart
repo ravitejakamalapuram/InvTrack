@@ -11,7 +11,8 @@ import 'package:share_plus/share_plus.dart';
 
 const _channel = MethodChannel('com.invtracker/share');
 
-/// Writes [png] to a temp file for the receiving app and removes it later.
+/// Writes [png] to a temp file (own name per share, so one share's cleanup
+/// never removes another's) for the receiving app and removes it later.
 /// Android's receiver may still be reading when the call returns, so it is
 /// deleted after a delay there.
 Future<T> _withTempImage<T>(
@@ -19,7 +20,9 @@ Future<T> _withTempImage<T>(
   Future<T> Function(File file) use,
 ) async {
   final dir = await getTemporaryDirectory();
-  final file = File('${dir.path}/invtrack_share.png');
+  final file = File(
+    '${dir.path}/invtrack_share_${DateTime.now().microsecondsSinceEpoch}.png',
+  );
   await file.writeAsBytes(png, flush: true);
   try {
     return await use(file);
