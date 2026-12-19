@@ -305,6 +305,18 @@ final goalLinkedInvestmentsProvider =
       ];
     }, retry: _noRetry);
 
+/// How many investments a goal tracks that sit in Recently Deleted. They are
+/// not counted, so the goal details screen says so (money rule 9, #1300).
+final goalBinnedLinkedCountProvider = FutureProvider.family<int, String>((
+  ref,
+  goalId,
+) async {
+  final goal = await dataOf(ref.watch(watchGoalByIdProvider(goalId)));
+  if (goal == null) return 0;
+  final deleted = await dataOf(ref.watch(deletedInvestmentsProvider));
+  return GoalProgressCalculator.linkedInvestments(goal, deleted).length;
+}, retry: _noRetry);
+
 /// Multi-currency provider for goals summary (for dashboard card)
 ///
 /// Uses multi-currency goal progress calculations to ensure accurate

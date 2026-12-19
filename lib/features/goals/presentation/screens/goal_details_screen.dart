@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:inv_tracker/core/providers/privacy_mode_provider.dart';
 import 'package:inv_tracker/core/router/navigation_extensions.dart';
 import 'package:inv_tracker/core/theme/app_colors.dart';
@@ -126,6 +127,8 @@ class GoalDetailsScreen extends ConsumerWidget {
     // Use multi-currency provider for accurate progress with mixed currencies (Rule 21.3)
     final progressAsync = ref.watch(multiCurrencyGoalProgressProvider(goal.id));
     final linkedAsync = ref.watch(goalLinkedInvestmentsProvider(goal.id));
+    final binnedCount =
+        ref.watch(goalBinnedLinkedCountProvider(goal.id)).value ?? 0;
     final currencySymbol = ref.watch(currencySymbolProvider);
     final locale = ref.watch(currencyLocaleProvider);
     final isPrivacyMode = ref.watch(privacyModeProvider);
@@ -158,7 +161,12 @@ class GoalDetailsScreen extends ConsumerWidget {
                   locale,
                 ),
                 SizedBox(height: AppSpacing.lg),
-                _buildLinkedInvestmentsSection(context, linkedAsync, isDark),
+                _buildLinkedInvestmentsSection(
+                  context,
+                  linkedAsync,
+                  isDark,
+                  binnedCount,
+                ),
                 SizedBox(height: AppSpacing.lg),
                 _buildMilestonesSection(context, progress, isDark),
                 SizedBox(height: AppSpacing.lg),
@@ -504,6 +512,7 @@ class GoalDetailsScreen extends ConsumerWidget {
     BuildContext context,
     AsyncValue<List<LinkedGoalInvestment>> linkedAsync,
     bool isDark,
+    int binnedCount,
   ) {
     final l10n = AppLocalizations.of(context);
     final secondary = AppTypography.small.copyWith(
@@ -521,6 +530,20 @@ class GoalDetailsScreen extends ConsumerWidget {
             ),
           ),
           SizedBox(height: AppSpacing.md),
+          if (binnedCount > 0) ...[
+            InkWell(
+              onTap: () => context.push('/recently-deleted'),
+              child: Padding(
+                padding: EdgeInsets.only(bottom: AppSpacing.sm),
+                child: Text(
+                  l10n.goalBinnedInvestmentsNote(binnedCount),
+                  style: secondary.copyWith(
+                    decoration: TextDecoration.underline,
+                  ),
+                ),
+              ),
+            ),
+          ],
           linkedAsync.when(
             data: (linked) {
               if (linked.isEmpty) {

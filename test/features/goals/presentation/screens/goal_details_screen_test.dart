@@ -95,6 +95,7 @@ Future<void> _pump(
   int otherGoals = 1,
   GoalStatus status = GoalStatus.behind,
   bool markedStrings = false,
+  int binned = 0,
 }) async {
   SharedPreferences.setMockInitialValues({'privacy_mode_enabled': privacy});
   final prefs = await SharedPreferences.getInstance();
@@ -110,6 +111,9 @@ Future<void> _pump(
         multiCurrencyGoalProgressProvider(_goal.id).overrideWith(
           (ref) async => _progress(otherGoals: otherGoals, status: status),
         ),
+        goalBinnedLinkedCountProvider(
+          _goal.id,
+        ).overrideWith((ref) async => binned),
         goalLinkedInvestmentsProvider(_goal.id).overrideWith(
           (ref) async =>
               linked ??
@@ -219,6 +223,30 @@ void main() {
       find.text('Archived investments are not counted in goal progress.'),
       findsOneWidget,
     );
+  });
+
+  testWidgets('says when linked investments are in Recently Deleted (#1300)', (
+    tester,
+  ) async {
+    await _pump(tester, binned: 2);
+
+    await tester.scrollUntilVisible(find.text('Linked investments'), 200);
+    expect(
+      find.text(
+        '2 linked investments are in Recently Deleted and not counted. '
+        'Tap to open them.',
+      ),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('says nothing about Recently Deleted when none is linked', (
+    tester,
+  ) async {
+    await _pump(tester);
+
+    await tester.scrollUntilVisible(find.text('Linked investments'), 200);
+    expect(find.textContaining('Recently Deleted'), findsNothing);
   });
 
   testWidgets('says when no investment is linked', (tester) async {
