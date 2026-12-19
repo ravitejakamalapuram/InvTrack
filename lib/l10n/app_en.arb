@@ -6041,6 +6041,8 @@
   "@goalArchivedInvestmentsDisclosure": {
     "description": "Goal details: why archived investments are listed but not counted"
   },
+  "goalBinnedInvestmentsNote": "{count, plural, =1{1 linked investment is in Recently Deleted and not counted. Tap to open it.} other{{count} linked investments are in Recently Deleted and not counted. Tap to open them.}}",
+  "@goalBinnedInvestmentsNote": {"description": "Goal details: says that investments linked to the goal are in Recently Deleted and left out of its progress", "placeholders": {"count": {"type": "int"}}},
   "fireStatusNotStarted": "Not Started",
   "@fireStatusNotStarted": {
     "description": "FIRE status badge: nothing invested yet"
