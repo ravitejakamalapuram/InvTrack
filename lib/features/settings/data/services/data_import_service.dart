@@ -490,6 +490,7 @@ class DataImportService {
       customTypeRefs: investmentCustomTypes,
       customTypeRefsById: investmentCustomTypesById,
       customTypesByKey: customTypesByKey,
+      backedUpInvestments: backedUpInvestments,
     );
     investmentsImported += shells.length;
     investmentNameToIdMap.addAll(shells);
@@ -1389,6 +1390,7 @@ class DataImportService {
     Map<(bool, String), _ImportedCustomTypeRef> customTypeRefs = const {},
     Map<String, _ImportedCustomTypeRef> customTypeRefsById = const {},
     Map<String, CustomInvestmentType> customTypesByKey = const {},
+    Map<String, InvestmentEntity> backedUpInvestments = const {},
   }) async {
     if (valuations.isEmpty) return const {};
 
@@ -1458,21 +1460,36 @@ class DataImportService {
         typesByKey: customTypesByKey,
         warnings: warnings,
       );
+      // The saved investment brings its platform, rate, notes and handover
+      // details, as it does for one with cash flows (#1298).
+      final saved = backupId == null ? null : backedUpInvestments[backupId];
       investments.add(
-        InvestmentEntity(
-          id: investmentId,
-          name: name,
-          type: type,
-          customTypeId: customType.id,
-          customTypeLabel: customType.label,
-          status: rows.first.investmentStatus ?? InvestmentStatus.open,
-          createdAt: now,
-          updatedAt: now,
-          isArchived: isArchived,
-          currency: currency,
-          currentValue: mirror?.amount,
-          currentValueDate: mirror?.effectiveDate,
-        ),
+        saved != null
+            ? saved.copyWith(
+                id: investmentId,
+                name: name,
+                currency: currency,
+                currencyAssumed: false,
+                isArchived: isArchived,
+                currentValue: mirror?.amount,
+                currentValueDate: mirror?.effectiveDate,
+                customTypeId: customType.id,
+                customTypeLabel: customType.label,
+              )
+            : InvestmentEntity(
+                id: investmentId,
+                name: name,
+                type: type,
+                customTypeId: customType.id,
+                customTypeLabel: customType.label,
+                status: rows.first.investmentStatus ?? InvestmentStatus.open,
+                createdAt: now,
+                updatedAt: now,
+                isArchived: isArchived,
+                currency: currency,
+                currentValue: mirror?.amount,
+                currentValueDate: mirror?.effectiveDate,
+              ),
       );
       nameToId[nameKey] = investmentId;
       writtenIds.add(investmentId);
