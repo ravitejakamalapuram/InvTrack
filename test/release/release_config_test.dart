@@ -10,17 +10,23 @@ import '../../scripts/promotion_guard.dart';
 void main() {
   String read(String path) => File(path).readAsStringSync();
 
-  test('auto-release sends a new build to 5% of production, not 100%', () {
+  // Owner decision 2026-12-19: until there are 250 live users every release
+  // goes straight to 100% and the guard is off unless STAGED_ROLLOUT is
+  // "true". Going back to a staged rollout means changing this test too.
+  test('auto-release sends a new build to 100% of production', () {
     final match = RegExp(
       r"^\s*rollout_fraction:\s*'([^']*)'",
       multiLine: true,
     ).firstMatch(read('.github/workflows/auto-release.yml'));
     expect(match, isNotNull, reason: 'rollout_fraction must be set');
-    expect(double.parse(match!.group(1)!), 0.05);
+    expect(double.parse(match!.group(1)!), 1.0);
+  });
+
+  test('the promote guard runs only when STAGED_ROLLOUT is "true"', () {
+    final promote = read('.github/workflows/promote.yml');
     expect(
-      double.parse(match.group(1)!),
-      stagedRolloutFraction,
-      reason: 'the guard caps promote at the auto-release fraction',
+      promote,
+      contains("id: guard\n        if: \${{ vars.STAGED_ROLLOUT == 'true' }}"),
     );
   });
 
