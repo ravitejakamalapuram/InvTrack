@@ -26,6 +26,10 @@ class CashFlowCardWidget extends ConsumerWidget {
   final Future<bool?> Function() onConfirmDelete;
   final VoidCallback onDeleted;
 
+  /// Long-press (or the Duplicate accessibility action) starts a new cash
+  /// flow copied from this one.
+  final VoidCallback? onDuplicate;
+
   /// A read-only card has no swipe, edit or delete: used for archived
   /// investments, whose flows are not in the collection those actions write to.
   final bool isReadOnly;
@@ -39,6 +43,7 @@ class CashFlowCardWidget extends ConsumerWidget {
     required this.onEdit,
     required this.onConfirmDelete,
     required this.onDeleted,
+    this.onDuplicate,
     this.isReadOnly = false,
   });
 
@@ -66,6 +71,8 @@ class CashFlowCardWidget extends ConsumerWidget {
             const CustomSemanticsAction(label: 'Edit'): () {
               onEdit();
             },
+            if (onDuplicate != null)
+              const CustomSemanticsAction(label: 'Duplicate'): onDuplicate!,
             const CustomSemanticsAction(label: 'Delete'): () async {
               final confirmed = await onConfirmDelete();
               if (confirmed == true) {
@@ -129,6 +136,7 @@ class CashFlowCardWidget extends ConsumerWidget {
       shadowColor: Colors.black.withValues(alpha: 0.1),
       child: InkWell(
         onTap: isReadOnly ? null : onTap,
+        onLongPress: isReadOnly ? null : onDuplicate,
         borderRadius: BorderRadius.circular(16),
         child: Container(
           padding: const EdgeInsets.all(16),
