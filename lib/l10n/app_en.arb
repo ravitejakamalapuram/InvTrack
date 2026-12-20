@@ -123,12 +123,12 @@
   },
   
   "edit": "Edit",
+  "@edit": {
+    "description": "Edit button label"
+  },
   "duplicate": "Duplicate",
   "@duplicate": {
     "description": "Action that copies a payment into a new entry"
-  },
-  "@edit": {
-    "description": "Edit button label"
   },
   
   "add": "Add",

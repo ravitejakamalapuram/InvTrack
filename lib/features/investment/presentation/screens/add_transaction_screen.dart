@@ -190,7 +190,10 @@ class _AddTransactionScreenState extends ConsumerState<AddTransactionScreen>
     // A flow that already has a weight keeps its row, on any investment
     // (an import can bring one), so saving an edit never erases it. Others
     // get it for gold only.
-    if (widget.cashFlowToEdit?.quantity != null) return true;
+    if ((widget.cashFlowToEdit ?? widget.cashFlowToDuplicate)?.quantity !=
+        null) {
+      return true;
+    }
     return ref.read(investmentByIdProvider(widget.investmentId)).value?.type ==
         InvestmentType.gold;
   }

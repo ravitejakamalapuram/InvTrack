@@ -487,8 +487,10 @@ class _InvestmentDetailScreenState extends ConsumerState<InvestmentDetailScreen>
                           onConfirmDelete: () =>
                               _confirmDeleteCashFlow(context, isDark),
                           onDeleted: () => _deleteCashFlow(cashFlow.id),
-                          onDuplicate: () =>
-                              _navigateToDuplicateTransaction(cashFlow),
+                          // A closed investment takes no new cash flows.
+                          onDuplicate: isClosed
+                              ? null
+                              : () => _navigateToDuplicateTransaction(cashFlow),
                           isReadOnly: isArchived,
                         );
                       },

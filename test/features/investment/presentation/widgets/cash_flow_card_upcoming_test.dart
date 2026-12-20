@@ -90,4 +90,16 @@ void main() {
 
     expect(duplicated, 1);
   });
+
+  testWidgets('without onDuplicate the sheet has no Duplicate row', (
+    tester,
+  ) async {
+    await _pump(tester, DateTime(2026, 1, 1));
+
+    await tester.longPress(find.byType(InkWell).first);
+    await tester.pumpAndSettle();
+
+    expect(find.text('Edit'), findsOneWidget);
+    expect(find.text('Duplicate'), findsNothing);
+  });
 }

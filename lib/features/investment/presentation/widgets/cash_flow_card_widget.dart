@@ -75,7 +75,9 @@ class CashFlowCardWidget extends ConsumerWidget {
               onEdit();
             },
             if (onDuplicate != null)
-              const CustomSemanticsAction(label: 'Duplicate'): onDuplicate!,
+              CustomSemanticsAction(
+                label: AppLocalizations.of(context).duplicate,
+              ): onDuplicate!,
             const CustomSemanticsAction(label: 'Delete'): () async {
               final confirmed = await onConfirmDelete();
               if (confirmed == true) {
@@ -176,6 +178,14 @@ class CashFlowCardWidget extends ConsumerWidget {
   Future<void> _showActions(BuildContext context) async {
     HapticFeedback.mediumImpact();
     final l10n = AppLocalizations.of(context);
+    var chosen = false;
+    // A second quick tap must not pop the screen under the sheet.
+    void pick(BuildContext sheetContext, _CardAction a) {
+      if (chosen) return;
+      chosen = true;
+      Navigator.pop(sheetContext, a);
+    }
+
     final action = await showModalBottomSheet<_CardAction>(
       context: context,
       showDragHandle: true,
@@ -186,13 +196,13 @@ class CashFlowCardWidget extends ConsumerWidget {
             ListTile(
               leading: const Icon(Icons.edit_rounded),
               title: Text(l10n.edit),
-              onTap: () => Navigator.pop(sheetContext, _CardAction.edit),
+              onTap: () => pick(sheetContext, _CardAction.edit),
             ),
             if (onDuplicate != null)
               ListTile(
                 leading: const Icon(Icons.copy_rounded),
                 title: Text(l10n.duplicate),
-                onTap: () => Navigator.pop(sheetContext, _CardAction.duplicate),
+                onTap: () => pick(sheetContext, _CardAction.duplicate),
               ),
             ListTile(
               leading: Icon(
@@ -200,7 +210,7 @@ class CashFlowCardWidget extends ConsumerWidget {
                 color: isDark ? AppColors.errorDark : AppColors.errorLight,
               ),
               title: Text(l10n.delete),
-              onTap: () => Navigator.pop(sheetContext, _CardAction.delete),
+              onTap: () => pick(sheetContext, _CardAction.delete),
             ),
           ],
         ),

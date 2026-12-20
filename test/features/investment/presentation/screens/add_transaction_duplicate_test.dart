@@ -10,12 +10,20 @@ import 'package:inv_tracker/features/investment/presentation/screens/add_transac
 import 'package:inv_tracker/l10n/generated/app_localizations.dart';
 
 class _Saved {
-  _Saved(this.type, this.amount, this.date, this.notes, this.currency);
+  _Saved(
+    this.type,
+    this.amount,
+    this.date,
+    this.notes,
+    this.currency,
+    this.quantity,
+  );
   final CashFlowType type;
   final double amount;
   final DateTime date;
   final String? notes;
   final String? currency;
+  final double? quantity;
 }
 
 class _Recorder extends InvestmentNotifier {
@@ -37,7 +45,7 @@ class _Recorder extends InvestmentNotifier {
     double? quantity,
     QuantityUnit? quantityUnit,
   }) async {
-    saved.add(_Saved(type, amount, date, notes, currency));
+    saved.add(_Saved(type, amount, date, notes, currency, quantity));
   }
 
   @override
@@ -79,7 +87,7 @@ void main() {
     currency: 'INR',
   );
 
-  Future<List<_Saved>> pump(WidgetTester tester) async {
+  Future<List<_Saved>> pump(WidgetTester tester, {CashFlowEntity? flow}) async {
     tester.view.physicalSize = const Size(1080, 4000);
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.reset);
@@ -102,7 +110,7 @@ void main() {
           supportedLocales: AppLocalizations.supportedLocales,
           home: AddTransactionScreen(
             investmentId: 'inv-1',
-            cashFlowToDuplicate: original,
+            cashFlowToDuplicate: flow ?? original,
           ),
         ),
       ),
@@ -144,6 +152,31 @@ void main() {
         DateTime(s.date.year, s.date.month, s.date.day),
         DateTime(now.year, now.month, now.day),
       );
+    },
+  );
+
+  testWidgets(
+    'a duplicate keeps the weight of a weighted flow, even off gold',
+    (tester) async {
+      final saved = await pump(
+        tester,
+        flow: CashFlowEntity(
+          id: 'cf-2',
+          investmentId: 'inv-1',
+          type: CashFlowType.invest,
+          amount: 6000,
+          currency: 'INR',
+          quantity: 1.5,
+          quantityUnit: QuantityUnit.gram,
+          date: DateTime(2024, 1, 15),
+          createdAt: DateTime(2024, 1, 15),
+        ),
+      );
+
+      await tester.tap(find.text('Save Cash Flow'));
+      await tester.pumpAndSettle();
+
+      expect(saved.single.quantity, 1.5);
     },
   );
 }
