@@ -72,6 +72,7 @@ void main() {
   setUpAll(() {
     registerFallbackValue(<Object, Object?>{});
     registerFallbackValue(_MockDoc());
+    registerFallbackValue(const GetOptions());
     registerInvestmentSnapshotFallbacks();
   });
 
@@ -244,7 +245,7 @@ void main() {
         () => archivedCashFlows.where('investmentId', isEqualTo: 'inv-stamps'),
       ).thenReturn(noFlows);
       when(
-        () => noFlows.get(),
+        () => noFlows.get(any()),
       ).thenAnswer((_) async => querySnapshot(fromCache: false));
     });
 
