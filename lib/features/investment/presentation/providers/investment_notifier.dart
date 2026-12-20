@@ -903,6 +903,9 @@ class InvestmentNotifier extends Notifier<AsyncValue<void>> {
       currency: flowCurrency,
       quantity: quantity,
       quantityUnit: quantityUnit,
+      // A future payment to come in waits for the user to confirm it was
+      // received. Money going out is the user's own act and counts from its day.
+      awaitingConfirmation: !type.isOutflow && _isAfterToday(date),
     );
     try {
       await ref.read(investmentRepositoryProvider).addCashFlow(cashFlow);
@@ -1000,6 +1003,7 @@ class InvestmentNotifier extends Notifier<AsyncValue<void>> {
     String? currency,
     double? quantity,
     QuantityUnit? quantityUnit,
+    bool awaitingConfirmation = false,
   }) async {
     // Input validation
     _validateAmount(amount);
@@ -1027,6 +1031,10 @@ class InvestmentNotifier extends Notifier<AsyncValue<void>> {
         currency: flowCurrency,
         quantity: quantity,
         quantityUnit: quantityUnit,
+        // Still waiting stays waiting; moving a payment to a future day makes
+        // it wait. Only "Received" clears it.
+        awaitingConfirmation:
+            !type.isOutflow && (awaitingConfirmation || _isAfterToday(date)),
       );
       await ref.read(investmentRepositoryProvider).updateCashFlow(cashFlow);
 
@@ -1036,6 +1044,37 @@ class InvestmentNotifier extends Notifier<AsyncValue<void>> {
       state = AsyncValue.error(e, st);
       rethrow;
     }
+  }
+
+  /// "Received": the user confirms that a payment that awaited confirmation
+  /// arrived. From now on it counts. Throws [StateError] when its day has not
+  /// come yet (it can only be edited or deleted until then).
+  Future<void> confirmCashFlowReceived(CashFlowEntity cashFlow) async {
+    if (_isAfterToday(cashFlow.date)) {
+      throw StateError('A payment cannot be confirmed before its date.');
+    }
+    state = const AsyncValue.loading();
+    final confirmed = cashFlow.copyWith(awaitingConfirmation: false);
+    try {
+      await ref.read(investmentRepositoryProvider).updateCashFlow(confirmed);
+    } catch (e, st) {
+      state = AsyncValue.error(e, st);
+      rethrow;
+    }
+    // It counts now, so what follows a new payment follows it too.
+    unawaited(_afterCashFlowSaved(confirmed));
+    await _afterSave(_invalidateAll);
+    state = const AsyncValue.data(null);
+  }
+
+  /// Whether [date] is a day after today (dates compare as dates).
+  static bool _isAfterToday(DateTime date) {
+    final now = DateTime.now();
+    return DateTime(
+      date.year,
+      date.month,
+      date.day,
+    ).isAfter(DateTime(now.year, now.month, now.day));
   }
 
   /// Delete a cash flow
@@ -1283,6 +1322,8 @@ class InvestmentNotifier extends Notifier<AsyncValue<void>> {
               currency: cf.currency,
               quantity: cf.quantity,
               quantityUnit: cf.quantityUnit,
+              // A waiting payment stays waiting after a merge.
+              awaitingConfirmation: cf.awaitingConfirmation,
             ),
           );
         }

@@ -917,8 +917,9 @@ class FirestoreInvestmentRepository implements InvestmentRepository {
   Future<void> updateCashFlow(CashFlowEntity cashFlow) async {
     _requireStorable(cashFlow);
     await _executeWrite(
-      () =>
-          _cashFlowsRef.doc(cashFlow.id).update(_cashFlowToFirestore(cashFlow)),
+      () => _cashFlowsRef
+          .doc(cashFlow.id)
+          .update(_cashFlowToFirestore(cashFlow, clearAwaitingFlag: true)),
     );
   }
 
@@ -1272,11 +1273,16 @@ class FirestoreInvestmentRepository implements InvestmentRepository {
     return value;
   }
 
-  Map<String, dynamic> _cashFlowToFirestore(CashFlowEntity cashFlow) =>
-      cashFlowToFirestore(cashFlow);
+  Map<String, dynamic> _cashFlowToFirestore(
+    CashFlowEntity cashFlow, {
+    bool clearAwaitingFlag = false,
+  }) => cashFlowToFirestore(cashFlow, clearAwaitingFlag: clearAwaitingFlag);
 
   @visibleForTesting
-  static Map<String, dynamic> cashFlowToFirestore(CashFlowEntity cashFlow) {
+  static Map<String, dynamic> cashFlowToFirestore(
+    CashFlowEntity cashFlow, {
+    bool clearAwaitingFlag = false,
+  }) {
     return {
       'investmentId': cashFlow.investmentId,
       'date': _dateToFirestore(cashFlow.date),
@@ -1289,6 +1295,11 @@ class FirestoreInvestmentRepository implements InvestmentRepository {
       // Weight (#946); null clears a stored weight when a flow is updated.
       'quantity': cashFlow.quantity,
       'quantityUnit': cashFlow.quantityUnit?.name,
+      // Written only while true; an update deletes it once confirmed.
+      if (cashFlow.awaitingConfirmation)
+        'awaitingConfirmation': true
+      else if (clearAwaitingFlag)
+        'awaitingConfirmation': FieldValue.delete(),
     };
   }
 
@@ -1326,6 +1337,7 @@ class FirestoreInvestmentRepository implements InvestmentRepository {
       // Multi-currency support; legacy documents use the base currency
       currency: data['currency'] as String? ?? baseCurrency,
       currencyAssumed: data['currency'] == null,
+      awaitingConfirmation: data['awaitingConfirmation'] == true,
     );
   }
 }

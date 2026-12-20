@@ -87,6 +87,22 @@ class NotificationIds {
   /// Whether [id] lies in the finish-setup range (see [finishSetupReminder]).
   static bool isFinishSetupReminderId(int id) => id >= 300000 && id < 350000;
 
+  /// Notification IDs for a payment's "did you receive it?" checks, in
+  /// [350000, 400000): three steps (the day, +1 day, +3 days) per payment,
+  /// 16,000 payments, never shared.
+  static int paymentCheck(String cashFlowId, int step) {
+    assert(step >= 0 && step < paymentCheckSteps);
+    return 350000 +
+        NotificationIdSlots.slot('payment_check', cashFlowId, 16000) *
+            paymentCheckSteps +
+        step;
+  }
+
+  static const int paymentCheckSteps = 3;
+
+  /// Whether [id] lies in the payment-check range (see [paymentCheck]).
+  static bool isPaymentCheckId(int id) => id >= 350000 && id < 400000;
+
   /// Milestone notification ID based on investment ID and milestone type
   static int milestone(String investmentId, double moic) =>
       (investmentId.hashCode.abs() % 20000) + 150000 + (moic * 100).toInt();

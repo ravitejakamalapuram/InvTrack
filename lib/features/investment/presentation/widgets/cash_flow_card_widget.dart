@@ -30,6 +30,11 @@ class CashFlowCardWidget extends ConsumerWidget {
   /// investments, whose flows are not in the collection those actions write to.
   final bool isReadOnly;
 
+  /// "Received" / "Not received" on a payment that awaits confirmation and
+  /// whose day has come. Without both the prompt is not shown.
+  final VoidCallback? onReceived;
+  final VoidCallback? onNotReceived;
+
   const CashFlowCardWidget({
     super.key,
     required this.cashFlow,
@@ -40,6 +45,8 @@ class CashFlowCardWidget extends ConsumerWidget {
     required this.onConfirmDelete,
     required this.onDeleted,
     this.isReadOnly = false,
+    this.onReceived,
+    this.onNotReceived,
   });
 
   @override
@@ -112,15 +119,20 @@ class CashFlowCardWidget extends ConsumerWidget {
               // Only called for delete action
               onDeleted();
             },
-            // A payment dated after today is not counted yet: the whole card
-            // is dimmed, as it is waiting for its day (owner decision,
-            // 2026-12-20; the dimmed text is below 4.5:1 contrast on purpose,
-            // the "Upcoming" label stays).
-            child: Opacity(
-              opacity: SettledCashFlows.isUpcoming(cashFlow, DateTime.now())
-                  ? 0.6
-                  : 1,
-              child: _buildCardContent(color, isOutflow, ref),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                // A payment that waits (future-dated, or not yet confirmed)
+                // is not counted, so the whole card is dimmed (owner decision,
+                // 2026-12-20; the dimmed text is below 4.5:1 contrast on
+                // purpose, the label says why).
+                Opacity(
+                  opacity: _isWaiting ? 0.6 : 1,
+                  child: _buildCardContent(color, isOutflow, ref),
+                ),
+                if (_asksIfReceived) _buildReceivedPrompt(context),
+              ],
             ),
           ),
         ),
@@ -161,6 +173,55 @@ class CashFlowCardWidget extends ConsumerWidget {
             ],
           ),
         ),
+      ),
+    );
+  }
+
+  /// Not counted yet: dated in the future, or awaiting the user's say-so.
+  bool get _isWaiting =>
+      cashFlow.awaitingConfirmation ||
+      SettledCashFlows.isUpcoming(cashFlow, DateTime.now());
+
+  /// The day has come and the user has not said whether it arrived.
+  bool get _asksIfReceived =>
+      !isReadOnly &&
+      cashFlow.awaitingConfirmation &&
+      onReceived != null &&
+      onNotReceived != null &&
+      !SettledCashFlows.isUpcoming(cashFlow, DateTime.now());
+
+  Widget _buildReceivedPrompt(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    return Padding(
+      padding: const EdgeInsets.only(top: 6),
+      // Wraps, so large text or a narrow screen never overflows.
+      child: Wrap(
+        alignment: WrapAlignment.spaceBetween,
+        crossAxisAlignment: WrapCrossAlignment.center,
+        runSpacing: 4,
+        children: [
+          Text(
+            l10n.paymentReceivedPrompt,
+            style: AppTypography.small.copyWith(
+              color: isDark
+                  ? AppColors.neutral400Dark
+                  : AppColors.neutral500Light,
+            ),
+          ),
+          Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              TextButton(
+                onPressed: onNotReceived,
+                child: Text(l10n.paymentNotReceived),
+              ),
+              FilledButton(
+                onPressed: onReceived,
+                child: Text(l10n.paymentReceived),
+              ),
+            ],
+          ),
+        ],
       ),
     );
   }
@@ -216,9 +277,12 @@ class CashFlowCardWidget extends ConsumerWidget {
               cashFlow,
               DateTime.now(),
             );
+            // Looked up only when a label is shown.
             return Text(
               upcoming
                   ? '$date · ${AppLocalizations.of(context).upcoming}'
+                  : cashFlow.awaitingConfirmation
+                  ? '$date · ${AppLocalizations.of(context).paymentAwaitingConfirmation}'
                   : date,
               style: AppTypography.small.copyWith(
                 color: isDark

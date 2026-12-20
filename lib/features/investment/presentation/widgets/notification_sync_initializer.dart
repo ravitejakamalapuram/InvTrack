@@ -15,6 +15,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:inv_tracker/core/calculations/settled_cash_flows.dart';
 import 'package:inv_tracker/core/logging/logger_service.dart';
+import 'package:inv_tracker/core/notifications/handlers/investment_notification_handler.dart';
 import 'package:inv_tracker/core/notifications/notification_service.dart';
 import 'package:inv_tracker/core/notifications/notification_settings_provider.dart';
 import 'package:inv_tracker/core/providers/privacy_mode_provider.dart';
@@ -274,10 +275,38 @@ class _NotificationSyncInitializerState
           ? {for (final f in cashFlows.value!) f.investmentId}
           : null;
 
+      // Payments that wait for the user to say they arrived. Null while cash
+      // flows could not be read: the checks are then left as they are.
+      final investmentNames = {for (final i in investments) i.id: i.name};
+      final awaitingPayments = cashFlows.hasValue
+          ? [
+              for (final f in cashFlows.value!)
+                if (f.awaitingConfirmation &&
+                    investmentNames.containsKey(f.investmentId))
+                  AwaitingPayment(
+                    flowId: f.id,
+                    investmentId: f.investmentId,
+                    investmentName: investmentNames[f.investmentId]!,
+                    date: f.date,
+                  ),
+            ]
+          : null;
+
       // Schedule in background - don't await, fire and forget
       _enqueue(() async {
         if (isStale()) return;
         try {
+          if (awaitingPayments != null) {
+            // Its own try: a failure here must not skip the other reminders.
+            try {
+              await notificationService.syncPaymentChecks(
+                awaitingPayments,
+                isCancelled: isStale,
+              );
+            } catch (e) {
+              LoggerService.warn('Error syncing payment checks', error: e);
+            }
+          }
           await notificationService.rescheduleAllNotifications(
             investments,
             lastIncomeDates: lastIncomeDates,

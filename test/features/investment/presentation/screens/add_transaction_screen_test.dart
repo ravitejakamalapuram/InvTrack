@@ -65,6 +65,7 @@ class _RecordingEditNotifier extends _RecordingInvestmentNotifier {
     String? currency,
     double? quantity,
     QuantityUnit? quantityUnit,
+    bool awaitingConfirmation = false,
   }) async {
     saved.add(_SavedCashFlow(amount, currency));
   }

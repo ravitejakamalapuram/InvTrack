@@ -91,9 +91,10 @@ void main() {
     );
     container.listen(allInvestmentsProvider, (_, _) {});
 
-    await container
-        .read(investmentNotifierProvider.notifier)
-        .mergeInvestments(['a', 'b'], 'Both');
+    await container.read(investmentNotifierProvider.notifier).mergeInvestments([
+      'a',
+      'b',
+    ], 'Both');
 
     final merged = repo.investments.single;
     final flows = await repo.getCashFlowsByInvestment(merged.id);
@@ -101,5 +102,48 @@ void main() {
     expect(weighed.quantity, 2);
     expect(weighed.quantityUnit, QuantityUnit.tola);
     expect(flows.where((f) => f.quantity == null), hasLength(1));
+  });
+
+  test('a payment still awaiting confirmation stays waiting after a merge '
+      '(#1311)', () async {
+    await seed('a');
+    await seed('b');
+    await repo.addCashFlow(
+      CashFlowEntity(
+        id: 'w',
+        investmentId: 'a',
+        date: DateTime(2024, 5, 1),
+        type: CashFlowType.income,
+        amount: 500,
+        createdAt: DateTime(2024, 5, 1),
+        currency: 'INR',
+        awaitingConfirmation: true,
+      ),
+    );
+    await repo.addCashFlow(
+      CashFlowEntity(
+        id: 's',
+        investmentId: 'b',
+        date: DateTime(2024, 5, 2),
+        type: CashFlowType.income,
+        amount: 700,
+        createdAt: DateTime(2024, 5, 2),
+        currency: 'INR',
+      ),
+    );
+    container.listen(allInvestmentsProvider, (_, _) {});
+
+    await container.read(investmentNotifierProvider.notifier).mergeInvestments([
+      'a',
+      'b',
+    ], 'Both');
+
+    final flows = await repo.getCashFlowsByInvestment(
+      repo.investments.single.id,
+    );
+    expect(
+      {for (final f in flows) f.amount: f.awaitingConfirmation},
+      {500.0: true, 700.0: false},
+    );
   });
 }

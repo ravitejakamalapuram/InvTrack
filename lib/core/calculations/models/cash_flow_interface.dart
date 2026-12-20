@@ -37,4 +37,8 @@ abstract class ICashFlow {
 
   /// The type of cash flow (invest, returnFlow, income, fee).
   CalculationCashFlowType get calculationType;
+
+  /// True for a future payment the user has not yet confirmed as received.
+  /// Such a flow never counts, whatever its date.
+  bool get awaitingConfirmation;
 }

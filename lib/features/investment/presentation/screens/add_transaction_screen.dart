@@ -223,6 +223,7 @@ class _AddTransactionScreenState extends ConsumerState<AddTransactionScreen>
               currency: _selectedCurrency,
               quantity: weight,
               quantityUnit: weightUnit,
+              awaitingConfirmation: widget.cashFlowToEdit!.awaitingConfirmation,
             );
       } else {
         // Add new cash flow

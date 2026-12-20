@@ -9,7 +9,14 @@ import 'package:inv_tracker/l10n/generated/app_localizations.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:inv_tracker/features/settings/presentation/providers/settings_provider.dart';
 
-Future<void> _pump(WidgetTester tester, DateTime date) async {
+Future<void> _pump(
+  WidgetTester tester,
+  DateTime date, {
+  bool awaiting = false,
+  bool readOnly = false,
+  VoidCallback? onReceived,
+  VoidCallback? onNotReceived,
+}) async {
   SharedPreferences.setMockInitialValues({'privacy_mode_enabled': false});
   final prefs = await SharedPreferences.getInstance();
   await tester.pumpWidget(
@@ -31,6 +38,7 @@ Future<void> _pump(WidgetTester tester, DateTime date) async {
               currency: 'INR',
               date: date,
               createdAt: DateTime(2026, 1, 1),
+              awaitingConfirmation: awaiting,
             ),
             isDark: false,
             currencyFormat: NumberFormat.currency(symbol: '₹'),
@@ -38,6 +46,9 @@ Future<void> _pump(WidgetTester tester, DateTime date) async {
             onEdit: () {},
             onConfirmDelete: () async => false,
             onDeleted: () {},
+            isReadOnly: readOnly,
+            onReceived: onReceived,
+            onNotReceived: onNotReceived,
           ),
         ),
       ),
@@ -80,5 +91,65 @@ void main() {
     await _pump(tester, DateTime.now().subtract(const Duration(days: 1)));
 
     expect(dimOf(tester), 1);
+  });
+
+  testWidgets('a due payment that awaits confirmation asks if it was received',
+      (tester) async {
+    var received = 0;
+    var notReceived = 0;
+    await _pump(
+      tester,
+      DateTime.now().subtract(const Duration(days: 1)),
+      awaiting: true,
+      onReceived: () => received++,
+      onNotReceived: () => notReceived++,
+    );
+
+    expect(find.textContaining('Awaiting confirmation'), findsOneWidget);
+    expect(find.text('Did you receive this payment?'), findsOneWidget);
+    expect(dimOf(tester), 0.6);
+
+    await tester.tap(find.text('Received'));
+    await tester.tap(find.text('Not received'));
+    expect(received, 1);
+    expect(notReceived, 1);
+  });
+
+  testWidgets('a payment awaiting its future day has no buttons', (
+    tester,
+  ) async {
+    await _pump(
+      tester,
+      DateTime.now().add(const Duration(days: 3)),
+      awaiting: true,
+      onReceived: () {},
+      onNotReceived: () {},
+    );
+
+    expect(find.textContaining('Upcoming'), findsOneWidget);
+    expect(find.text('Received'), findsNothing);
+    expect(find.text('Not received'), findsNothing);
+  });
+
+  testWidgets('a confirmed or read-only payment has no buttons', (
+    tester,
+  ) async {
+    await _pump(
+      tester,
+      DateTime.now().subtract(const Duration(days: 1)),
+      onReceived: () {},
+      onNotReceived: () {},
+    );
+    expect(find.text('Received'), findsNothing);
+
+    await _pump(
+      tester,
+      DateTime.now().subtract(const Duration(days: 1)),
+      awaiting: true,
+      readOnly: true,
+      onReceived: () {},
+      onNotReceived: () {},
+    );
+    expect(find.text('Received'), findsNothing);
   });
 }

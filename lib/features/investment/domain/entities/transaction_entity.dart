@@ -119,6 +119,12 @@ class CashFlowEntity implements ICashFlow {
   final double? quantity;
   final QuantityUnit? quantityUnit;
 
+  /// A payment saved with a future date waits here until the user confirms it
+  /// was received. While true it is not counted anywhere. Documents saved
+  /// before this field existed read as false: they count as before.
+  @override
+  final bool awaitingConfirmation;
+
   const CashFlowEntity({
     required this.id,
     required this.investmentId,
@@ -131,6 +137,7 @@ class CashFlowEntity implements ICashFlow {
     this.currencyAssumed = false,
     this.quantity,
     this.quantityUnit,
+    this.awaitingConfirmation = false,
   }) : assert(
          (quantity == null) == (quantityUnit == null),
          'quantity and quantityUnit are set together',
@@ -175,6 +182,7 @@ class CashFlowEntity implements ICashFlow {
     double? quantity,
     QuantityUnit? quantityUnit,
     bool clearWeight = false,
+    bool? awaitingConfirmation,
   }) {
     return CashFlowEntity(
       id: id ?? this.id,
@@ -191,6 +199,7 @@ class CashFlowEntity implements ICashFlow {
       // The weight is a pair: change both, keep both, or [clearWeight].
       quantity: clearWeight ? null : quantity ?? this.quantity,
       quantityUnit: clearWeight ? null : quantityUnit ?? this.quantityUnit,
+      awaitingConfirmation: awaitingConfirmation ?? this.awaitingConfirmation,
     );
   }
 
@@ -208,7 +217,8 @@ class CashFlowEntity implements ICashFlow {
         other.currency == currency &&
         other.currencyAssumed == currencyAssumed &&
         other.quantity == quantity &&
-        other.quantityUnit == quantityUnit;
+        other.quantityUnit == quantityUnit &&
+        other.awaitingConfirmation == awaitingConfirmation;
   }
 
   @override

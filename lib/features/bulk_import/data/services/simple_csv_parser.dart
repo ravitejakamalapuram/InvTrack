@@ -34,6 +34,11 @@ class ParsedCashFlowRow {
   final double? quantity;
   final QuantityUnit? quantityUnit;
 
+  /// The Awaiting Confirmation column of a backup: a payment the user has not
+  /// yet confirmed as received. Only a clear "Yes" counts; anything else reads
+  /// as confirmed.
+  final bool awaitingConfirmation;
+
   const ParsedCashFlowRow({
     required this.rowNumber,
     required this.date,
@@ -48,6 +53,7 @@ class ParsedCashFlowRow {
     this.investmentId,
     this.quantity,
     this.quantityUnit,
+    this.awaitingConfirmation = false,
   });
 
   bool get isValid => error == null;
@@ -63,7 +69,8 @@ class ParsedCashFlowRow {
       investmentStatus = null,
       investmentId = null,
       quantity = null,
-      quantityUnit = null;
+      quantityUnit = null,
+      awaitingConfirmation = false;
 }
 
 /// How to read a numeric date such as 05/03/2024.
@@ -123,6 +130,15 @@ class ParsedCsvResult {
 
 /// CSV parser that reads each file one consistent way: one day/month order
 /// for its dates and one decimal mark for its amounts.
+bool _isAfterToday(DateTime date) {
+  final now = DateTime.now();
+  return DateTime(
+    date.year,
+    date.month,
+    date.day,
+  ).isAfter(DateTime(now.year, now.month, now.day));
+}
+
 class SimpleCsvParser {
   /// Parse CSV bytes into structured data.
   ///
@@ -446,6 +462,8 @@ class _CsvParserSession {
         map['quantity'] = i;
       } else if (header == 'unit') {
         map['unit'] = i;
+      } else if (header == 'awaiting confirmation') {
+        map['awaiting'] = i;
       } else if (header == 'type') {
         // Cashflow type (INVEST, INCOME, RETURN, FEE)
         map['type'] = i;
@@ -627,6 +645,17 @@ class _CsvParserSession {
       return ParsedCashFlowRow(
         quantity: hasWeight ? quantityRaw : null,
         quantityUnit: hasWeight ? unitRaw : null,
+        // Only money coming in can wait for confirmation: a future-dated
+        // inflow always does, and "Yes" in the column keeps a due one waiting.
+        awaitingConfirmation:
+            !type.isOutflow &&
+            ((columnMap.containsKey('awaiting') &&
+                    _getValue(
+                          values,
+                          columnMap['awaiting']!,
+                        ).trim().toLowerCase() ==
+                        'yes') ||
+                _isAfterToday(date)),
         rowNumber: rowNum,
         date: date,
         investmentName: investmentName.trim(),
