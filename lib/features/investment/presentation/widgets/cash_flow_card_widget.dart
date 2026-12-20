@@ -112,13 +112,7 @@ class CashFlowCardWidget extends ConsumerWidget {
               // Only called for delete action
               onDeleted();
             },
-            // A payment dated after today is not counted yet: dim it.
-            child: SettledCashFlows.isUpcoming(cashFlow, DateTime.now())
-                ? Opacity(
-                    opacity: 0.6,
-                    child: _buildCardContent(color, isOutflow, ref),
-                  )
-                : _buildCardContent(color, isOutflow, ref),
+            child: _buildCardContent(color, isOutflow, ref),
           ),
         ),
       ),
@@ -148,8 +142,15 @@ class CashFlowCardWidget extends ConsumerWidget {
           ),
           child: Row(
             children: [
-              // Icon
-              _buildIcon(color, isOutflow),
+              // Icon. A payment dated after today is not counted yet, so its
+              // icon is dimmed. Only the icon: dimming text would break the
+              // 4.5:1 contrast the label colours are tuned for.
+              Opacity(
+                opacity: SettledCashFlows.isUpcoming(cashFlow, DateTime.now())
+                    ? 0.4
+                    : 1,
+                child: _buildIcon(color, isOutflow),
+              ),
               const SizedBox(width: 14),
               // Details
               Expanded(child: _buildDetails(color, baseCurrency, ref)),
