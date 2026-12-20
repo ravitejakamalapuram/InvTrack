@@ -314,15 +314,13 @@ class FirestoreInvestmentRepository implements InvestmentRepository {
         investmentData['deletedFromArchive'] = false;
       }
 
-      final cashFlows = await _cashFlowsRef
-          .where('investmentId', isEqualTo: id)
-          .get();
+      final cashFlows = await _cashFlowsForMove(_cashFlowsRef, id);
 
       await _moveInvestment(
         investment: _investmentsRef.doc(id),
         investmentData: investmentData,
         target: _archivedInvestmentsRef.doc(id),
-        cashFlows: cashFlows.docs,
+        cashFlows: cashFlows,
         cashFlowsTarget: _archivedCashFlowsRef,
       );
     } on TimeoutException {
@@ -342,20 +340,67 @@ class FirestoreInvestmentRepository implements InvestmentRepository {
       investmentData['updatedAt'] = FieldValue.serverTimestamp();
       _removeBinFields(investmentData);
 
-      final cashFlows = await _archivedCashFlowsRef
-          .where('investmentId', isEqualTo: id)
-          .get();
+      final cashFlows = await _cashFlowsForMove(_archivedCashFlowsRef, id);
 
       await _moveInvestment(
         investment: _archivedInvestmentsRef.doc(id),
         investmentData: investmentData,
         target: _investmentsRef.doc(id),
-        cashFlows: cashFlows.docs,
+        cashFlows: cashFlows,
         cashFlowsTarget: _cashFlowsRef,
       );
     } on TimeoutException {
       // Offline - data will sync when back online
     }
+  }
+
+  /// Every cash flow of [investmentId] in [ref], for a move: the server's
+  /// answer plus what the local cache holds (#1272). A cache read can succeed
+  /// and still be incomplete, for example on a device that never synced them,
+  /// so moving only what it lists would delete the investment and leave the
+  /// rest behind without a parent. When the server answers, the cache adds
+  /// only documents with unsynced local writes (and wins for those): any other
+  /// cached document the server did not list was deleted elsewhere.
+  ///
+  /// Known limit: offline, the cache alone is used so archiving still works,
+  /// and an empty or partial cache cannot be told from a complete one. If
+  /// neither source can answer (the cache read itself fails) this throws and
+  /// nothing is moved.
+  Future<List<QueryDocumentSnapshot<Map<String, dynamic>>>> _cashFlowsForMove(
+    CollectionReference<Map<String, dynamic>> ref,
+    String investmentId,
+  ) async {
+    final byId = <String, QueryDocumentSnapshot<Map<String, dynamic>>>{};
+    var serverAnswered = false;
+    try {
+      final server = await ref
+          .where('investmentId', isEqualTo: investmentId)
+          .get(const GetOptions(source: Source.server))
+          .timeout(_serverReadTimeout);
+      for (final doc in server.docs) {
+        byId[doc.id] = doc;
+      }
+      serverAnswered = true;
+    } catch (_) {
+      // Offline or too slow: the cache is all there is.
+    }
+    try {
+      final cached = await ref
+          .where('investmentId', isEqualTo: investmentId)
+          .get(const GetOptions(source: Source.cache));
+      for (final doc in cached.docs) {
+        // Once the server has answered, a cached document it did not list was
+        // deleted elsewhere, unless it is an edit not yet synced from here.
+        if (!serverAnswered || doc.metadata.hasPendingWrites) {
+          byId[doc.id] = doc;
+        }
+      }
+    } catch (e, st) {
+      if (!serverAnswered) {
+        throw NetworkException.noConnection(cause: e, stackTrace: st);
+      }
+    }
+    return byId.values.toList();
   }
 
   static void _removeBinFields(Map<String, dynamic> data) {

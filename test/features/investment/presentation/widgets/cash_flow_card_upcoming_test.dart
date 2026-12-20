@@ -16,6 +16,7 @@ Future<void> _pump(
   bool readOnly = false,
   VoidCallback? onReceived,
   VoidCallback? onNotReceived,
+  VoidCallback? onDuplicate,
 }) async {
   SharedPreferences.setMockInitialValues({'privacy_mode_enabled': false});
   final prefs = await SharedPreferences.getInstance();
@@ -49,6 +50,7 @@ Future<void> _pump(
             isReadOnly: readOnly,
             onReceived: onReceived,
             onNotReceived: onNotReceived,
+            onDuplicate: onDuplicate,
           ),
         ),
       ),
@@ -93,27 +95,29 @@ void main() {
     expect(dimOf(tester), 1);
   });
 
-  testWidgets('a due payment that awaits confirmation asks if it was received',
-      (tester) async {
-    var received = 0;
-    var notReceived = 0;
-    await _pump(
-      tester,
-      DateTime.now().subtract(const Duration(days: 1)),
-      awaiting: true,
-      onReceived: () => received++,
-      onNotReceived: () => notReceived++,
-    );
+  testWidgets(
+    'a due payment that awaits confirmation asks if it was received',
+    (tester) async {
+      var received = 0;
+      var notReceived = 0;
+      await _pump(
+        tester,
+        DateTime.now().subtract(const Duration(days: 1)),
+        awaiting: true,
+        onReceived: () => received++,
+        onNotReceived: () => notReceived++,
+      );
 
-    expect(find.textContaining('Awaiting confirmation'), findsOneWidget);
-    expect(find.text('Did you receive this payment?'), findsOneWidget);
-    expect(dimOf(tester), 0.6);
+      expect(find.textContaining('Awaiting confirmation'), findsOneWidget);
+      expect(find.text('Did you receive this payment?'), findsOneWidget);
+      expect(dimOf(tester), 0.6);
 
-    await tester.tap(find.text('Received'));
-    await tester.tap(find.text('Not received'));
-    expect(received, 1);
-    expect(notReceived, 1);
-  });
+      await tester.tap(find.text('Received'));
+      await tester.tap(find.text('Not received'));
+      expect(received, 1);
+      expect(notReceived, 1);
+    },
+  );
 
   testWidgets('a payment awaiting its future day has no buttons', (
     tester,
@@ -151,5 +155,42 @@ void main() {
       onNotReceived: () {},
     );
     expect(find.text('Received'), findsNothing);
+  });
+
+  testWidgets('long-press opens Edit, Duplicate and Delete', (tester) async {
+    await _pump(tester, DateTime(2026, 1, 1), onDuplicate: () {});
+
+    await tester.longPress(find.byType(InkWell).first);
+    await tester.pumpAndSettle();
+
+    expect(find.text('Edit'), findsOneWidget);
+    expect(find.text('Duplicate'), findsOneWidget);
+    expect(find.text('Delete'), findsOneWidget);
+  });
+
+  testWidgets('choosing Duplicate from the sheet calls onDuplicate', (
+    tester,
+  ) async {
+    var duplicated = 0;
+    await _pump(tester, DateTime(2026, 1, 1), onDuplicate: () => duplicated++);
+
+    await tester.longPress(find.byType(InkWell).first);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Duplicate'));
+    await tester.pumpAndSettle();
+
+    expect(duplicated, 1);
+  });
+
+  testWidgets('without onDuplicate the sheet has no Duplicate row', (
+    tester,
+  ) async {
+    await _pump(tester, DateTime(2026, 1, 1));
+
+    await tester.longPress(find.byType(InkWell).first);
+    await tester.pumpAndSettle();
+
+    expect(find.text('Edit'), findsOneWidget);
+    expect(find.text('Duplicate'), findsNothing);
   });
 }

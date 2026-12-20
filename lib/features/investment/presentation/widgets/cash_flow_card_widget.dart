@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 import 'package:inv_tracker/core/calculations/settled_cash_flows.dart';
@@ -14,6 +15,8 @@ import 'package:inv_tracker/core/services/currency_conversion_service.dart';
 import 'package:inv_tracker/core/widgets/privacy_mask.dart';
 import 'package:inv_tracker/core/providers/privacy_mode_provider.dart';
 
+enum _CardAction { edit, duplicate, delete }
+
 /// A card widget displaying a single cash flow transaction.
 /// Supports swipe-to-edit (right) and swipe-to-delete (left) gestures.
 /// Shows exchange rate information when currency differs from base currency.
@@ -25,6 +28,10 @@ class CashFlowCardWidget extends ConsumerWidget {
   final VoidCallback onEdit;
   final Future<bool?> Function() onConfirmDelete;
   final VoidCallback onDeleted;
+
+  /// Starts a new cash flow copied from this one. Offered in the long-press
+  /// action sheet and as an accessibility action.
+  final VoidCallback? onDuplicate;
 
   /// A read-only card has no swipe, edit or delete: used for archived
   /// investments, whose flows are not in the collection those actions write to.
@@ -44,6 +51,7 @@ class CashFlowCardWidget extends ConsumerWidget {
     required this.onEdit,
     required this.onConfirmDelete,
     required this.onDeleted,
+    this.onDuplicate,
     this.isReadOnly = false,
     this.onReceived,
     this.onNotReceived,
@@ -60,7 +68,7 @@ class CashFlowCardWidget extends ConsumerWidget {
       return RepaintBoundary(
         child: Padding(
           padding: const EdgeInsets.only(bottom: 10),
-          child: _buildCardContent(color, isOutflow, ref),
+          child: _buildCardContent(context, color, isOutflow, ref),
         ),
       );
     }
@@ -73,6 +81,10 @@ class CashFlowCardWidget extends ConsumerWidget {
             const CustomSemanticsAction(label: 'Edit'): () {
               onEdit();
             },
+            if (onDuplicate != null)
+              CustomSemanticsAction(
+                label: AppLocalizations.of(context).duplicate,
+              ): onDuplicate!,
             const CustomSemanticsAction(label: 'Delete'): () async {
               final confirmed = await onConfirmDelete();
               if (confirmed == true) {
@@ -129,7 +141,7 @@ class CashFlowCardWidget extends ConsumerWidget {
                 // purpose, the label says why).
                 Opacity(
                   opacity: _isWaiting ? 0.6 : 1,
-                  child: _buildCardContent(color, isOutflow, ref),
+                  child: _buildCardContent(context, color, isOutflow, ref),
                 ),
                 if (_asksIfReceived) _buildReceivedPrompt(context),
               ],
@@ -140,7 +152,12 @@ class CashFlowCardWidget extends ConsumerWidget {
     );
   }
 
-  Widget _buildCardContent(Color color, bool isOutflow, WidgetRef ref) {
+  Widget _buildCardContent(
+    BuildContext context,
+    Color color,
+    bool isOutflow,
+    WidgetRef ref,
+  ) {
     final baseCurrency = ref.watch(currencyCodeProvider);
 
     return Material(
@@ -150,6 +167,7 @@ class CashFlowCardWidget extends ConsumerWidget {
       shadowColor: Colors.black.withValues(alpha: 0.1),
       child: InkWell(
         onTap: isReadOnly ? null : onTap,
+        onLongPress: isReadOnly ? null : () => _showActions(context),
         borderRadius: BorderRadius.circular(16),
         child: Container(
           padding: const EdgeInsets.all(16),
@@ -224,6 +242,60 @@ class CashFlowCardWidget extends ConsumerWidget {
         ],
       ),
     );
+  }
+
+  /// The long-press menu: the same actions as the swipes, plus Duplicate.
+  Future<void> _showActions(BuildContext context) async {
+    HapticFeedback.mediumImpact();
+    final l10n = AppLocalizations.of(context);
+    var chosen = false;
+    // A second quick tap must not pop the screen under the sheet.
+    void pick(BuildContext sheetContext, _CardAction a) {
+      if (chosen) return;
+      chosen = true;
+      Navigator.pop(sheetContext, a);
+    }
+
+    final action = await showModalBottomSheet<_CardAction>(
+      context: context,
+      showDragHandle: true,
+      builder: (sheetContext) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            ListTile(
+              leading: const Icon(Icons.edit_rounded),
+              title: Text(l10n.edit),
+              onTap: () => pick(sheetContext, _CardAction.edit),
+            ),
+            if (onDuplicate != null)
+              ListTile(
+                leading: const Icon(Icons.copy_rounded),
+                title: Text(l10n.duplicate),
+                onTap: () => pick(sheetContext, _CardAction.duplicate),
+              ),
+            ListTile(
+              leading: Icon(
+                Icons.delete_rounded,
+                color: isDark ? AppColors.errorDark : AppColors.errorLight,
+              ),
+              title: Text(l10n.delete),
+              onTap: () => pick(sheetContext, _CardAction.delete),
+            ),
+          ],
+        ),
+      ),
+    );
+    switch (action) {
+      case _CardAction.edit:
+        onEdit();
+      case _CardAction.duplicate:
+        onDuplicate?.call();
+      case _CardAction.delete:
+        if (await onConfirmDelete() == true) onDeleted();
+      case null:
+        break;
+    }
   }
 
   /// What the icon disc and the type label are tinted with: the brighter hue

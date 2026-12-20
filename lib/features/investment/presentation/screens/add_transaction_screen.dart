@@ -50,12 +50,17 @@ DateTime lastPaymentDateFor(DateTime now) => DateTime(now.year + 10, 12, 31);
 class AddTransactionScreen extends ConsumerStatefulWidget {
   final String investmentId;
   final CashFlowEntity? cashFlowToEdit;
+
+  /// Starts a new cash flow with this one's type, amount, notes, currency and
+  /// weight, dated today, so a repeating payment only needs its date changed.
+  final CashFlowEntity? cashFlowToDuplicate;
   final CashFlowType? initialType;
 
   const AddTransactionScreen({
     super.key,
     required this.investmentId,
     this.cashFlowToEdit,
+    this.cashFlowToDuplicate,
     this.initialType,
   });
 
@@ -86,10 +91,13 @@ class _AddTransactionScreenState extends ConsumerState<AddTransactionScreen>
   void initState() {
     super.initState();
 
-    // Pre-fill if editing
-    if (widget.cashFlowToEdit != null) {
-      final cf = widget.cashFlowToEdit!;
+    // Pre-fill if editing or duplicating
+    final prefill = widget.cashFlowToEdit ?? widget.cashFlowToDuplicate;
+    if (prefill != null) {
+      final cf = prefill;
       _selectedCurrency = cf.currency;
+      // A duplicate keeps the original's currency over the investment's.
+      _currencyPickedByUser = widget.cashFlowToDuplicate != null;
       // In the currency's own precision: a whole yen is "126", not "126.00".
       _amountController.text = cf.amount.toStringAsFixed(
         MoneyPrecision.fractionDigitsFor(
@@ -104,7 +112,8 @@ class _AddTransactionScreenState extends ConsumerState<AddTransactionScreen>
         );
         _weightUnit = cf.quantityUnit!;
       }
-      _selectedDate = cf.date;
+      // A duplicate is a new payment: today, not the copied date.
+      if (widget.isEditing) _selectedDate = cf.date;
       _selectedType = cf.type;
     } else {
       // New cash flows default to the investment's currency, applied in
@@ -181,7 +190,10 @@ class _AddTransactionScreenState extends ConsumerState<AddTransactionScreen>
     // A flow that already has a weight keeps its row, on any investment
     // (an import can bring one), so saving an edit never erases it. Others
     // get it for gold only.
-    if (widget.cashFlowToEdit?.quantity != null) return true;
+    if ((widget.cashFlowToEdit ?? widget.cashFlowToDuplicate)?.quantity !=
+        null) {
+      return true;
+    }
     return ref.read(investmentByIdProvider(widget.investmentId)).value?.type ==
         InvestmentType.gold;
   }

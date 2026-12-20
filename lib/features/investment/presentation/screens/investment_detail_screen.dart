@@ -487,6 +487,10 @@ class _InvestmentDetailScreenState extends ConsumerState<InvestmentDetailScreen>
                           onConfirmDelete: () =>
                               _confirmDeleteCashFlow(context, isDark),
                           onDeleted: () => _deleteCashFlow(cashFlow.id),
+                          // A closed investment takes no new cash flows.
+                          onDuplicate: isClosed
+                              ? null
+                              : () => _navigateToDuplicateTransaction(cashFlow),
                           isReadOnly: isArchived,
                           onReceived: () => _confirmReceived(cashFlow),
                           onNotReceived: () async {
@@ -556,6 +560,18 @@ class _InvestmentDetailScreenState extends ConsumerState<InvestmentDetailScreen>
         builder: (context) => AddTransactionScreen(
           investmentId: widget.investment.id,
           cashFlowToEdit: cashFlow,
+        ),
+      ),
+    );
+  }
+
+  void _navigateToDuplicateTransaction(CashFlowEntity cashFlow) {
+    Navigator.of(context).push(
+      MaterialPageRoute(
+        settings: const RouteSettings(name: AnalyticsScreens.addCashFlow),
+        builder: (context) => AddTransactionScreen(
+          investmentId: widget.investment.id,
+          cashFlowToDuplicate: cashFlow,
         ),
       ),
     );
