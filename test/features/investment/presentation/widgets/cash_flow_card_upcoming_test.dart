@@ -66,11 +66,27 @@ void main() {
     expect(find.textContaining('Upcoming'), findsNothing);
   });
 
-  testWidgets('long-pressing a card duplicates it', (tester) async {
+  testWidgets('long-press opens Edit, Duplicate and Delete', (tester) async {
+    await _pump(tester, DateTime(2026, 1, 1), onDuplicate: () {});
+
+    await tester.longPress(find.byType(InkWell).first);
+    await tester.pumpAndSettle();
+
+    expect(find.text('Edit'), findsOneWidget);
+    expect(find.text('Duplicate'), findsOneWidget);
+    expect(find.text('Delete'), findsOneWidget);
+  });
+
+  testWidgets('choosing Duplicate from the sheet calls onDuplicate', (
+    tester,
+  ) async {
     var duplicated = 0;
     await _pump(tester, DateTime(2026, 1, 1), onDuplicate: () => duplicated++);
 
     await tester.longPress(find.byType(InkWell).first);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Duplicate'));
+    await tester.pumpAndSettle();
 
     expect(duplicated, 1);
   });
