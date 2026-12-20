@@ -29,6 +29,7 @@ class MonthlyCashFlowTrend extends ConsumerWidget {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final trendAsync = ref.watch(monthlyCashFlowTrendProvider);
     final isPrivacyMode = ref.watch(privacyModeProvider);
+    final l10n = AppLocalizations.of(context);
 
     return trendAsync.when(
       data: (data) {
@@ -64,83 +65,88 @@ class MonthlyCashFlowTrend extends ConsumerWidget {
                   child: Row(
                     crossAxisAlignment: CrossAxisAlignment.end,
                     children: data.map((d) {
-                      final months = [
-                        'Jan',
-                        'Feb',
-                        'Mar',
-                        'Apr',
-                        'May',
-                        'Jun',
-                        'Jul',
-                        'Aug',
-                        'Sep',
-                        'Oct',
-                        'Nov',
-                        'Dec',
-                      ];
+                      String spoken(double amount) => isPrivacyMode
+                          ? l10n.hiddenAmount
+                          : AccessibilityUtils.formatCurrencyForScreenReader(
+                              amount,
+                              currencyFormat.currencySymbol,
+                              locale: currencyFormat.locale,
+                            ).trim();
                       return Expanded(
-                        child: Padding(
-                          padding: const EdgeInsets.symmetric(horizontal: 4),
-                          child: Column(
-                            mainAxisAlignment: MainAxisAlignment.end,
-                            children: [
-                              Expanded(
-                                child: Row(
-                                  crossAxisAlignment: CrossAxisAlignment.end,
-                                  children: [
-                                    Expanded(
-                                      child: Container(
-                                        height: maxValue > 0
-                                            ? (d.outflows / maxValue * 80)
-                                            : 0,
-                                        decoration: BoxDecoration(
-                                          // Solid in light: 70% of the deeper
-                                          // red is 3.62:1 on the card, and a
-                                          // tint of it is not allowed.
-                                          color: isDark
-                                              ? AppColors.errorDark.withValues(
-                                                  alpha: 0.7,
-                                                )
-                                              : AppColors.errorLight,
-                                          borderRadius:
-                                              const BorderRadius.vertical(
-                                                top: Radius.circular(4),
-                                              ),
+                        child: Semantics(
+                          container: true,
+                          excludeSemantics: true,
+                          label: l10n.monthlyCashFlowMonthSemantics(
+                            DateFormat.MMMM(l10n.localeName).format(d.month),
+                            spoken(d.outflows),
+                            spoken(d.inflows),
+                          ),
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(horizontal: 4),
+                            child: Column(
+                              mainAxisAlignment: MainAxisAlignment.end,
+                              children: [
+                                Expanded(
+                                  child: Row(
+                                    crossAxisAlignment: CrossAxisAlignment.end,
+                                    children: [
+                                      Expanded(
+                                        child: Container(
+                                          height: maxValue > 0
+                                              ? (d.outflows / maxValue * 80)
+                                              : 0,
+                                          decoration: BoxDecoration(
+                                            // Solid in light: 70% of the deeper
+                                            // red is 3.62:1 on the card, and a
+                                            // tint of it is not allowed.
+                                            color: isDark
+                                                ? AppColors.errorDark
+                                                      .withValues(alpha: 0.7)
+                                                : AppColors.errorLight,
+                                            borderRadius:
+                                                const BorderRadius.vertical(
+                                                  top: Radius.circular(4),
+                                                ),
+                                          ),
                                         ),
                                       ),
-                                    ),
-                                    const SizedBox(width: 2),
-                                    Expanded(
-                                      child: Container(
-                                        height: maxValue > 0
-                                            ? (d.inflows / maxValue * 80)
-                                            : 0,
-                                        decoration: BoxDecoration(
-                                          // Solid in light: 70% of the deeper
-                                          // green is 3.07:1 on the card.
-                                          color: isDark
-                                              ? AppColors.successDark
-                                                    .withValues(alpha: 0.7)
-                                              : AppColors.successLight,
-                                          borderRadius:
-                                              const BorderRadius.vertical(
-                                                top: Radius.circular(4),
-                                              ),
+                                      const SizedBox(width: 2),
+                                      Expanded(
+                                        child: Container(
+                                          height: maxValue > 0
+                                              ? (d.inflows / maxValue * 80)
+                                              : 0,
+                                          decoration: BoxDecoration(
+                                            // Solid in light: 70% of the deeper
+                                            // green is 3.07:1 on the card.
+                                            color: isDark
+                                                ? AppColors.successDark
+                                                      .withValues(alpha: 0.7)
+                                                : AppColors.successLight,
+                                            borderRadius:
+                                                const BorderRadius.vertical(
+                                                  top: Radius.circular(4),
+                                                ),
+                                          ),
                                         ),
                                       ),
-                                    ),
-                                  ],
+                                    ],
+                                  ),
                                 ),
-                              ),
-                              const SizedBox(height: 4),
-                              Text(
-                                months[d.month.month - 1],
-                                style: TextStyle(
-                                  fontSize: 10,
-                                  color: isDark ? Colors.white54 : Colors.grey,
+                                const SizedBox(height: 4),
+                                Text(
+                                  DateFormat.MMM(
+                                    l10n.localeName,
+                                  ).format(d.month),
+                                  style: TextStyle(
+                                    fontSize: 10,
+                                    color: isDark
+                                        ? Colors.white54
+                                        : Colors.grey,
+                                  ),
                                 ),
-                              ),
-                            ],
+                              ],
+                            ),
                           ),
                         ),
                       );
