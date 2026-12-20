@@ -3,6 +3,7 @@ library;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:inv_tracker/core/ads/privacy_options.dart';
 import 'package:inv_tracker/core/error/error_handler.dart';
 import 'package:inv_tracker/core/privacy/privacy_choices.dart';
 import 'package:inv_tracker/features/settings/presentation/widgets/settings_section.dart';
@@ -39,8 +40,28 @@ class PrivacySettingsSection extends ConsumerWidget {
             () => ref.read(crashReportsProvider.notifier).setEnabled(value),
           ),
         ),
+        SettingsNavTile(
+          icon: Icons.ads_click,
+          title: l10n.adPrivacyChoices,
+          subtitle: l10n.adPrivacyChoicesSubtitle,
+          onTap: () => _openAdChoices(context, ref),
+        ),
       ],
     );
+  }
+
+  Future<void> _openAdChoices(BuildContext context, WidgetRef ref) async {
+    final l10n = AppLocalizations.of(context);
+    final messenger = ScaffoldMessenger.of(context);
+    final result = await ref.read(privacyOptionsLauncherProvider).open();
+    final message = switch (result) {
+      PrivacyOptionsResult.shown => null,
+      PrivacyOptionsResult.notNeeded => l10n.adPrivacyChoicesNotNeeded,
+      PrivacyOptionsResult.unavailable => l10n.adPrivacyChoicesUnavailable,
+    };
+    if (message != null) {
+      messenger.showSnackBar(SnackBar(content: Text(message)));
+    }
   }
 
   /// A failed change leaves the switch where it was and tells the user.

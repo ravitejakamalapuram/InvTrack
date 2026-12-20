@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:inv_tracker/core/ads/privacy_options.dart';
 import 'package:inv_tracker/core/privacy/privacy_choices.dart';
 import 'package:inv_tracker/core/providers/shared_preferences_provider.dart';
 import 'package:inv_tracker/features/settings/presentation/widgets/privacy_settings_section.dart';
@@ -16,7 +17,21 @@ class _NoopApplier implements PrivacyCollectionApplier {
   Future<void> setCrashReports(bool enabled) async {}
 }
 
-Future<SharedPreferences> _pump(WidgetTester tester) async {
+class _FakeLauncher implements PrivacyOptionsLauncher {
+  _FakeLauncher(this.result);
+  final PrivacyOptionsResult result;
+  int opened = 0;
+  @override
+  Future<PrivacyOptionsResult> open() async {
+    opened++;
+    return result;
+  }
+}
+
+Future<SharedPreferences> _pump(
+  WidgetTester tester, {
+  PrivacyOptionsLauncher? launcher,
+}) async {
   SharedPreferences.setMockInitialValues({});
   final prefs = await SharedPreferences.getInstance();
   await tester.pumpWidget(
@@ -24,6 +39,9 @@ Future<SharedPreferences> _pump(WidgetTester tester) async {
       overrides: [
         sharedPreferencesProvider.overrideWithValue(prefs),
         privacyCollectionApplierProvider.overrideWithValue(_NoopApplier()),
+        privacyOptionsLauncherProvider.overrideWithValue(
+          launcher ?? _FakeLauncher(PrivacyOptionsResult.shown),
+        ),
       ],
       child: const MaterialApp(
         localizationsDelegates: AppLocalizations.localizationsDelegates,
@@ -74,5 +92,46 @@ void main() {
     final handle = tester.ensureSemantics();
     expect(find.bySemanticsLabel(RegExp('Share usage data')), findsWidgets);
     handle.dispose();
+  });
+
+  testWidgets('Ad privacy choices opens the consent form', (tester) async {
+    final launcher = _FakeLauncher(PrivacyOptionsResult.shown);
+    await _pump(tester, launcher: launcher);
+
+    await tester.tap(find.text('Ad privacy choices'));
+    await tester.pumpAndSettle();
+
+    expect(launcher.opened, 1);
+    expect(find.byType(SnackBar), findsNothing);
+  });
+
+  testWidgets('says so when no ad choices apply in the region', (tester) async {
+    await _pump(
+      tester,
+      launcher: _FakeLauncher(PrivacyOptionsResult.notNeeded),
+    );
+
+    await tester.tap(find.text('Ad privacy choices'));
+    await tester.pumpAndSettle();
+
+    expect(
+      find.text('No ad privacy choices apply in your region.'),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('says so when the form cannot load', (tester) async {
+    await _pump(
+      tester,
+      launcher: _FakeLauncher(PrivacyOptionsResult.unavailable),
+    );
+
+    await tester.tap(find.text('Ad privacy choices'));
+    await tester.pumpAndSettle();
+
+    expect(
+      find.textContaining('Could not load ad privacy choices'),
+      findsOneWidget,
+    );
   });
 }

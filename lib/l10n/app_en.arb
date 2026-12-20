@@ -267,6 +267,26 @@
     "description": "Switch subtitle for crash reports"
   },
 
+  "adPrivacyChoices": "Ad privacy choices",
+  "@adPrivacyChoices": {
+    "description": "Settings row that reopens Google's ad consent form"
+  },
+
+  "adPrivacyChoicesSubtitle": "Review or change your ad consent.",
+  "@adPrivacyChoicesSubtitle": {
+    "description": "Subtitle of the ad privacy choices row"
+  },
+
+  "adPrivacyChoicesNotNeeded": "No ad privacy choices apply in your region.",
+  "@adPrivacyChoicesNotNeeded": {
+    "description": "Message when the consent form is not required for the user's region"
+  },
+
+  "adPrivacyChoicesUnavailable": "Could not load ad privacy choices. Check your connection and try again.",
+  "@adPrivacyChoicesUnavailable": {
+    "description": "Message when Google's consent form could not be loaded"
+  },
+
   "appLock": "App Lock",
   "@appLock": {
     "description": "App lock settings title"
