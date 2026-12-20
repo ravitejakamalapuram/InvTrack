@@ -70,10 +70,10 @@ void main() {
       )
       .fold<double>(1, (m, o) => o.opacity < m ? o.opacity : m);
 
-  testWidgets('the icon of an upcoming payment is dimmed', (tester) async {
+  testWidgets('an upcoming payment card is dimmed', (tester) async {
     await _pump(tester, DateTime.now().add(const Duration(days: 20)));
 
-    expect(dimOf(tester), 0.4);
+    expect(dimOf(tester), 0.6);
   });
 
   testWidgets('a settled payment is not dimmed', (tester) async {
