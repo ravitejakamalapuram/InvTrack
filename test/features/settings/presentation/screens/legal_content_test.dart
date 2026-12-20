@@ -393,13 +393,17 @@ void main() {
       () {
         expect(privacyPolicyContent, contains('shows ads only if you choose'));
         expect(privacyPolicyContent, contains('as CSV or ZIP'));
-        // Only the rewarded-ad player may touch the ads library, and no other
-        // ad format or mock-purchase code may exist.
+        // Only the rewarded-ad player and the consent-form launcher (the
+        // Settings "Ad privacy choices" row; it shows no ads) may touch the ads
+        // library, and no other ad format or mock-purchase code may exist.
         final usesAdsLibrary = [
           for (final file in _libDartFiles())
             if (file.source.contains('google_mobile_ads')) file.path,
         ];
-        expect(usesAdsLibrary, ['lib/core/ads/admob_rewarded_player.dart']);
+        expect(usesAdsLibrary, [
+          'lib/core/ads/admob_rewarded_player.dart',
+          'lib/core/ads/privacy_options.dart',
+        ]);
         final otherFormats = [
           for (final file in _libDartFiles())
             if (RegExp(
@@ -416,7 +420,11 @@ void main() {
           Directory(
             'lib/core/ads',
           ).listSync().map((e) => e.path.split('/').last).toList()..sort(),
-          ['admob_rewarded_player.dart', 'rewarded_export_gate.dart'],
+          [
+            'admob_rewarded_player.dart',
+            'privacy_options.dart',
+            'rewarded_export_gate.dart',
+          ],
         );
         expect(Directory('lib/features/premium').existsSync(), isFalse);
       },
