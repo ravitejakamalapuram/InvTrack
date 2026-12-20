@@ -37,6 +37,8 @@ class _MockQueryDoc extends Mock
 
 class _MockBatch extends Mock implements WriteBatch {}
 
+class _MockMetadata extends Mock implements SnapshotMetadata {}
+
 /// One recorded operation: 'set' or 'delete', and the document it touched.
 typedef _Op = ({String kind, DocumentReference ref});
 
@@ -62,6 +64,7 @@ void main() {
     int? cacheCount,
     bool serverFails = false,
     bool cacheFails = false,
+    bool cachePending = false,
   }) {
     final source = docAt(sourceCollection, id);
     final snapshot = _MockDocSnapshot();
@@ -70,13 +73,16 @@ void main() {
     when(() => snapshot.reference).thenReturn(source);
     when(source.get).thenAnswer((_) async => snapshot);
 
-    _MockQuerySnapshot flows(int n) {
+    _MockQuerySnapshot flows(int n, {bool pending = false}) {
       final flowDocs = <QueryDocumentSnapshot<Map<String, dynamic>>>[];
       for (var i = 0; i < n; i++) {
         final flow = _MockQueryDoc();
         when(() => flow.id).thenReturn('cf-$i');
         when(() => flow.data()).thenReturn({'investmentId': id});
         when(() => flow.reference).thenReturn(docAt(flowsCollection, 'cf-$i'));
+        final metadata = _MockMetadata();
+        when(() => metadata.hasPendingWrites).thenReturn(pending);
+        when(() => flow.metadata).thenReturn(metadata);
         flowDocs.add(flow);
       }
       final querySnapshot = _MockQuerySnapshot();
@@ -85,7 +91,7 @@ void main() {
     }
 
     final fromServer = flows(count);
-    final fromCache = flows(cacheCount ?? count);
+    final fromCache = flows(cacheCount ?? count, pending: cachePending);
     final query = _MockQuery();
     when(() => query.get(any())).thenAnswer((i) async {
       final options = i.positionalArguments.first as GetOptions?;
@@ -216,6 +222,37 @@ void main() {
         contains(docAt('archivedCashflows', 'cf-2')),
       );
     });
+
+    test('does not bring back a cash flow the server no longer lists but '
+        'the cache still holds (#1272)', () async {
+      stubSource('investments', 'cashflows', 1, cacheCount: 3);
+
+      await repository.archiveInvestment(id);
+
+      final all = opsPerBatch.expand((ops) => ops).toList();
+      expect(all, hasLength(4));
+      expect(
+        all.map((op) => op.ref),
+        isNot(contains(docAt('archivedCashflows', 'cf-2'))),
+      );
+    });
+
+    test(
+      'keeps cached cash flows with unsynced local writes (#1272)',
+      () async {
+        stubSource(
+          'investments',
+          'cashflows',
+          1,
+          cacheCount: 3,
+          cachePending: true,
+        );
+
+        await repository.archiveInvestment(id);
+
+        expect(opsPerBatch.expand((ops) => ops), hasLength(8));
+      },
+    );
 
     test('still archives from the cache when the server cannot answer '
         '(offline)', () async {

@@ -358,11 +358,14 @@ class FirestoreInvestmentRepository implements InvestmentRepository {
   /// answer plus what the local cache holds (#1272). A cache read can succeed
   /// and still be incomplete, for example on a device that never synced them,
   /// so moving only what it lists would delete the investment and leave the
-  /// rest behind without a parent. The cache wins for a document both list,
-  /// because it also holds edits not yet synced.
+  /// rest behind without a parent. When the server answers, the cache adds
+  /// only documents with unsynced local writes (and wins for those): any other
+  /// cached document the server did not list was deleted elsewhere.
   ///
-  /// Offline, the cache alone is used, so archiving still works. If neither
-  /// source can answer this throws and nothing is moved.
+  /// Known limit: offline, the cache alone is used so archiving still works,
+  /// and an empty or partial cache cannot be told from a complete one. If
+  /// neither source can answer (the cache read itself fails) this throws and
+  /// nothing is moved.
   Future<List<QueryDocumentSnapshot<Map<String, dynamic>>>> _cashFlowsForMove(
     CollectionReference<Map<String, dynamic>> ref,
     String investmentId,
@@ -386,7 +389,11 @@ class FirestoreInvestmentRepository implements InvestmentRepository {
           .where('investmentId', isEqualTo: investmentId)
           .get(const GetOptions(source: Source.cache));
       for (final doc in cached.docs) {
-        byId[doc.id] = doc;
+        // Once the server has answered, a cached document it did not list was
+        // deleted elsewhere, unless it is an edit not yet synced from here.
+        if (!serverAnswered || doc.metadata.hasPendingWrites) {
+          byId[doc.id] = doc;
+        }
       }
     } catch (e, st) {
       if (!serverAnswered) {
