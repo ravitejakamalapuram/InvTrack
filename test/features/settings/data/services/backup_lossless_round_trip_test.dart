@@ -154,7 +154,12 @@ void main() {
     await repo.bulkImport(
       investments: [rich('a', 'Plain')],
       cashFlows: [
-        flow('waiting', 'a', 'w').copyWith(awaitingConfirmation: true),
+        // Only money coming in can wait; the helper's default flow is an outflow.
+        flow(
+          'waiting',
+          'a',
+          'w',
+        ).copyWith(type: CashFlowType.income, awaitingConfirmation: true),
         flow('settled', 'a', 's'),
       ],
     );
