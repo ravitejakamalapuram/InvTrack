@@ -112,7 +112,13 @@ class CashFlowCardWidget extends ConsumerWidget {
               // Only called for delete action
               onDeleted();
             },
-            child: _buildCardContent(color, isOutflow, ref),
+            // A payment dated after today is not counted yet: dim it.
+            child: SettledCashFlows.isUpcoming(cashFlow, DateTime.now())
+                ? Opacity(
+                    opacity: 0.6,
+                    child: _buildCardContent(color, isOutflow, ref),
+                  )
+                : _buildCardContent(color, isOutflow, ref),
           ),
         ),
       ),

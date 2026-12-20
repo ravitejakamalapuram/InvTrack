@@ -60,4 +60,25 @@ void main() {
 
     expect(find.textContaining('Upcoming'), findsNothing);
   });
+
+  double dimOf(WidgetTester tester) => tester
+      .widgetList<Opacity>(
+        find.descendant(
+          of: find.byType(CashFlowCardWidget),
+          matching: find.byType(Opacity),
+        ),
+      )
+      .fold<double>(1, (m, o) => o.opacity < m ? o.opacity : m);
+
+  testWidgets('an upcoming payment is dimmed', (tester) async {
+    await _pump(tester, DateTime.now().add(const Duration(days: 20)));
+
+    expect(dimOf(tester), 0.6);
+  });
+
+  testWidgets('a settled payment is not dimmed', (tester) async {
+    await _pump(tester, DateTime.now().subtract(const Duration(days: 1)));
+
+    expect(dimOf(tester), 1);
+  });
 }
