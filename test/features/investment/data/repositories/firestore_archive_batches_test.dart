@@ -5,6 +5,8 @@
 // never leaves an active investment with part of its cash flows missing.
 //
 // ignore_for_file: subtype_of_sealed_class
+import 'dart:async';
+
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:inv_tracker/features/investment/data/repositories/firestore_investment_repository.dart';
@@ -50,9 +52,17 @@ void main() {
   _MockDoc docAt(String collection, String docId) =>
       docs.putIfAbsent('$collection/$docId', () => _MockDoc(docId));
 
-  /// [sourceCollection] holds the investment and [count] cash flows in
-  /// [flowsCollection].
-  void stubSource(String sourceCollection, String flowsCollection, int count) {
+  /// [sourceCollection] holds the investment. The server holds [count] cash
+  /// flows in [flowsCollection]; the local cache holds [cacheCount] of them
+  /// (all by default). [serverFails] and [cacheFails] make that read throw.
+  void stubSource(
+    String sourceCollection,
+    String flowsCollection,
+    int count, {
+    int? cacheCount,
+    bool serverFails = false,
+    bool cacheFails = false,
+  }) {
     final source = docAt(sourceCollection, id);
     final snapshot = _MockDocSnapshot();
     when(() => snapshot.exists).thenReturn(true);
@@ -60,18 +70,32 @@ void main() {
     when(() => snapshot.reference).thenReturn(source);
     when(source.get).thenAnswer((_) async => snapshot);
 
-    final flowDocs = <QueryDocumentSnapshot<Map<String, dynamic>>>[];
-    for (var n = 0; n < count; n++) {
-      final flow = _MockQueryDoc();
-      when(() => flow.id).thenReturn('cf-$n');
-      when(() => flow.data()).thenReturn({'investmentId': id});
-      when(() => flow.reference).thenReturn(docAt(flowsCollection, 'cf-$n'));
-      flowDocs.add(flow);
+    _MockQuerySnapshot flows(int n) {
+      final flowDocs = <QueryDocumentSnapshot<Map<String, dynamic>>>[];
+      for (var i = 0; i < n; i++) {
+        final flow = _MockQueryDoc();
+        when(() => flow.id).thenReturn('cf-$i');
+        when(() => flow.data()).thenReturn({'investmentId': id});
+        when(() => flow.reference).thenReturn(docAt(flowsCollection, 'cf-$i'));
+        flowDocs.add(flow);
+      }
+      final querySnapshot = _MockQuerySnapshot();
+      when(() => querySnapshot.docs).thenReturn(flowDocs);
+      return querySnapshot;
     }
-    final querySnapshot = _MockQuerySnapshot();
-    when(() => querySnapshot.docs).thenReturn(flowDocs);
+
+    final fromServer = flows(count);
+    final fromCache = flows(cacheCount ?? count);
     final query = _MockQuery();
-    when(query.get).thenAnswer((_) async => querySnapshot);
+    when(() => query.get(any())).thenAnswer((i) async {
+      final options = i.positionalArguments.first as GetOptions?;
+      if (options?.source == Source.cache) {
+        if (cacheFails) throw StateError('cache unusable');
+        return fromCache;
+      }
+      if (serverFails) throw TimeoutException('offline');
+      return fromServer;
+    });
     when(
       () => collections[flowsCollection]!.where('investmentId', isEqualTo: id),
     ).thenReturn(query);
@@ -80,6 +104,7 @@ void main() {
   setUpAll(() {
     registerFallbackValue(_MockDoc());
     registerFallbackValue(<String, dynamic>{});
+    registerFallbackValue(const GetOptions());
   });
 
   setUp(() {
@@ -174,6 +199,50 @@ void main() {
       );
     });
 
+    test('moves the cash flows only the server has when the local cache '
+        'answers with none (#1272)', () async {
+      stubSource('investments', 'cashflows', 3, cacheCount: 0);
+
+      await repository.archiveInvestment(id);
+
+      final all = opsPerBatch.expand((ops) => ops).toList();
+      expect(all, hasLength(8));
+      expect(
+        all.where((op) => op.kind == 'delete').map((op) => op.ref),
+        contains(docAt('cashflows', 'cf-2')),
+      );
+      expect(
+        all.where((op) => op.kind == 'set').map((op) => op.ref),
+        contains(docAt('archivedCashflows', 'cf-2')),
+      );
+    });
+
+    test('still archives from the cache when the server cannot answer '
+        '(offline)', () async {
+      stubSource('investments', 'cashflows', 3, serverFails: true);
+
+      await repository.archiveInvestment(id);
+
+      expect(opsPerBatch.expand((ops) => ops), hasLength(8));
+    });
+
+    test('moves nothing when neither the server nor the cache can list the '
+        'cash flows (#1272)', () async {
+      stubSource(
+        'investments',
+        'cashflows',
+        3,
+        serverFails: true,
+        cacheFails: true,
+      );
+
+      await expectLater(
+        repository.archiveInvestment(id),
+        throwsA(isA<Object>()),
+      );
+      expect(opsPerBatch.expand((ops) => ops), isEmpty);
+    });
+
     test('keeps a small investment in one batch', () async {
       stubSource('investments', 'cashflows', 3);
 
@@ -185,6 +254,21 @@ void main() {
   });
 
   group('unarchiveInvestment', () {
+    test('moves the cash flows only the server has when the local cache '
+        'answers with none (#1272)', () async {
+      stubSource('archivedInvestments', 'archivedCashflows', 3, cacheCount: 0);
+
+      await repository.unarchiveInvestment(id);
+
+      expect(
+        opsPerBatch
+            .expand((ops) => ops)
+            .where((op) => op.kind == 'set')
+            .map((op) => op.ref),
+        contains(docAt('cashflows', 'cf-2')),
+      );
+    });
+
     test('commits an investment with 300 cash flows in batches of at most '
         '500 operations', () async {
       stubSource('archivedInvestments', 'archivedCashflows', 300);
