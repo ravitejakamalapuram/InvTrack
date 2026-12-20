@@ -42,16 +42,23 @@ class UmpPrivacyOptionsLauncher implements PrivacyOptionsLauncher {
       if (!await updated.future.timeout(_timeout, onTimeout: () => false)) {
         return PrivacyOptionsResult.unavailable;
       }
+      // Show the first-time form if this user has not seen it yet (Google's
+      // own sample does this before reading the status).
+      final firstForm = Completer<void>();
+      await ConsentForm.loadAndShowConsentFormIfRequired((_) {
+        if (!firstForm.isCompleted) firstForm.complete();
+      });
+      await firstForm.future;
       final status = await ConsentInformation.instance
           .getPrivacyOptionsRequirementStatus();
       if (status != PrivacyOptionsRequirementStatus.required) {
         return PrivacyOptionsResult.notNeeded;
       }
-      final closed = Completer<void>();
-      await ConsentForm.showPrivacyOptionsForm((_) {
-        if (!closed.isCompleted) closed.complete();
+      final closed = Completer<FormError?>();
+      await ConsentForm.showPrivacyOptionsForm((error) {
+        if (!closed.isCompleted) closed.complete(error);
       });
-      await closed.future;
+      if (await closed.future != null) return PrivacyOptionsResult.unavailable;
       return PrivacyOptionsResult.shown;
     } catch (_) {
       return PrivacyOptionsResult.unavailable;

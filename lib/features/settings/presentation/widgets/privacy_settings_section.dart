@@ -13,6 +13,9 @@ import 'package:inv_tracker/l10n/generated/app_localizations.dart';
 class PrivacySettingsSection extends ConsumerWidget {
   const PrivacySettingsSection({super.key});
 
+  // One request at a time: a second tap while Google is loading is ignored.
+  static bool _opening = false;
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context);
@@ -51,9 +54,16 @@ class PrivacySettingsSection extends ConsumerWidget {
   }
 
   Future<void> _openAdChoices(BuildContext context, WidgetRef ref) async {
+    if (_opening) return;
+    _opening = true;
     final l10n = AppLocalizations.of(context);
     final messenger = ScaffoldMessenger.of(context);
-    final result = await ref.read(privacyOptionsLauncherProvider).open();
+    final PrivacyOptionsResult result;
+    try {
+      result = await ref.read(privacyOptionsLauncherProvider).open();
+    } finally {
+      _opening = false;
+    }
     final message = switch (result) {
       PrivacyOptionsResult.shown => null,
       PrivacyOptionsResult.notNeeded => l10n.adPrivacyChoicesNotNeeded,
