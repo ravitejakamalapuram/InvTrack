@@ -9,7 +9,11 @@ import 'package:inv_tracker/l10n/generated/app_localizations.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:inv_tracker/features/settings/presentation/providers/settings_provider.dart';
 
-Future<void> _pump(WidgetTester tester, DateTime date) async {
+Future<void> _pump(
+  WidgetTester tester,
+  DateTime date, {
+  VoidCallback? onDuplicate,
+}) async {
   SharedPreferences.setMockInitialValues({'privacy_mode_enabled': false});
   final prefs = await SharedPreferences.getInstance();
   await tester.pumpWidget(
@@ -38,6 +42,7 @@ Future<void> _pump(WidgetTester tester, DateTime date) async {
             onEdit: () {},
             onConfirmDelete: () async => false,
             onDeleted: () {},
+            onDuplicate: onDuplicate,
           ),
         ),
       ),
@@ -59,5 +64,42 @@ void main() {
     await _pump(tester, DateTime.now().subtract(const Duration(days: 1)));
 
     expect(find.textContaining('Upcoming'), findsNothing);
+  });
+
+  testWidgets('long-press opens Edit, Duplicate and Delete', (tester) async {
+    await _pump(tester, DateTime(2026, 1, 1), onDuplicate: () {});
+
+    await tester.longPress(find.byType(InkWell).first);
+    await tester.pumpAndSettle();
+
+    expect(find.text('Edit'), findsOneWidget);
+    expect(find.text('Duplicate'), findsOneWidget);
+    expect(find.text('Delete'), findsOneWidget);
+  });
+
+  testWidgets('choosing Duplicate from the sheet calls onDuplicate', (
+    tester,
+  ) async {
+    var duplicated = 0;
+    await _pump(tester, DateTime(2026, 1, 1), onDuplicate: () => duplicated++);
+
+    await tester.longPress(find.byType(InkWell).first);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Duplicate'));
+    await tester.pumpAndSettle();
+
+    expect(duplicated, 1);
+  });
+
+  testWidgets('without onDuplicate the sheet has no Duplicate row', (
+    tester,
+  ) async {
+    await _pump(tester, DateTime(2026, 1, 1));
+
+    await tester.longPress(find.byType(InkWell).first);
+    await tester.pumpAndSettle();
+
+    expect(find.text('Edit'), findsOneWidget);
+    expect(find.text('Duplicate'), findsNothing);
   });
 }
