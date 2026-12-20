@@ -295,9 +295,10 @@ class FirestoreInvestmentRepository implements InvestmentRepository {
   @override
   Future<void> archiveInvestment(String id) => _archive(id);
 
-  /// Moves an active investment to the archived collections. With [binAt] it
-  /// is also marked as deleted at that time (the "Recently deleted" bin).
-  Future<void> _archive(String id, {DateTime? binAt}) async {
+  /// Moves an active investment to the archived collections. With [bin] it
+  /// is also marked as deleted (the "Recently deleted" bin), at the server's
+  /// time, so a wrong phone clock cannot change when it expires.
+  Future<void> _archive(String id, {bool bin = false}) async {
     // Move investment from active to archived collection
     try {
       final doc = await _investmentsRef.doc(id).get();
@@ -309,8 +310,8 @@ class FirestoreInvestmentRepository implements InvestmentRepository {
       // An active document can carry stale bin fields (an older app version
       // un-archived it from the bin); a plain archive must never inherit them.
       _removeBinFields(investmentData);
-      if (binAt != null) {
-        investmentData['deletedAt'] = Timestamp.fromDate(binAt);
+      if (bin) {
+        investmentData['deletedAt'] = FieldValue.serverTimestamp();
         investmentData['deletedFromArchive'] = false;
       }
 
@@ -403,6 +404,14 @@ class FirestoreInvestmentRepository implements InvestmentRepository {
     return byId.values.toList();
   }
 
+  /// Whether [data] is an investment in the bin.
+  ///
+  /// Checks that the field exists, not that it has a value: until the server
+  /// has stamped a delete made on this phone, Firestore reads the pending
+  /// server timestamp as null. Documents that are not binned have no field.
+  static bool _isBinned(Map<String, dynamic> data) =>
+      data.containsKey('deletedAt');
+
   static void _removeBinFields(Map<String, dynamic> data) {
     data.remove('deletedAt');
     data.remove('deletedFromArchive');
@@ -412,22 +421,21 @@ class FirestoreInvestmentRepository implements InvestmentRepository {
 
   @override
   Future<bool> moveToBin(String id) async {
-    final now = DateTime.now();
     // The active document first: the list keeps it in the local cache, so
     // deleting works offline. Only when it is absent is the archive checked.
     final active = await _investmentsRef.doc(id).get();
     if (active.exists) {
-      await _archive(id, binAt: now);
+      await _archive(id, bin: true);
       return true;
     }
     final archived = await _archivedInvestmentsRef.doc(id).get();
-    if (!archived.exists || archived.data()?['deletedAt'] != null) {
+    if (!archived.exists || _isBinned(archived.data()!)) {
       return false;
     }
     // Already archived: mark it in place, remembering to restore it there.
     await _executeWrite(
       () => _archivedInvestmentsRef.doc(id).update({
-        'deletedAt': Timestamp.fromDate(now),
+        'deletedAt': FieldValue.serverTimestamp(),
         'deletedFromArchive': true,
         'updatedAt': FieldValue.serverTimestamp(),
       }),
@@ -452,7 +460,7 @@ class FirestoreInvestmentRepository implements InvestmentRepository {
         .map(
           (snapshot) =>
               snapshot.docs
-                  .where((doc) => doc.data()['deletedAt'] != null)
+                  .where((doc) => _isBinned(doc.data()))
                   .map((doc) => _investmentFromFirestore(doc.data(), doc.id))
                   .toList()
                 ..sort((a, b) => b.deletedAt!.compareTo(a.deletedAt!)),
@@ -462,7 +470,7 @@ class FirestoreInvestmentRepository implements InvestmentRepository {
   @override
   Future<RestoreOutcome> restoreDeletedInvestment(String id) async {
     final doc = await _archivedInvestmentsRef.doc(id).get();
-    if (!doc.exists || doc.data()?['deletedAt'] == null) {
+    if (!doc.exists || !_isBinned(doc.data()!)) {
       return RestoreOutcome.notFound;
     }
     if (doc.data()!['deletedFromArchive'] == true) {
@@ -724,7 +732,7 @@ class FirestoreInvestmentRepository implements InvestmentRepository {
         .snapshots()
         .map(
           (snapshot) => snapshot.docs
-              .where((doc) => doc.data()['deletedAt'] == null)
+              .where((doc) => !_isBinned(doc.data()))
               .map((doc) => _investmentFromFirestore(doc.data(), doc.id))
               .toList(),
         );
@@ -763,7 +771,7 @@ class FirestoreInvestmentRepository implements InvestmentRepository {
         .map(
           (snapshot) =>
               snapshot.docs.any(
-                (doc) => !ignoreBinned || doc.data()['deletedAt'] == null,
+                (doc) => !ignoreBinned || !_isBinned(doc.data()),
               )
               ? false
               : snapshot.metadata.isFromCache
@@ -1278,7 +1286,11 @@ class FirestoreInvestmentRepository implements InvestmentRepository {
         data['incomeFrequency'] as String?,
       ),
       isArchived: data['isArchived'] as bool? ?? false,
-      deletedAt: (data['deletedAt'] as Timestamp?)?.toDate(),
+      // A delete not yet stamped by the server reads as null: show it as
+      // deleted just now, as updatedAt does.
+      deletedAt: _isBinned(data)
+          ? ((data['deletedAt'] as Timestamp?)?.toDate() ?? DateTime.now())
+          : null,
       // New enhanced data capture fields
       startDate: _dateFromFirestore(data['startDate'], offsetAt),
       expectedRate: (data['expectedRate'] as num?)?.toDouble(),
