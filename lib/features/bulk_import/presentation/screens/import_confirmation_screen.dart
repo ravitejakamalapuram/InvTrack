@@ -234,6 +234,7 @@ class _ImportConfirmationScreenState
               createdAt: now,
               quantity: row.quantity,
               quantityUnit: row.quantityUnit,
+              awaitingConfirmation: row.awaitingConfirmation,
             ),
           );
         }

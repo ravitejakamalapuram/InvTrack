@@ -582,6 +582,7 @@ class DataExportService {
       'Investment ID',
       'Quantity',
       'Unit',
+      'Awaiting Confirmation',
     ]);
 
     // Sort by date
@@ -604,6 +605,8 @@ class DataExportService {
         // Weight (#946); blank when the flow has none.
         item.cashFlow.quantity ?? '',
         item.cashFlow.quantityUnit?.name ?? '',
+        // #1311: a payment still waiting for the user's confirmation.
+        item.cashFlow.awaitingConfirmation ? 'Yes' : '',
       ]);
     }
 

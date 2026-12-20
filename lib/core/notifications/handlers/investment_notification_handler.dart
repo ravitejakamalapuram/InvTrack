@@ -11,6 +11,22 @@ import 'package:inv_tracker/features/investment/domain/entities/investment_entit
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:timezone/timezone.dart' as tz;
 
+/// A payment that awaits the user's confirmation, as the notification sync
+/// needs it. It carries the investment's name, never an amount.
+class AwaitingPayment {
+  final String flowId;
+  final String investmentId;
+  final String investmentName;
+  final DateTime date;
+
+  const AwaitingPayment({
+    required this.flowId,
+    required this.investmentId,
+    required this.investmentName,
+    required this.date,
+  });
+}
+
 /// Handler for investment-related notifications.
 ///
 /// Manages:
@@ -45,6 +61,105 @@ class InvestmentNotificationHandler with NotificationPreferencesMixin {
   /// again before it accepts a date, so a 09:00 alarm handed over a moment
   /// before 09:00 would be rejected as past.
   static const Duration _dueLeeway = Duration(seconds: 30);
+
+  // ============ Payment checks (#1311) ============
+
+  /// When the app asks "did you receive it?" for a payment dated [paymentDate]:
+  /// 09:00 that day, then 09:00 one and three days later. Times at or before
+  /// [now] are left out. [step] is the position in that list of three.
+  static List<({int step, DateTime at})> paymentCheckTimes(
+    DateTime paymentDate,
+    DateTime now,
+  ) {
+    const dayOffsets = [0, 1, 3];
+    return [
+      for (var step = 0; step < dayOffsets.length; step++)
+        if (DateTime(
+          paymentDate.year,
+          paymentDate.month,
+          paymentDate.day + dayOffsets[step],
+          9,
+        ).isAfter(now))
+          (
+            step: step,
+            at: DateTime(
+              paymentDate.year,
+              paymentDate.month,
+              paymentDate.day + dayOffsets[step],
+              9,
+            ),
+          ),
+    ];
+  }
+
+  /// Makes the scheduled payment checks match [payments]: schedules what is
+  /// missing and cancels the checks of payments that no longer wait (confirmed
+  /// or deleted). Turning income reminders off cancels them all. The text
+  /// names the investment and no amount.
+  Future<void> syncPaymentChecks(
+    List<AwaitingPayment> payments, {
+    bool Function()? isCancelled,
+  }) async {
+    await ensureInitialized();
+    final now = _clock();
+    final wanted = <int, ({AwaitingPayment payment, DateTime at})>{};
+    if (incomeRemindersEnabled) {
+      for (final payment in payments) {
+        try {
+          for (final t in paymentCheckTimes(payment.date, now)) {
+            wanted[NotificationIds.paymentCheck(payment.flowId, t.step)] = (
+              payment: payment,
+              at: t.at,
+            );
+          }
+        } catch (e) {
+          // Out of id slots: this payment gets no reminder, the card in the
+          // app still asks. Logged by type only (no name, no id).
+          LoggerService.warn(
+            'Payment check not scheduled',
+            metadata: {'errorType': e.runtimeType.toString()},
+          );
+        }
+      }
+    }
+
+    final pending = await _plugin.pendingNotificationRequests();
+    for (final request in pending) {
+      if (NotificationIds.isPaymentCheckId(request.id) &&
+          !wanted.containsKey(request.id)) {
+        await _plugin.cancel(id: request.id);
+      }
+    }
+
+    const details = NotificationDetails(
+      android: AndroidNotificationDetails(
+        NotificationChannels.incomeReminders,
+        'Income Reminders',
+        channelDescription: 'Reminders about expected payments',
+        importance: Importance.defaultImportance,
+        priority: Priority.defaultPriority,
+        visibility: NotificationVisibility.private,
+      ),
+      iOS: DarwinNotificationDetails(
+        presentAlert: true,
+        presentBadge: true,
+        presentSound: true,
+      ),
+    );
+    for (final entry in wanted.entries) {
+      if (isCancelled?.call() ?? false) return;
+      final p = entry.value.payment;
+      await _plugin.zonedSchedule(
+        id: entry.key,
+        title: 'Did you receive your ${p.investmentName} payment?',
+        body: 'Tap to confirm it, so it counts in your returns.',
+        scheduledDate: tz.TZDateTime.from(entry.value.at, tz.local),
+        notificationDetails: details,
+        androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
+        payload: NotificationPayload.paymentCheck(p.investmentId),
+      );
+    }
+  }
 
   // ============ Income Reminders ============
 

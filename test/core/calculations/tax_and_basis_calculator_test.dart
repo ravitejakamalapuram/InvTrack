@@ -15,6 +15,8 @@ class SimpleCashFlow implements ICashFlow {
   final String currency;
   @override
   final CalculationCashFlowType calculationType;
+  @override
+  bool get awaitingConfirmation => false;
 
   const SimpleCashFlow({
     required this.investmentId,

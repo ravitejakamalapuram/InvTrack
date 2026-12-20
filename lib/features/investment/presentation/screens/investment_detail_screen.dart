@@ -492,6 +492,13 @@ class _InvestmentDetailScreenState extends ConsumerState<InvestmentDetailScreen>
                               ? null
                               : () => _navigateToDuplicateTransaction(cashFlow),
                           isReadOnly: isArchived,
+                          onReceived: () => _confirmReceived(cashFlow),
+                          onNotReceived: () async {
+                            if (await _confirmDeleteCashFlow(context, isDark) ==
+                                true) {
+                              _deleteCashFlow(cashFlow.id);
+                            }
+                          },
                         );
                       },
                       childCount: sortedFlows.length,
@@ -591,6 +598,19 @@ class _InvestmentDetailScreenState extends ConsumerState<InvestmentDetailScreen>
   void _deleteCashFlow(String cashFlowId) {
     ref.read(investmentNotifierProvider.notifier).deleteCashFlow(cashFlowId);
     AppFeedback.showSuccess(context, 'Transaction deleted');
+  }
+
+  /// "Received" on a payment awaiting confirmation: it counts from now on.
+  Future<void> _confirmReceived(CashFlowEntity cashFlow) async {
+    try {
+      await ref
+          .read(investmentNotifierProvider.notifier)
+          .confirmCashFlowReceived(cashFlow);
+    } catch (_) {
+      if (mounted) {
+        AppFeedback.showError(context, 'Could not confirm the payment');
+      }
+    }
   }
 
   Widget _buildEmptyCashFlows(bool isDark) {

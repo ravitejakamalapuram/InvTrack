@@ -149,6 +149,40 @@ void main() {
     expect(notes, unorderedEquals(['first\nsecond', 'only']));
   });
 
+  test('a payment awaiting confirmation is still awaiting after a restore '
+      '(#1311)', () async {
+    await repo.bulkImport(
+      investments: [rich('a', 'Plain')],
+      cashFlows: [
+        // Only money coming in can wait; the helper's default flow is an outflow.
+        flow(
+          'waiting',
+          'a',
+          'w',
+        ).copyWith(type: CashFlowType.income, awaitingConfirmation: true),
+        flow('settled', 'a', 's'),
+      ],
+    );
+    final zip = await export.exportAsZipBytes();
+    await repo.bulkDelete(['a']);
+
+    final result = await import.importFromZip(
+      zip.bytes,
+      ImportStrategy.replace,
+      baseCurrency: 'INR',
+    );
+    expect(result.errors, isEmpty);
+
+    final back = [
+      for (final inv in await repo.getAllInvestments())
+        ...await repo.getCashFlowsByInvestment(inv.id),
+    ];
+    expect(
+      {for (final cf in back) cf.notes: cf.awaitingConfirmation},
+      {'w': true, 's': false},
+    );
+  });
+
   test(
     'notes that start like a spreadsheet formula come back unchanged',
     () async {

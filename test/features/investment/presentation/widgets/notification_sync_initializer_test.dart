@@ -380,6 +380,36 @@ void main() {
       },
     );
 
+    testWidgets('a payment awaiting confirmation gets its checks, and loses '
+        'them once confirmed (#1311)', (tester) async {
+      final waiting = CashFlowEntity(
+        id: 'flow-1',
+        investmentId: 'inv-p2p',
+        type: CashFlowType.income,
+        amount: 500,
+        currency: 'INR',
+        date: DateTime(2026, 10, 20),
+        createdAt: DateTime(2026, 10, 1),
+        awaitingConfirmation: true,
+      );
+      Set<int> checkIds() => fakePlugin.scheduledNotifications
+          .map((n) => n.id)
+          .where(NotificationIds.isPaymentCheckId)
+          .toSet();
+
+      await pumpInitializer(tester);
+      auth.add(user('uid-a'));
+      investments.add([p2p]);
+      cashFlows.add([waiting]);
+      await settle(tester);
+      expect(checkIds(), hasLength(3));
+
+      cashFlows.add([waiting.copyWith(awaitingConfirmation: false)]);
+      await settle(tester);
+
+      expect(checkIds(), isEmpty);
+    });
+
     testWidgets('turning income reminders back on reschedules them', (
       tester,
     ) async {

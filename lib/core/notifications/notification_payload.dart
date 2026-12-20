@@ -124,6 +124,13 @@ class NotificationPayload {
           params: {'source': 'finish_setup'},
         );
 
+      case 'payment_check':
+        return NotificationPayload(
+          type: NotificationPayloadType.investmentDetail,
+          investmentId: parts.length > 1 ? parts[1] : null,
+          params: {'source': 'payment_check'},
+        );
+
       case 'monthly_recap':
         return NotificationPayload(
           type: NotificationPayloadType.monthlyRecap,
@@ -236,6 +243,10 @@ class NotificationPayload {
   /// Create a payload string for income reminder
   static String incomeReminder(String investmentId) =>
       'income_reminder:$investmentId';
+
+  /// Create a payload string for the "did you receive it?" check
+  static String paymentCheck(String investmentId) =>
+      'payment_check:$investmentId';
 
   /// Create a payload string for the "finish setting up" nudge
   static String finishSetup(String investmentId) =>
