@@ -141,11 +141,12 @@ void main() {
       'ads_first_open_ms',
       DateTime(2020).millisecondsSinceEpoch,
     );
-    await open(tester, _FakeTaxYearExport(years: [previous]));
+    final fake = await open(tester, _FakeTaxYearExport(years: [previous]));
     await tester.tap(find.text('Tax-year statement'));
     await tester.pumpAndSettle();
     await tester.tap(find.text(label(previous)));
     await tester.pumpAndSettle();
+    expect(fake.exported.single.fyStart, previous);
     expect(find.byType(AlertDialog), findsNothing);
   });
 
