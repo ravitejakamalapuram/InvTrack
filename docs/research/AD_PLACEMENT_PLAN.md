@@ -4,14 +4,16 @@ Plan only. No ad code is in this change. Written 2026-12-20 against `main` at `b
 
 ## Summary
 
-Ads stay (owner decision 2026-11-27) and must be tasteful. InvTrack is a finance app, so the trust cost of a bad ad is high and the revenue at today's size is small. Recommendation: **keep the one live spot, add two quiet ones, and ship nothing else until four weeks of data say it is safe.**
+Ads stay (owner decision 2026-11-27) and must be tasteful. InvTrack is a finance app, so the trust cost of a bad ad is high and the revenue at today's size is small.
 
-1. Live: opt-in rewarded ad after a data export (keep, measure).
-2. Build first: a "Support InvTrack" row in Settings that plays one opt-in rewarded ad. Small, no new ad format, reuses the export gate.
-3. Build second: one native card labelled "Sponsored" at the bottom of the Tips sheet (opened from the bell), dismissible.
-4. Everything else is a "no" for now (table below).
+**Policy correction (2026-12-23).** AdMob's rewarded ad rules need a real reward, described before the ad, and forbid wording such as "watch this ad to support our business" ([rewarded ad policy](https://support.google.com/admob/answer/7313578), [program policies](https://support.google.com/admob/answer/48182)). So:
 
-Rough size of the prize (assumptions, not data): about 250 users, one rewarded view per user per month and a few Tips-sheet opens give well under ₹500 a month. The spots are cheap to build, so they are worth doing, but growth work earns far more than ad tuning until the user count is several thousand.
+1. The live after-export prompt ("Help keep InvTrack free?", "One short ad helps pay for it") gives no reward and asks for support. It breaks those rules and should be turned off. The owner decides.
+2. The earlier "Support InvTrack" Settings row is dropped. Do not build it.
+3. Build first: one native card labelled "Sponsored" at the bottom of the Tips sheet (opened from the bell), dismissible.
+4. A rewarded ad comes back only when there is a real in-app reward to give. Never put the user's own data export behind it.
+
+Rough size of the prize (assumptions, not data): about 250 users and a few Tips-sheet opens give well under ₹500 a month. The spots are cheap to build, so they are worth doing, but growth work earns far more than ad tuning until the user count is several thousand.
 
 ## Rules for every spot
 
@@ -27,9 +29,9 @@ Rough size of the prize (assumptions, not data): about 250 users, one rewarded v
 
 | Where | Format | Decision | Why |
 |---|---|---|---|
-| After CSV/ZIP/Tax-Year export | Rewarded, opt-in | Live, keep | User just got value and chooses to say thanks. Already built. |
-| Settings, "Support InvTrack" row | Rewarded, opt-in | Build first | No money on screen, user-started, reuses the existing player and gate. |
-| Tips sheet (bell), after the last tip | Native, "Sponsored", dismissible | Build second | Opened on purpose, no amounts. Gives the first native format a safe test. |
+| After CSV/ZIP/Tax-Year export | Rewarded, opt-in | Turn off (owner decides) | No reward and "support" wording: against AdMob rules. |
+| Settings, "Support InvTrack" row | Rewarded, opt-in | No | Same policy problem. |
+| Tips sheet (bell), after the last tip | Native, "Sponsored", dismissible | Build first | Opened on purpose, no amounts. Gives the first native format a safe test. |
 | Daily tip card on Overview | Native | No | Sits under the hero card with amounts. |
 | Monthly recap and past summaries | Native | No | Both show money. Overrides the older note that the recap could host a card. |
 | Investment list, detail, goals, upcoming, held-with, FIRE | Any | No | Amounts on screen, and this is where users decide things. |
@@ -44,7 +46,7 @@ Flag-gated features (portfolio health, predictive alerts, peer benchmarking, AI 
 
 ## Build order
 
-1. Settings "Support InvTrack" row: small (one row, one l10n string, reuse `offerSupportAd`-style path with a user-started entry, one widget test, analytics placement name `settings_support`). No design mock needed for a plain row, but follow `design/system` list-row style.
+1. Turn off the after-export prompt: small, remove the three export call sites.
 2. Tips-sheet native card: medium (native ad factory on Android, card widget, dismiss, label, privacy and age rules, tests). Needs a mock in `design/` first (CLAUDE.md), including dark mode and the dismissed state.
 
 Each is its own PR. Neither touches amounts, so each merges after a separate agent review and green CI. Treat the consent and privacy-mode checks as risky and test them first.
@@ -55,10 +57,10 @@ Watch for four weeks after each spot ships, then decide the next one:
 
 - Day-7 retention and crash-free users do not drop (stop if day-7 retention falls by 2 points or more against the four weeks before).
 - Play reviews: no new reviews that mention ads. Any one is read, and a trend pauses the spot.
-- Per spot: prompt shown, opened, dismissed and earned counts (the existing rewarded events, plus one native shown/dismissed pair).
+- Per spot: prompt shown, opened, dismissed and earned counts (one native shown/dismissed pair).
 - Revenue per user per month, to decide whether more spots are worth the risk.
 
 ## Open questions for the owner
 
-- Is a Settings "Support InvTrack" row acceptable, with no reward beyond saying thanks?
+- Turn off the after-export prompt?
 - Does the owner still want the Play Data safety form, AdMob payment and category blocks, and the no-AD_ID device check done before any new spot ships? They are listed as the owner's in the ads decision note.
