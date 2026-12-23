@@ -11,6 +11,7 @@ import 'package:firebase_performance/firebase_performance.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:inv_tracker/core/analytics/crashlytics_service.dart';
+import 'package:inv_tracker/core/logging/logger_service.dart';
 import 'package:inv_tracker/core/providers/shared_preferences_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -114,10 +115,20 @@ class AnalyticsSharingNotifier extends Notifier<bool> {
       // Put both back so what is collected matches what is saved.
       try {
         await applier.setAnalytics(previous);
-      } catch (_) {}
+      } catch (e) {
+        LoggerService.debug(
+          'Failed to roll back analytics collection setting',
+          metadata: {'errorType': e.runtimeType.toString()},
+        );
+      }
       try {
         await applier.setPerformance(previous);
-      } catch (_) {}
+      } catch (e) {
+        LoggerService.debug(
+          'Failed to roll back performance collection setting',
+          metadata: {'errorType': e.runtimeType.toString()},
+        );
+      }
       rethrow;
     }
     state = enabled;
@@ -148,7 +159,12 @@ class CrashReportsNotifier extends Notifier<bool> {
       // The choice was not saved, so put the Crashlytics setting back.
       try {
         await applier.setCrashReports(previous);
-      } catch (_) {}
+      } catch (e) {
+        LoggerService.debug(
+          'Failed to roll back crash reporting setting',
+          metadata: {'errorType': e.runtimeType.toString()},
+        );
+      }
       rethrow;
     }
     state = enabled;

@@ -6,6 +6,7 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/services.dart';
+import 'package:inv_tracker/core/logging/logger_service.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:share_plus/share_plus.dart';
 
@@ -30,7 +31,12 @@ Future<T> _withTempImage<T>(
     Timer(const Duration(minutes: 2), () {
       try {
         if (file.existsSync()) file.deleteSync();
-      } catch (_) {}
+      } catch (e) {
+        LoggerService.debug(
+          'Failed to delete temporary share image',
+          metadata: {'errorType': e.runtimeType.toString()},
+        );
+      }
     });
   }
 }

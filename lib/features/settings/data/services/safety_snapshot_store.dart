@@ -2,6 +2,7 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:inv_tracker/core/error/app_exception.dart';
+import 'package:inv_tracker/core/logging/logger_service.dart';
 import 'package:path/path.dart' as path;
 
 /// Why a safety snapshot was taken (today only a Replace import). Only these
@@ -99,7 +100,12 @@ class SafetySnapshotStore {
       // The copy is saved; a failed clean-up must not make the save fail.
       try {
         await _prune(ownerId);
-      } catch (_) {}
+      } catch (e) {
+        LoggerService.debug(
+          'Failed to prune old safety snapshots',
+          metadata: {'errorType': e.runtimeType.toString()},
+        );
+      }
     }
     return saved;
   }

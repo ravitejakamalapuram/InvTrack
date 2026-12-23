@@ -7,6 +7,7 @@ import 'dart:math';
 
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:inv_tracker/core/logging/logger_service.dart';
 import 'package:inv_tracker/core/providers/shared_preferences_provider.dart';
 import 'package:inv_tracker/features/tips/domain/tip.dart';
 import 'package:inv_tracker/features/tips/domain/tip_picker.dart';
@@ -63,7 +64,12 @@ Future<void> _seedHistory(SharedPreferences prefs) async {
       dailyTipHistoryKey,
       seen.length > 7 ? seen.sublist(seen.length - 7) : seen,
     );
-  } catch (_) {}
+  } catch (e) {
+    LoggerService.debug(
+      'Failed to seed daily tip history',
+      metadata: {'errorType': e.runtimeType.toString()},
+    );
+  }
 }
 
 String _dayKey(DateTime d) =>

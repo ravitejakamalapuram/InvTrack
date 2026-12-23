@@ -12,6 +12,7 @@ import 'package:inv_tracker/core/analytics/analytics_service.dart';
 import 'package:inv_tracker/core/growth/app_share_links.dart';
 import 'package:inv_tracker/core/growth/app_share_message.dart';
 import 'package:inv_tracker/core/growth/share_image_sender.dart' as sender;
+import 'package:inv_tracker/core/logging/logger_service.dart';
 import 'package:inv_tracker/core/providers/privacy_mode_provider.dart';
 import 'package:inv_tracker/features/investment/presentation/providers/multi_currency_providers.dart';
 import 'package:inv_tracker/features/investment/presentation/utils/return_display.dart';
@@ -158,7 +159,12 @@ Future<bool> rateInvTrack(BuildContext context, WidgetRef ref) async {
         ).replace(queryParameters: {'id': invTrackPlayPackage}),
       );
     }
-  } catch (_) {}
+  } catch (e) {
+    LoggerService.debug(
+      'Failed to open Play Store listing',
+      metadata: {'errorType': e.runtimeType.toString()},
+    );
+  }
   if (!opened) {
     messenger.showSnackBar(SnackBar(content: Text(l10n.rateOpenFailed)));
   }
