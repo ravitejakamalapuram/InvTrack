@@ -324,7 +324,8 @@ class InvestmentEntity {
 
   /// Primary/display currency for this investment
   /// All cash flows will be converted to this currency for display
-  /// Default: 'USD' for backward compatibility
+  /// When missing on legacy records, filled from the user's base currency with
+  /// [currencyAssumed] set to true.
   final String currency;
 
   /// True when [currency] was not stored on the record but filled in from the

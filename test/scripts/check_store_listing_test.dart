@@ -329,6 +329,69 @@ void main() {
     });
   });
 
+  group('unqualified no-ads claims', () {
+    const pubspecWithAds = 'dependencies:\n  google_mobile_ads: ^8.0.0\n';
+
+    test(
+      'fails on "• No ads." mid-file when google_mobile_ads is bundled',
+      () async {
+        final r = await _check(
+          _fixture({
+            'pubspec.yaml': pubspecWithAds,
+            '$_listing/full_description.txt':
+                '${_cleanFull}• No ads.\n'
+                '• Attached documents stay on your phone.\n',
+          }).path,
+        );
+        expect(r.exitCode, 1, reason: _output(r));
+        expect(_output(r), contains('full_description.txt'));
+      },
+    );
+
+    test('fails on "ad-free" when google_mobile_ads is bundled', () async {
+      final r = await _check(
+        _fixture({
+          'pubspec.yaml': pubspecWithAds,
+          '$_listing/short_description.txt': 'Ad-free investment tracker.\n',
+        }).path,
+      );
+      expect(r.exitCode, 1, reason: _output(r));
+      expect(_output(r), contains('short_description.txt'));
+    });
+
+    test('fails on "No ads" split across a line break', () async {
+      final r = await _check(
+        _fixture({
+          'pubspec.yaml': pubspecWithAds,
+          '$_listing/full_description.txt': '${_cleanFull}No\nads.\n',
+        }).path,
+      );
+      expect(r.exitCode, 1, reason: _output(r));
+    });
+
+    test('allows qualified wording when google_mobile_ads is bundled', () async {
+      final r = await _check(
+        _fixture({
+          'pubspec.yaml': pubspecWithAds,
+          '$_listing/full_description.txt':
+              '${_cleanFull}• No ads shown in this version '
+              '(Google Mobile Ads is included).\n',
+        }).path,
+      );
+      expect(r.exitCode, 0, reason: _output(r));
+    });
+
+    test('allows "No ads." when google_mobile_ads is absent', () async {
+      final r = await _check(
+        _fixture({
+          'pubspec.yaml': 'dependencies:\n  flutter:\n    sdk: flutter\n',
+          '$_listing/full_description.txt': '${_cleanFull}• No ads.\n',
+        }).path,
+      );
+      expect(r.exitCode, 0, reason: _output(r));
+    });
+  });
+
   group('this repository', () {
     test('listing and README pass the check', () async {
       final r = await _check('.');
@@ -339,8 +402,11 @@ void main() {
       final text = File('$_listing/full_description.txt').readAsStringSync();
       expect(text, isNot(contains('NEW IN VERSION')));
       expect(text, isNot(contains('Use the app without internet')));
+      expect(text, isNot(contains('• No ads.')));
+      expect(text, isNot(contains('It does not fetch market prices.')));
       expect(text.toLowerCase(), contains('after first sign-in'));
       expect(text, contains('Google Firebase'));
+      expect(text, contains('Google Mobile Ads'));
     });
   });
 }
