@@ -6,6 +6,7 @@ library;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:inv_tracker/core/analytics/analytics_service.dart';
+import 'package:inv_tracker/core/logging/logger_service.dart';
 import 'package:inv_tracker/core/providers/shared_preferences_provider.dart';
 import 'package:inv_tracker/features/auth/presentation/providers/guest_link_banner_provider.dart';
 import 'package:inv_tracker/features/investment/presentation/providers/investment_providers.dart';
@@ -70,7 +71,12 @@ Future<bool> openTelegramChannel(
     opened = await ref.read(telegramLauncherProvider)(
       Uri.parse(telegramChannelUrl),
     );
-  } catch (_) {}
+  } catch (e) {
+    LoggerService.debug(
+      'Failed to open Telegram invite link',
+      metadata: {'errorType': e.runtimeType.toString()},
+    );
+  }
   if (!opened) {
     messenger.showSnackBar(
       SnackBar(content: Text(l10n.telegramInviteOpenFailed)),
