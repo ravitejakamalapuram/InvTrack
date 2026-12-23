@@ -3805,6 +3805,22 @@
   "@upcoming": {
     "description": "Subtitle for maturity calendar"
   },
+  "paymentAwaitingConfirmation": "Awaiting confirmation",
+  "@paymentAwaitingConfirmation": {
+    "description": "Label on a payment whose day has come but the user has not yet confirmed it arrived"
+  },
+  "paymentReceivedPrompt": "Did you receive this payment?",
+  "@paymentReceivedPrompt": {
+    "description": "Question above the Received and Not received buttons on a due payment"
+  },
+  "paymentReceived": "Received",
+  "@paymentReceived": {
+    "description": "Button: the user confirms the payment arrived, so it now counts"
+  },
+  "paymentNotReceived": "Not received",
+  "@paymentNotReceived": {
+    "description": "Button: the payment did not arrive, so it is deleted"
+  },
 
   "portfolioHealth": "Portfolio Health",
   "@portfolioHealth": {

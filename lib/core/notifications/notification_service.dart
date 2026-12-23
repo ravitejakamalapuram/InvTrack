@@ -637,7 +637,8 @@ class NotificationService with NotificationPreferencesMixin {
       (id) =>
           NotificationIds.isIncomeReminderId(id) ||
           NotificationIds.isMaturityReminderId(id) ||
-          NotificationIds.isFinishSetupReminderId(id),
+          NotificationIds.isFinishSetupReminderId(id) ||
+          NotificationIds.isPaymentCheckId(id),
     );
     await _investmentHandler.forgetFinishSetupReminders();
   }
@@ -916,6 +917,14 @@ class NotificationService with NotificationPreferencesMixin {
     investmentIdsWithCashFlows: investmentIdsWithCashFlows,
     isCancelled: isCancelled,
   );
+
+  /// Keeps the "did you receive it?" checks in step with the payments that
+  /// await confirmation (see [InvestmentNotificationHandler.syncPaymentChecks]).
+  Future<void> syncPaymentChecks(
+    List<AwaitingPayment> payments, {
+    bool Function()? isCancelled,
+  }) =>
+      _investmentHandler.syncPaymentChecks(payments, isCancelled: isCancelled);
 
   /// Show grouped summary notification for income reminders
   Future<void> showIncomeRemindersSummary(List<String> investmentNames) =>

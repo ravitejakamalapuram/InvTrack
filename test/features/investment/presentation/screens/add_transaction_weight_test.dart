@@ -56,6 +56,7 @@ class _Recorder extends InvestmentNotifier {
     String? currency,
     double? quantity,
     QuantityUnit? quantityUnit,
+    bool awaitingConfirmation = false,
   }) async {
     saved.add(_Saved(amount, quantity, quantityUnit));
   }

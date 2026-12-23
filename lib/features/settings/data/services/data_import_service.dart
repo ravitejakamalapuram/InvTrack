@@ -1052,6 +1052,7 @@ class DataImportService {
             currency: row.currency ?? baseCurrency, // Rule 21.4
             quantity: row.quantity,
             quantityUnit: row.quantityUnit,
+            awaitingConfirmation: row.awaitingConfirmation,
           ),
         );
       }
