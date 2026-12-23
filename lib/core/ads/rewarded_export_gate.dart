@@ -1,5 +1,6 @@
-/// The one place an ad is shown: an opt-in rewarded ad offered after the CSV
-/// and ZIP data export and after the Tax-Year CSV export.
+/// An opt-in rewarded ad. Nothing offers it today: the after-export offer was
+/// turned off because AdMob requires a real reward and forbids asking for
+/// support (docs/research/AD_PLACEMENT_PLAN.md).
 ///
 /// Rules (owner decisions 2026-11-10): never in the first 7 days, at most 3
 /// ads a day, never while Privacy mode is on, and never forced. If no ad can

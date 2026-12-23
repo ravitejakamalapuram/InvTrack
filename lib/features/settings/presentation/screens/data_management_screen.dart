@@ -32,7 +32,6 @@ import 'package:inv_tracker/features/settings/data/services/data_import_service.
 import 'package:inv_tracker/features/settings/presentation/providers/deletion_request_status_provider.dart';
 import 'package:inv_tracker/features/settings/presentation/providers/export_provider.dart';
 import 'package:inv_tracker/features/settings/presentation/screens/restore_previous_version_screen.dart';
-import 'package:inv_tracker/features/settings/presentation/widgets/support_ad_offer.dart';
 import 'package:inv_tracker/features/settings/presentation/widgets/tax_year_picker_dialog.dart';
 import 'package:inv_tracker/core/services/currency_conversion_service.dart';
 import 'package:inv_tracker/core/utils/currency_utils.dart';
@@ -318,7 +317,6 @@ class _DataManagementScreenState extends ConsumerState<DataManagementScreen> {
       );
     } else {
       ref.read(analyticsServiceProvider).logExportGenerated(format: 'csv');
-      if (context.mounted) await offerSupportAd(context, ref);
     }
   }
 
@@ -355,7 +353,6 @@ class _DataManagementScreenState extends ConsumerState<DataManagementScreen> {
       ref
           .read(analyticsServiceProvider)
           .logExportGenerated(format: 'tax_year_csv');
-      await offerSupportAd(context, ref);
     }
   }
 
@@ -398,7 +395,6 @@ class _DataManagementScreenState extends ConsumerState<DataManagementScreen> {
           backgroundColor: Colors.green,
         ),
       );
-      if (context.mounted) await offerSupportAd(context, ref);
     }
   }
 

@@ -87,7 +87,7 @@ void main() {
   });
 
   test('privacy policy says plainly who can read stored data', () {
-    expect(privacyPolicyContent, contains('Last updated: November 10, 2026'));
+    expect(privacyPolicyContent, contains('Last updated: December 23, 2026'));
     expect(
       privacyPolicyContent,
       contains(
@@ -107,8 +107,8 @@ void main() {
   // why, where it is stored, how long it is kept, how to use your rights and
   // whom to ask. Every sentence is backed by code; the PR lists the evidence.
   group('privacy policy facts', () {
-    test('was last updated on 10 November 2026', () {
-      expect(privacyPolicyLastUpdated, DateTime(2026, 11, 10));
+    test('was last updated on 23 December 2026', () {
+      expect(privacyPolicyLastUpdated, DateTime(2026, 12, 23));
     });
 
     test('names every processor the app calls', () {
@@ -172,9 +172,9 @@ void main() {
     });
 
     test(
-      'says ads are opt-in via AdMob and no advertising ID is requested',
+      'says no ads show now, names AdMob and no advertising ID is requested',
       () {
-        expect(privacyPolicyContent, contains('shows ads only if you choose'));
+        expect(privacyPolicyContent, contains('does not show ads'));
         expect(privacyPolicyContent, contains('Google Mobile Ads'));
         expect(
           privacyPolicyContent,
@@ -389,9 +389,9 @@ void main() {
     });
 
     test(
-      'says ads are opt-in, and only the one rewarded ad exists in the code',
+      'says no ads show now, and only the one rewarded ad exists in the code',
       () {
-        expect(privacyPolicyContent, contains('shows ads only if you choose'));
+        expect(privacyPolicyContent, contains('does not show ads'));
         expect(privacyPolicyContent, contains('as CSV or ZIP'));
         // Only the rewarded-ad player and the consent-form launcher (the
         // Settings "Ad privacy choices" row; it shows no ads) may touch the ads
