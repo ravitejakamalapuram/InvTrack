@@ -133,6 +133,23 @@ void main() {
     );
   });
 
+  testWidgets('no ad is offered after an export, even when it used to be', (
+    tester,
+  ) async {
+    // Past the 7 day ad-free period, so the old offer would have shown.
+    await prefs.setInt(
+      'ads_first_open_ms',
+      DateTime(2020).millisecondsSinceEpoch,
+    );
+    final fake = await open(tester, _FakeTaxYearExport(years: [previous]));
+    await tester.tap(find.text('Tax-year statement'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(label(previous)));
+    await tester.pumpAndSettle();
+    expect(fake.exported.single.fyStart, previous);
+    expect(find.byType(AlertDialog), findsNothing);
+  });
+
   testWidgets('with no transactions it says so and shows no picker', (
     tester,
   ) async {
