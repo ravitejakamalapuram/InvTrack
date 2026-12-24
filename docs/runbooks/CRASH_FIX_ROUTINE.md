@@ -10,7 +10,7 @@ One-time setup (owner): grant `release-bot@rk-release-platform.iam.gserviceaccou
 
 ## Part 2: fixing (daily scheduled session)
 
-1. Read the Founder Inbox answers first; mark handled ones.
+1. Read the owner's answers in the approval inbox app first. Then run the filing job and wait for it, because its scheduled run often starts after this session (owner approved 2026-12-24): `gh api -X POST repos/ravitejakamalapuram/InvTrack/actions/workflows/crash-issues.yml/dispatches -f ref=main -F 'inputs[dry_run]=false'`. If it fails, say so in the report and work the issues already open.
 2. List open issues labelled `crash`, highest impacted users first. Skip any with an open PR.
 3. Triage each against current `main` (standing rule): find the blamed code, check `git log` for a fix newer than the first/last seen version. Already fixed: comment with the commit and close. Cannot locate or reproduce: comment with what you checked and leave it open.
 4. Otherwise fix it: failing test first, smallest change, `flutter analyze` and `flutter test --exclude-tags=golden`, branch `crash/<id8>-<slug>`, conventional title `fix(<area>): ...`, body starting `Closes #<issue>`.
