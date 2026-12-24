@@ -12,7 +12,7 @@ WHAT YOU CAN TRACK
 • Crypto
 • Anything else where money goes in and comes back later
 
-InvTrack is a ledger, not a live broker feed. You record what you put in and what came back (returns, interest, fees). It optionally fetches daily reference rates for gold and silver.
+InvTrack is a ledger, not a price feed. You record what you put in and what came back (returns, interest, fees). The one exception: for gold and silver it shows a daily reference rate.
 
 ANNUAL RETURNS, WORKED OUT FOR YOU
 A simple percentage ignores time. InvTrack uses XIRR, the annual-return formula behind Excel's XIRR, so the date of every payment counts.
@@ -43,7 +43,7 @@ DATA IN AND OUT
 
 PRIVACY AND SECURITY
 • Your data is stored in your InvTrack account on Google Firebase. It is private to your account and never sold.
-• No ads shown in this version (the Google Mobile Ads library is included for future consent-based placements; the app does not request the advertising ID).
+• No ads in this version.
 • Attached documents stay on your phone.
 • Lock the app with a PIN or fingerprint.
 • Privacy mode hides amounts on screen with one tap.
