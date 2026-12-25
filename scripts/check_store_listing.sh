@@ -107,6 +107,20 @@ for pattern in "${LISTING_ONLY[@]}"; do
     --include='*_description.txt' --include='title.txt' -- "$pattern" "$LISTING"
 done
 
+# When the ads SDK is bundled, avoid unqualified "No ads." / "ad-free" claims
+# in the store listing (matches the Data safety form and privacy policy).
+# Qualified wording such as "No ads in this version." is allowed.
+if [ -f "$ROOT/pubspec.yaml" ] && grep -Eq '^[[:space:]]+google_mobile_ads:' "$ROOT/pubspec.yaml"; then
+  ADS_UNQUALIFIED=(
+    "(^|[[:space:]•*-])no${S}(ads|advertising)(\.|[[:blank:]]*([^[:print:]]|\$)|${S}or${S})"
+    "(^|[^[:alnum:]])ads?-free([^[:alnum:]]|\$)"
+  )
+  for pattern in "${ADS_UNQUALIFIED[@]}"; do
+    scan "Unqualified no-ads claim /$pattern/ found above while google_mobile_ads is in pubspec.yaml. Qualify it to match the privacy policy." \
+      --include='*_description.txt' --include='title.txt' -- "$pattern" "$LISTING"
+  done
+fi
+
 echo "Checking listing lengths..."
 for locale_dir in "$LISTING"/*/; do
   for file in "${!MAX_CHARS[@]}"; do

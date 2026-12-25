@@ -170,8 +170,9 @@ lib/
 - **Database**: Firebase Firestore (offline-first)
 - **Authentication**: Firebase Auth (Google Sign-In)
 - **Documents**: stored on-device (metadata in Firestore)
-- **Analytics**: Firebase Analytics and Performance Monitoring (tied to user ID, no opt-out yet)
-- **Crash Reporting**: Firebase Crashlytics
+- **Analytics**: Firebase Analytics and Performance Monitoring (tied to user ID; opt out in Settings → Privacy)
+- **Crash Reporting**: Firebase Crashlytics (opt out in Settings → Privacy)
+- **Ads / Consent**: Google Mobile Ads (no ads shown in this version; Ad privacy choices in Settings → Privacy)
 - **Routing**: GoRouter
 - **Charts**: fl_chart
 - **Local Storage**: FlutterSecureStorage, SharedPreferences

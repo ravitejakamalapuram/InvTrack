@@ -1,6 +1,6 @@
 # InvTrack: guide for Claude Code sessions
 
-InvTrack is a Flutter + Firebase (Firestore, Auth, Analytics, Crashlytics) Android app, `com.invtracker.inv_tracker`, live on Google Play. Users track alternative investments (FDs, P2P lending, bonds, gold, chit funds, property) as cash flows (`INVEST`, `RETURN`, `INCOME`, `FEE`) and see XIRR, MOIC, goals and a FIRE number. It is India-first (INR, lakh/crore formatting, April–March financial year) and supports 40+ currencies. Users' financial data is real, so correctness and privacy come before speed.
+InvTrack is a Flutter + Firebase (Firestore, Auth, Analytics, Crashlytics) Android app, `com.invtracker.inv_tracker`, live on Google Play. Users track alternative investments (FDs, P2P lending, bonds, gold, chit funds, property) as cash flows (`INVEST`, `RETURN`, `INCOME`, `FEE`) and see XIRR, MOIC, goals and a FIRE number. It is India-first (INR, lakh/crore formatting, April–March financial year) and supports multiple currencies. Users' financial data is real, so correctness and privacy come before speed.
 
 ## Setup and commands
 
