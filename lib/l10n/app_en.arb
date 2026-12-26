@@ -4643,6 +4643,15 @@
     }
   },
 
+  "monthlyCashFlowMonthSemantics": "{month}: cash out {cashOut}, cash in {cashIn}",
+  "@monthlyCashFlowMonthSemantics": {
+    "description": "Screen reader label for one month of the Monthly Cash Flow Trend chart: the full month name, then cash out and cash in (each 'Hidden amount' in privacy mode)",
+    "placeholders": {
+      "month": {"type": "String"},
+      "cashOut": {"type": "String"},
+      "cashIn": {"type": "String"}
+    }
+  },
   "yoyRowSemantics": "{label}: {lastYear} {lastAmount}, {thisYear} {thisAmount}",
   "@yoyRowSemantics": {
     "description": "Screen reader label for one row of the Year over Year card: the row, then each financial year with its amount (or 'Hidden amount' in privacy mode)",
