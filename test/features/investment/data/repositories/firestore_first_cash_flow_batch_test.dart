@@ -38,6 +38,7 @@ class _InMemoryFirestore extends Fake implements FirebaseFirestore {
   int batches = 0;
   int commits = 0;
   int sets = 0;
+  int updates = 0;
 
   Map<String, Map<String, dynamic>> of(String collection) =>
       data[collection] ?? {};
@@ -85,12 +86,26 @@ class _Doc extends Fake implements DocumentReference<Map<String, dynamic>> {
 class _Batch extends Fake implements WriteBatch {
   _Batch(this.store);
   final _InMemoryFirestore store;
-  final _writes = <(_Doc, Map<String, dynamic>)>[];
+  final _writes = <(_Doc, Map<String, dynamic>, bool)>[];
+
+  @override
+  void update(DocumentReference document, Map<Object, Object?> data) {
+    store.updates++;
+    _writes.add((
+      document as _Doc,
+      {for (final e in data.entries) e.key as String: e.value},
+      true,
+    ));
+  }
 
   @override
   void set<T>(DocumentReference<T> document, T data, [SetOptions? options]) {
     store.sets++;
-    _writes.add((document as _Doc, Map.of(data as Map<String, dynamic>)));
+    _writes.add((
+      document as _Doc,
+      Map.of(data as Map<String, dynamic>),
+      false,
+    ));
   }
 
   @override
@@ -103,9 +118,22 @@ class _Batch extends Fake implements WriteBatch {
       store.commitError = null;
       throw error;
     }
-    for (final (doc, fields) in _writes) {
-      store.data.putIfAbsent(doc.collectionName, () => {})[doc.id] = fields;
+    final staged = {
+      for (final e in store.data.entries) e.key: {...e.value},
+    };
+    for (final (doc, fields, merge) in _writes) {
+      final docs = staged.putIfAbsent(doc.collectionName, () => {});
+      if (merge) {
+        final existing = docs[doc.id];
+        if (existing == null) throw StateError('not-found: ${doc.id}');
+        docs[doc.id] = {...existing, ...fields};
+      } else {
+        docs[doc.id] = fields;
+      }
     }
+    store.data
+      ..clear()
+      ..addAll(staged);
     final answer = store.serverAnswer;
     if (answer != null) await answer.future;
   }
@@ -397,6 +425,109 @@ void main() {
         expect(firestore.of('cashflows'), isEmpty);
       },
     );
+  });
+
+  group('renewInvestment', () {
+    InvestmentEntity renewed() => investment().copyWith(
+      startDate: DateTime(2027, 10, 11),
+      tenureMonths: 12,
+      maturityDate: DateTime(2028, 10, 11),
+      expectedRate: 6.5,
+      updatedAt: DateTime(2027, 10, 12),
+    );
+    CashFlowEntity flow(
+      String id,
+      CashFlowType type,
+      double amount, {
+      String investmentId = 'inv-1',
+    }) => CashFlowEntity(
+      id: id,
+      investmentId: investmentId,
+      type: type,
+      amount: amount,
+      date: DateTime(2027, 10, 11),
+      createdAt: DateTime(2027, 10, 12),
+      currency: 'INR',
+    );
+
+    Future<void> seed() async {
+      await repository.createInvestmentWithFirstCashFlow(
+        investment(),
+        firstFlow(),
+      );
+      // A current value of the old term; the renewal clears it.
+      firestore.data['investments']!['inv-1']!['currentValue'] = 107000.0;
+    }
+
+    test('writes the new term and both flows in one commit, and nothing '
+        'else on the investment', () async {
+      await seed();
+      final commitsBefore = firestore.commits;
+
+      final confirmed = await repository.renewInvestment(
+        renewed(),
+        flow('cf-ret', CashFlowType.returnFlow, 107186),
+        flow('cf-inv', CashFlowType.invest, 107186),
+      );
+
+      expect(confirmed, isTrue);
+      expect(firestore.commits, commitsBefore + 1);
+      final stored = firestore.of('investments')['inv-1']!;
+      expect(
+        (stored['startDate'] as Timestamp).toDate().toUtc(),
+        DateTime.utc(2027, 10, 11),
+      );
+      expect(
+        (stored['maturityDate'] as Timestamp).toDate().toUtc(),
+        DateTime.utc(2028, 10, 11),
+      );
+      expect(stored['tenureMonths'], 12);
+      expect(stored['expectedRate'], 6.5);
+      expect(stored['name'], 'HDFC FD');
+      expect(stored['currentValue'], isNull, reason: 'cleared with the term');
+      expect(stored['currentValueDate'], isNull);
+      final flows = firestore.of('cashflows');
+      expect(flows['cf-ret']!['type'], 'RETURN');
+      expect(flows['cf-ret']!['amount'], 107186);
+      expect(flows['cf-inv']!['type'], 'INVEST');
+      expect(flows['cf-inv']!['amount'], 107186);
+    });
+
+    test('a rejected commit leaves the old term and no new flow', () async {
+      await seed();
+      firestore.commitError = FirebaseException(
+        plugin: 'cloud_firestore',
+        code: 'permission-denied',
+      );
+
+      await expectLater(
+        repository.renewInvestment(
+          renewed(),
+          flow('cf-ret', CashFlowType.returnFlow, 107186),
+          flow('cf-inv', CashFlowType.invest, 107186),
+        ),
+        throwsA(isA<FirebaseException>()),
+      );
+
+      expect(firestore.of('investments')['inv-1']!['tenureMonths'], isNull);
+      expect(firestore.of('cashflows').keys, ['cf-1']);
+    });
+
+    test('refuses a flow of another investment and writes nothing', () async {
+      await seed();
+      final commitsBefore = firestore.commits;
+
+      expect(
+        () => repository.renewInvestment(
+          renewed(),
+          flow('cf-ret', CashFlowType.returnFlow, 107186),
+          flow('cf-x', CashFlowType.invest, 1, investmentId: 'inv-2'),
+        ),
+        throwsArgumentError,
+      );
+      expect(firestore.commits, commitsBefore);
+      expect(firestore.of('cashflows').keys, ['cf-1']);
+    });
   });
 }
 

@@ -28,6 +28,10 @@ import 'package:inv_tracker/features/investment/presentation/widgets/investment_
 import 'package:inv_tracker/features/investment/presentation/widgets/investment_detail_segment_control.dart';
 import 'package:inv_tracker/features/investment/presentation/widgets/current_value_dialog.dart';
 import 'package:inv_tracker/features/investment/presentation/widgets/investment_detail_stats_section.dart';
+import 'package:inv_tracker/features/investment/presentation/widgets/renew_fd_sheet.dart';
+import 'package:inv_tracker/core/calculations/current_value_calculator.dart';
+import 'package:inv_tracker/core/utils/money_precision.dart';
+import 'package:inv_tracker/features/investment/domain/services/investment_renewal.dart';
 import 'package:inv_tracker/features/investment/presentation/ui_extensions/investment_ui.dart';
 import 'package:inv_tracker/l10n/generated/app_localizations.dart';
 
@@ -350,6 +354,10 @@ class _InvestmentDetailScreenState extends ConsumerState<InvestmentDetailScreen>
                         _toggleInvestmentStatus(context, isDark),
                     onRecordPayout: () =>
                         _navigateToAddTransaction(cashFlowsAsync),
+                    onRenew: () => _renewInvestment(
+                      cashFlowsAsync.value ?? const [],
+                      isPrivacyMode,
+                    ),
                     currentHolding: stats.currentValueIsEstimate
                         ? null
                         : ref
@@ -801,6 +809,81 @@ class _InvestmentDetailScreenState extends ConsumerState<InvestmentDetailScreen>
           ),
         );
       }
+    }
+  }
+
+  /// Asks for the new term and renews the matured deposit in one write. The
+  /// screen then closes, like closing does: it holds the old term.
+  bool _renewing = false;
+
+  Future<void> _renewInvestment(
+    List<CashFlowEntity> cashFlows,
+    bool isPrivacyMode,
+  ) async {
+    if (_renewing) return;
+    if (InvestmentRenewal.hasPayoutRecorded(widget.investment, cashFlows)) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(AppLocalizations.of(context).renewPayoutRecorded),
+        ),
+      );
+      return;
+    }
+    final investment = widget.investment;
+    final maturity = investment.maturityDate;
+    if (maturity == null) return;
+    final navigator = Navigator.of(context);
+    final messenger = ScaffoldMessenger.of(context);
+    final l10n = AppLocalizations.of(context);
+    // What the deposit is worth on its maturity day: the one implementation
+    // of current value (money rule 3), or nothing to prefill.
+    final guess = CurrentValueCalculator.valuationOf(
+      investment,
+      cashFlows,
+      asOf: maturity,
+    );
+    final input = await showRenewFdSheet(
+      context,
+      maturityDate: maturity,
+      currencySymbol: getCurrencySymbol(investment.currency),
+      locale: getCurrencyLocale(investment.currency),
+      // Only an estimate of the maturity amount; an older manual value or
+      // snapshot is not what the bank paid.
+      paidOutGuess:
+          guess != null &&
+              guess.currency == investment.currency &&
+              (guess.source == ValuationSource.accruedInterest ||
+                  guess.source == ValuationSource.outstandingPrincipal)
+          ? MoneyPrecision.round(
+              guess.amount,
+              currencyCode: investment.currency,
+            )
+          : null,
+      currentRate: investment.expectedRate,
+      currentTenureMonths: investment.tenureMonths,
+      hideGuess: isPrivacyMode,
+    );
+    if (input == null || !mounted) return;
+    _renewing = true;
+    try {
+      await ref
+          .read(investmentNotifierProvider.notifier)
+          .renewInvestment(
+            id: investment.id,
+            maturityAmount: input.maturityAmount,
+            renewedAmount: input.renewedAmount,
+            ratePercent: input.ratePercent,
+            tenureMonths: input.tenureMonths,
+          );
+      HapticFeedback.mediumImpact();
+      messenger.showSnackBar(SnackBar(content: Text(l10n.renewDone)));
+      navigator.pop();
+    } catch (_) {
+      if (mounted) {
+        messenger.showSnackBar(SnackBar(content: Text(l10n.renewFailed)));
+      }
+    } finally {
+      _renewing = false;
     }
   }
 

@@ -85,6 +85,7 @@ Future<void> _pump(
   bool privacy = false,
   VoidCallback? onMarkClosed,
   VoidCallback? onRecordPayout,
+  VoidCallback? onRenew,
   DateTime? now,
 }) async {
   await tester.pumpWidget(
@@ -110,6 +111,7 @@ Future<void> _pump(
               isPrivacyMode: privacy,
               onMarkClosed: onMarkClosed,
               onRecordPayout: onRecordPayout,
+              onRenew: onRenew,
               now: now,
             ),
           ),
@@ -743,6 +745,71 @@ void main() {
     testWidgets('not shown before maturity', (tester) async {
       await pumpMatured(tester, maturity: DateTime(2027, 1, 5));
       expect(find.textContaining('Still open?'), findsNothing);
+    });
+  });
+
+  group('renew a matured FD', () {
+    final maturity = DateTime(2026, 12, 13);
+
+    Future<void> pumpRenew(
+      WidgetTester tester, {
+      required DateTime today,
+      InvestmentType type = InvestmentType.fixedDeposit,
+      InvestmentStatus status = InvestmentStatus.open,
+      bool isArchived = false,
+      VoidCallback? onRenew,
+    }) => _pump(
+      tester,
+      investment: _investment(
+        type: type,
+        status: status,
+        isArchived: isArchived,
+        maturityDate: maturity,
+      ),
+      stats: _investOnlyStats,
+      onMarkClosed: () {},
+      onRecordPayout: () {},
+      onRenew: onRenew ?? () {},
+      now: today,
+    );
+
+    testWidgets('on the maturity day an open FD offers Renew beside the '
+        'other two, and the button calls back', (tester) async {
+      var renewed = 0;
+      await pumpRenew(tester, today: maturity, onRenew: () => renewed++);
+      expect(find.textContaining('Still open?'), findsOneWidget);
+      expect(find.text('Renew'), findsOneWidget);
+      expect(find.text('Mark it closed'), findsOneWidget);
+      expect(find.text('Record the payout'), findsOneWidget);
+      await tester.tap(find.text('Renew'));
+      expect(renewed, 1);
+    });
+
+    testWidgets('not the day before maturity', (tester) async {
+      await pumpRenew(tester, today: DateTime(2026, 12, 12));
+      expect(find.text('Renew'), findsNothing);
+      expect(find.textContaining('Still open?'), findsNothing);
+    });
+
+    testWidgets('not for a closed or archived FD', (tester) async {
+      await pumpRenew(tester, today: maturity, status: InvestmentStatus.closed);
+      expect(find.text('Renew'), findsNothing);
+      await pumpRenew(tester, today: maturity, isArchived: true);
+      expect(find.text('Renew'), findsNothing);
+    });
+
+    testWidgets('not for a type that does not renew, which still waits a '
+        'week before asking', (tester) async {
+      await pumpRenew(tester, today: maturity, type: InvestmentType.bonds);
+      expect(find.text('Renew'), findsNothing);
+      expect(find.textContaining('Still open?'), findsNothing);
+      await pumpRenew(
+        tester,
+        today: DateTime(2026, 12, 25),
+        type: InvestmentType.bonds,
+      );
+      expect(find.text('Renew'), findsNothing);
+      expect(find.textContaining('Still open?'), findsOneWidget);
     });
   });
 }
