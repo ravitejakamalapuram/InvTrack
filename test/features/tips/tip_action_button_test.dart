@@ -69,13 +69,17 @@ void main() {
   testWidgets('the bell list button closes the list and opens the sheet', (
     tester,
   ) async {
-    await _pump(tester, _cardAndBell);
+    final analytics = await _pump(tester, _cardAndBell);
     await tester.tap(find.byType(IconButton).first);
     await tester.pumpAndSettle();
     await tester.tap(find.text(_label).last);
     await tester.pumpAndSettle();
     expect(find.byType(HandoverSheetScreen), findsOneWidget);
     expect(find.byType(BottomSheet), findsNothing);
+    expect(
+      analytics.loggedEvents.map((e) => e.name),
+      contains(AnalyticsEvents.dailyTipAction),
+    );
   });
 
   for (final action in [null, 'something-newer']) {
