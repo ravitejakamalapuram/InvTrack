@@ -7238,6 +7238,8 @@
     "description": "Button under expanded long text; cuts it back to a few lines"
   },
 
+  "dailyTipOpenHandover": "Open handover sheet",
+  "@dailyTipOpenHandover": {"description": "Button on a daily tip that opens the Family handover sheet"},
   "dailyTipDismiss": "Dismiss",
   "@dailyTipDismiss": {
     "description": "Accessibility label of the close button on the daily tip; hides it until tomorrow"

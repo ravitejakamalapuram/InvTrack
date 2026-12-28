@@ -171,6 +171,12 @@ class FakeAnalyticsService implements AnalyticsService {
   );
 
   @override
+  Future<void> logDailyTipAction({required String tipId}) => logEvent(
+    name: AnalyticsEvents.dailyTipAction,
+    parameters: {'tip_id': tipId},
+  );
+
+  @override
   Future<void> logDailyTipDismissed({required String tipId}) => logEvent(
     name: AnalyticsEvents.dailyTipDismissed,
     parameters: {'tip_id': tipId},

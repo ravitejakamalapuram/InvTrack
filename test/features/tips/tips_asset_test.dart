@@ -35,4 +35,14 @@ void main() {
       expect(banned.hasMatch('${t.title} ${t.body}'), isFalse, reason: t.id);
     }
   });
+
+  test('the family handover tip opens the sheet and names the real menu', () {
+    final tip = tips.singleWhere((t) => t.id == 'family-handover');
+    expect(tip.action, Tip.handoverAction);
+    final l10n =
+        jsonDecode(File('lib/l10n/app_en.arb').readAsStringSync())
+            as Map<String, dynamic>;
+    expect(tip.body, contains(l10n['handoverEntryTitle'] as String));
+    expect(tip.body, contains('Settings, ${l10n['dataAndAccount']}'));
+  });
 }

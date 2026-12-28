@@ -125,6 +125,9 @@ class FakeAnalyticsService implements AnalyticsService {
       _log('daily_tip_shown', {'tip_id': tipId});
 
   @override
+  Future<void> logDailyTipAction({required String tipId}) async {}
+
+  @override
   Future<void> logDailyTipDismissed({required String tipId}) async =>
       _log('daily_tip_dismissed', {'tip_id': tipId});
 
