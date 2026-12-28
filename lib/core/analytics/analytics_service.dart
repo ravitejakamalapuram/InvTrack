@@ -133,6 +133,7 @@ class AnalyticsEvents {
   static const String goalShared = 'goal_shared';
   static const String dailyTipShown = 'daily_tip_shown';
   static const String dailyTipDismissed = 'daily_tip_dismissed';
+  static const String dailyTipAction = 'daily_tip_action';
 
   // Rewarded ad before the Tax-Year export. Always sent with a
   // `placement` string and nothing else: no amounts, no names.
@@ -630,6 +631,12 @@ class AnalyticsService {
   /// Log that the user dismissed the daily tip for today.
   Future<void> logDailyTipDismissed({required String tipId}) => logEvent(
     name: AnalyticsEvents.dailyTipDismissed,
+    parameters: {'tip_id': tipId},
+  );
+
+  /// Log that the user tapped the button on a tip.
+  Future<void> logDailyTipAction({required String tipId}) => logEvent(
+    name: AnalyticsEvents.dailyTipAction,
     parameters: {'tip_id': tipId},
   );
 

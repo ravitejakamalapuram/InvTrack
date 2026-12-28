@@ -11,6 +11,7 @@ import 'package:inv_tracker/core/theme/app_spacing.dart';
 import 'package:inv_tracker/core/widgets/expandable_text.dart';
 import 'package:inv_tracker/features/tips/domain/tip.dart';
 import 'package:inv_tracker/features/tips/presentation/providers/daily_tip_provider.dart';
+import 'package:inv_tracker/features/tips/presentation/widgets/tip_action_button.dart';
 import 'package:inv_tracker/l10n/generated/app_localizations.dart';
 
 class DailyTipCard extends ConsumerWidget {
@@ -76,6 +77,7 @@ class DailyTipCard extends ConsumerWidget {
                 ),
                 const SizedBox(height: 2),
                 ExpandableText(tip.body),
+                TipActionButton(tip),
                 const SizedBox(height: 6),
                 Opacity(
                   opacity: 0.7,
